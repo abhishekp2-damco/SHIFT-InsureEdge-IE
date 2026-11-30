@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { adjustersApi } from '../api/adjusters';
 import type { TempAdjusterLicenseDto, UpsertTempAdjusterRequest } from '../types/Adjuster';
 import SharedDatePicker from '../components/ui/DatePicker';
+import SearchableSelect from '../components/ui/SearchableSelect';
 import * as fv from '../utils/fieldValidation';
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
@@ -413,6 +414,9 @@ export default function AddAdjusterPage() {
   const [npn, setNpn]             = useState('');
   const [altTerr, setAltTerr]     = useState('');
   const [sameAddr, setSameAddr]   = useState(false);
+  // Enter Address Manually: off = Google search active, on = Google search disabled and Country (default United States) editable.
+  const [registeredManual, setRegisteredManual] = useState(false);
+  const [mailingManual, setMailingManual]       = useState(false);
   const [accessPerms, setAccessPerms] = useState<Record<string, string[]>>({});
   const [errors, setErrors]       = useState<Record<string, string>>({});
   const [nextUserCode, setNextUserCode] = useState('---');
@@ -469,6 +473,13 @@ export default function AddAdjusterPage() {
       </select>
     );
   };
+
+  const disabledInput: CSSProperties = { background: '#e5e5e5', cursor: 'not-allowed' };
+
+  // Country: read-only text until Enter Address Manually is ticked, then a searchable United States / Canada dropdown.
+  const countryField = (manual: boolean, value: string | null | undefined, onPick: (v: string) => void) => manual
+    ? <SearchableSelect value={value || 'United States'} onChange={v => onPick(v || 'United States')} options={[{ value: 'United States', label: 'United States' }, { value: 'Canada', label: 'Canada' }]} placeholder="Select..." appearance="user-reference" />
+    : <input value={value || 'United States'} readOnly style={{ ...inputBase, ...disabledInput }} />;
 
   const updateLicense = (i: number, key: keyof TempAdjusterLicenseDto, val: string) =>
     setForm(f => ({ ...f, licenses: (f.licenses ?? []).map((r, idx) => idx === i ? { ...r, [key]: val } : r) }));
@@ -654,9 +665,9 @@ export default function AddAdjusterPage() {
         <div style={{ padding: 16 }}>
           <SectionTitle title="Registered Address" showIcon={false} />
           <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
-            <Field label="Google Address Search"><input style={inputBase} /></Field>
+            <Field label="Google Address Search"><input style={{ ...inputBase, ...(registeredManual ? disabledInput : {}) }} disabled={registeredManual} /></Field>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-              <input type="checkbox" style={{ width: 18, height: 18 }} /> Enter Address Manually
+              <input type="checkbox" checked={registeredManual} onChange={ev => setRegisteredManual(ev.target.checked)} style={{ width: 18, height: 18 }} /> Enter Address Manually
             </label>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <Field label="Address Line 1" required error={e.registeredAddressLine1}>
@@ -665,7 +676,7 @@ export default function AddAdjusterPage() {
               <Field label="Address Line 2">{inp('registeredAddressLine2')}</Field>
 
               <Field label="Country" required>
-                <input value="United States" readOnly style={{ ...inputBase, background: '#e5e5e5' }} />
+                {countryField(registeredManual, form.registeredCountry, v => set('registeredCountry', v))}
               </Field>
               <Field label="State" required error={e.registeredState}>
                 <div data-field-error={!!e.registeredState || undefined}>{inp('registeredState')}</div>
@@ -695,9 +706,9 @@ export default function AddAdjusterPage() {
               </label>
             </div>
             <div style={{ display: 'grid', gap: 12 }}>
-              <Field label="Google Address Search"><input style={inputBase} /></Field>
+              <Field label="Google Address Search"><input style={{ ...inputBase, ...(mailingManual ? disabledInput : {}) }} disabled={mailingManual} /></Field>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                <input type="checkbox" style={{ width: 18, height: 18 }} /> Enter Address Manually
+                <input type="checkbox" checked={mailingManual} onChange={ev => setMailingManual(ev.target.checked)} style={{ width: 18, height: 18 }} /> Enter Address Manually
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <Field label="Address Line 1" required error={e.mailingAddressLine1}>
@@ -706,7 +717,7 @@ export default function AddAdjusterPage() {
                 <Field label="Address Line 2">{inp('mailingAddressLine2')}</Field>
 
                 <Field label="Country" required>
-                  <input value="United States" readOnly style={{ ...inputBase, background: '#e5e5e5' }} />
+                  {countryField(mailingManual, form.mailingCountry, v => set('mailingCountry', v))}
                 </Field>
                 <Field label="State" required error={e.mailingState}>
                   <div data-field-error={!!e.mailingState || undefined}>{inp('mailingState')}</div>
