@@ -23,7 +23,8 @@ export const toAddressForm = (a?: Partial<AddressDto> | null): AddressForm => ({
 
 const MAX_LENGTHS = { addressLine1: 500, addressLine2: 500, city: 50, county: 50, zipCode: 10 };
 
-export function AddressEditor({ value, onChange, errors = {}, disabled }: {
+export function AddressEditor({ value, onChange, errors = {}, disabled, stacked }: {
+  stacked?: boolean;
   value: AddressForm;
   // Updater form: a Google selection emits several field changes in a row, and each
   // must apply on top of the previous one rather than on this render's stale value.
@@ -99,6 +100,7 @@ export function AddressEditor({ value, onChange, errors = {}, disabled }: {
       coordinatesReadOnly={false}
       trailingColumns={3}
       confirmUncheck={false}
+      stacked={stacked}
     />
     {confirmManualOff && <div style={{ position: 'fixed', inset: 0, zIndex: 1400, background: 'rgba(0,0,0,.25)', display: 'grid', placeItems: 'center' }}>
       <div role="dialog" aria-modal="true" aria-labelledby="discard-address-title" style={{ width: 250, background: '#fff', borderRadius: 5, boxShadow: '0 5px 16px rgba(0,0,0,.22)', padding: '14px 13px 10px', textAlign: 'center' }}>

@@ -4,11 +4,67 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import type { OfficeDto, SaveContactRequest, SaveOfficeRequest } from '../../types/ClientManagement';
 import { AddressEditor, type AddressForm, toAddressForm } from './AddressEditor';
 import {
-  ConfirmModal, ContactListEditor, Field, Select, TextInput, toContactRequest, validateContactList,
+  ConfirmModal, ContactListEditor, Field, OptionSelect, TextInput, toContactRequest, validateContactList,
 } from './ClientFormFields';
-import { CANADA, type Errors, OFFICE_TYPES, apiErrorMessage, pickErrors, validateAddress } from './validation';
+import { CANADA, type Errors, apiErrorMessage, pickErrors, validateAddress } from './validation';
 
 type Mode = 'view' | 'edit';
+
+// Plain single-select (no search box), Regional first, as in the legacy app.
+const OFFICE_TYPE_OPTIONS = ['Regional', 'Branch'] as const;
+
+// Two-letter avatar: first letter of the first and last word of the contact name (e.g. "Tylor Eustis" -> "TE").
+const contactInitials = (name?: string | null) => {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0]).toUpperCase();
+};
+
+const dash = (v?: string | number | null) => (v === undefined || v === null || String(v).trim() === '' ? '-' : String(v));
+
+function RO({ label, value }: { label: string; value?: string | number | null }) {
+  return (
+    <div style={{ borderBottom: '1px solid #e5e7eb', padding: '6px 0 8px', minWidth: 0 }}>
+      <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 3 }}>{label}</div>
+      <div style={{ fontSize: 13, color: '#111827', wordBreak: 'break-word' }}>{dash(value)}</div>
+    </div>
+  );
+}
+
+// View mode: plain label/value text (not disabled inputs), as in the legacy "View Additional Office Location".
+function OfficeReadOnly({ form }: { form: OfficeForm }) {
+  const a = form.address;
+  const phone = (cc?: string | null, n?: string | null) => (n ? `${cc ? `${cc} ` : ''}${n}` : '');
+  const contacts = [form.primary, ...form.secondaries];
+  const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 20 };
+  const grid3: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', columnGap: 20 };
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)', gap: 0 }}>
+      <div style={{ paddingRight: 24 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#374151', marginBottom: 10 }}>Office Address</div>
+        <div style={grid2}><RO label="Office Name" value={form.officeName} /><RO label="Office Type" value={form.officeType} /></div>
+        <RO label="Address Line 1" value={a.addressLine1} />
+        <RO label="Address Line 2" value={a.addressLine2} />
+        <div style={grid2}><RO label="Country" value={a.country} /><RO label={a.country === CANADA ? 'Province' : 'State'} value={a.state} /></div>
+        <div style={grid2}><RO label="City" value={a.city} /><RO label={a.country === CANADA ? 'Postal Code' : 'ZIP Code'} value={a.zipCode} /></div>
+        {a.country !== CANADA && <RO label="County" value={a.county} />}
+        <div style={grid2}><RO label="Latitude" value={a.latitude} /><RO label="Longitude" value={a.longitude} /></div>
+      </div>
+      <div style={{ paddingLeft: 24, borderLeft: '1px solid #e5e7eb' }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#374151', marginBottom: 10 }}>Office Contact Details</div>
+        {contacts.map((c, i) => (
+          <div key={i} style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', margin: '4px 0' }}>{i === 0 ? 'Primary Contact' : `Contact ${i + 1}`}</div>
+            <div style={grid3}><RO label="Name" value={c.name} /><RO label="Suffix" value={c.suffix} /><RO label="Title" value={c.title} /></div>
+            <div style={grid2}><RO label="Title" value={c.title} /><RO label="Email ID" value={c.emailId} /></div>
+            <div style={grid3}><RO label="Email ID" value={c.emailId} /><RO label="Telephone Number" value={phone(c.telephoneNumberCc, c.telephoneNumber)} /><RO label="Extension" value={c.extension} /></div>
+            <RO label="Alternative Telephone Number" value={phone(c.altTelephoneNumberCc, c.altTelephoneNumber)} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface OfficeForm {
   officeName: string;
@@ -110,41 +166,45 @@ function OfficeModal({ office, initialMode, onSave, onClose }: {
     finally { setSaving(false); }
   };
 
-  const title = viewing ? 'View Office Location' : office ? 'Edit Office Location' : 'Add Additional Office Location';
+  const title = viewing ? 'View Additional Office Location' : office ? 'Edit Additional Office Location' : 'Add Additional Office Location';
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal="true" className="cm-scope" style={{ background: '#fff', borderRadius: 6, padding: 24, width: 1040, maxWidth: 'calc(100vw - 32px)', maxHeight: '90vh', overflowY: 'auto', border: '1px solid #d8dee6' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div role="dialog" aria-modal="true" className="cm-scope" style={{ background: '#fff', borderRadius: 6, width: 1040, maxWidth: 'calc(100vw - 32px)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #d8dee6' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}>
           <h2 style={{ fontSize: 16, fontWeight: 800, color: '#111827', margin: 0 }}>{title}</h2>
           <button type="button" aria-label="Close" onClick={viewing ? onClose : handleCancel} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 20 }}>×</button>
         </div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 24px' }}>
         {serverError && <div style={{ background: '#fee2e2', color: '#dc2626', padding: '8px 12px', borderRadius: 4, fontSize: 13, marginBottom: 14 }}>{serverError}</div>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 28 }}>
-          <div>
+        {viewing ? <OfficeReadOnly form={form} /> : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)', gap: 0 }}>
+          <div style={{ paddingRight: 24 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#374151', marginBottom: 14 }}>Office Address</div>
             <div className="fg2">
               <Field label="Office Name" required error={errors.officeName}>
-                <TextInput value={form.officeName} onChange={v => update({ ...form, officeName: v })} maxLength={75} error={errors.officeName} disabled={viewing} />
+                <TextInput value={form.officeName} onChange={v => update({ ...form, officeName: v })} maxLength={75} error={errors.officeName} />
               </Field>
               <Field label="Office Type" required error={errors.officeType}>
-                <Select value={form.officeType} onChange={v => update({ ...form, officeType: v })} options={OFFICE_TYPES} error={errors.officeType} disabled={viewing} />
+                <OptionSelect value={form.officeType} onChange={v => update({ ...form, officeType: v })} options={OFFICE_TYPE_OPTIONS} error={errors.officeType} />
               </Field>
             </div>
-            <AddressEditor value={form.address} disabled={viewing} errors={pickErrors('addr.', errors)}
+            <AddressEditor stacked value={form.address} errors={pickErrors('addr.', errors)}
               onChange={fn => updateWith(prev => ({ ...prev, address: fn(prev.address) }))} />
           </div>
-          <div>
+          <div style={{ paddingLeft: 24, borderLeft: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#374151', marginBottom: 14 }}>Office Contact Details</div>
-            <ContactListEditor cols={2} disabled={viewing} errors={errors}
+            <ContactListEditor cols={3} errors={errors}
               primary={form.primary} secondaries={form.secondaries}
               onPrimaryChange={primary => update({ ...form, primary })}
               onSecondariesChange={secondaries => update({ ...form, secondaries })} />
           </div>
         </div>
+        )}
+        </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 24px', borderTop: '1px solid #e5e7eb', flexShrink: 0 }}>
           {viewing ? (
             <>
               <button type="button" onClick={onClose} style={btnSecondary}>Close</button>
@@ -173,11 +233,11 @@ const btnSecondary: CSSProperties = {
   border: '1px solid #d8dee6', borderRadius: 3, fontSize: 13, cursor: 'pointer',
 };
 const cardBase: CSSProperties = {
-  width: 440, maxWidth: '100%', boxSizing: 'border-box',
-  border: '1px solid #d8dee6', borderRadius: 6, padding: 12, background: '#fff',
+  width: '100%', boxSizing: 'border-box',
+  border: '1px solid #e3e6ea', borderRadius: 6, padding: 12, background: '#f7f7f8', transition: 'border-color .15s, box-shadow .15s',
   minHeight: 218, display: 'flex', flexDirection: 'column',
 };
-const cardHover: CSSProperties = { borderColor: '#0B5AA0' };
+const cardHover: CSSProperties = { borderColor: '#4f86b8', boxShadow: '0 2px 8px rgba(11, 90, 160, .18)', background: '#f3f5f8' };
 
 function IconButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
   const [hover, setHover] = useState(false);
@@ -192,12 +252,15 @@ function IconButton({ label, onClick, danger, children }: { label: string; onCli
 
 function OfficeCard({ office, onView, onEdit, onDelete }: { office: OfficeDto; onView: () => void; onEdit: () => void; onDelete: () => void }) {
   const [hover, setHover] = useState(false);
-  const initial = office.contactName?.trim()?.[0]?.toUpperCase() ?? '?';
+  const initial = contactInitials(office.contactName);
+  // Regional = blue badge, Branch = purple badge (legacy colours).
+  const isBranch = office.officeType === 'Branch';
+  const badge = isBranch ? { fg: '#6d28d9', bg: '#f3e8ff', bd: '#a78bfa' } : { fg: '#0B5AA0', bg: '#eff6ff', bd: '#0B5AA0' };
   return (
     <div style={{ ...cardBase, ...(hover ? cardHover : {}) }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       {office.officeType && (
-        <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, background: '#fff', color: '#0B5AA0', border: '1px solid #0B5AA0', borderRadius: 10, padding: '2px 10px', fontSize: 10, lineHeight: 1.1, fontWeight: 500, marginBottom: 8 }}>
-          <span aria-hidden="true" style={{ width: 4, height: 4, borderRadius: '50%', background: '#0B5AA0' }} />
+        <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, background: badge.bg, color: badge.fg, border: `1px solid ${badge.bd}`, borderRadius: 10, padding: '2px 10px', fontSize: 10, lineHeight: 1.1, fontWeight: 500, marginBottom: 8 }}>
+          <span aria-hidden="true" style={{ width: 4, height: 4, borderRadius: '50%', background: badge.fg }} />
           {office.officeType}
         </span>
       )}
@@ -265,7 +328,7 @@ export function OfficeLocations({ offices, onSave, onDelete }: {
       {filtered.length === 0 ? (
         <div role="status" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#20242a', fontSize: 16, fontWeight: 700 }}>No Data Available</div>
       ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14, padding: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', alignItems: 'start', gap: 14, padding: 12 }}>
           {filtered.map(o => (
             <OfficeCard key={o.id} office={o}
               onView={() => setModal({ office: o, mode: 'view' })}
