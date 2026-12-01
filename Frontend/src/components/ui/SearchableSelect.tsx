@@ -109,7 +109,7 @@ export default function SearchableSelect({
             style={{ display: 'flex', flexDirection: 'column', maxHeight: 192, overflowY: 'auto' }}
           >
             {filtered.length === 0 && (
-              <p className="px-3 py-3 text-xs text-gray-400 text-center">No options found</p>
+              <p className="px-3 py-3 text-xs text-gray-400 text-center">{search.trim() && options.length > 0 ? 'No Match Found' : 'No Data Available'}</p>
             )}
             {filtered.map(o => (
               <button

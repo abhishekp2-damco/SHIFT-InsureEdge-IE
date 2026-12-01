@@ -186,7 +186,7 @@ export function ColumnFilterPopup({
             {loading ? (
               <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>Loading…</div>
             ) : visible.length === 0 ? (
-              <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>No Data Available</div>
+              <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>{search.trim() && values.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
             ) : (
               <>
                 <label style={valueRow(allVisibleTicked, 500)}>

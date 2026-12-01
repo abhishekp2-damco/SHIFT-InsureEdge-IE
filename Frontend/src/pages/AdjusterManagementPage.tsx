@@ -443,7 +443,7 @@ export default function AdjusterManagementPage() {
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={visibleColDefs.length + 2} style={{ padding: 60, textAlign: 'center', color: '#94a3b8', fontWeight: 600 }}>
-                  No Data Available
+                  {((search.trim() || Object.keys(columnFilters).length > 0) && adjusters.length > 0) ? 'No Match Found' : 'No Data Available'}
                 </td>
               </tr>
             ) : pageRows.map((row, idx) => (

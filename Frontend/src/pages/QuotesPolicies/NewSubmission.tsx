@@ -1564,7 +1564,7 @@ function NameInsuredModal({ title, initial, onSave, onClose, locked }: {
                       {r}
                     </div>
                   ))}
-                  {filteredRels.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>No matches</div>}
+                  {filteredRels.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(relSearch && RELATIONSHIPS_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
                 </div>
               )}
             </div>
@@ -1585,7 +1585,7 @@ function NameInsuredModal({ title, initial, onSave, onClose, locked }: {
                       {t}
                     </div>
                   ))}
-                  {filteredInsuredTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>No matches</div>}
+                  {filteredInsuredTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(insuredSearch && INSURED_TYPES_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
                 </div>
               )}
               {errors.insuredType && <div className="field-error">{errors.insuredType}</div>}
@@ -1712,7 +1712,7 @@ function OrgModal({ title, initial, onSave, onClose, locked }: {
                       {t}
                     </div>
                   ))}
-                  {filteredOrgTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>No matches</div>}
+                  {filteredOrgTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(orgSearch && ORG_TYPES_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
                 </div>
               )}
               {errors.orgType && <div className="field-error">{errors.orgType}</div>}
@@ -4550,7 +4550,7 @@ function DocumentTypePicker({ value, onChange, disabled, autoOpen = false }: { v
                 {option}
               </button>
             ))}
-            {visibleOptions.length === 0 && <div className="doc-type-empty">No options found</div>}
+            {visibleOptions.length === 0 && <div className="doc-type-empty">{(query.trim() && DOCUMENT_UPLOAD_TYPE_OPTIONS.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
           </div>
         </div>
       )}
@@ -5109,7 +5109,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
                 </tr>
               </thead>
               <tbody>
-                {quoteRows.length === 0 && <tr><td colSpan={quoteColumns.length + 2} className="no-data">No Data Available</td></tr>}
+                {quoteRows.length === 0 && <tr><td colSpan={quoteColumns.length + 2} className="no-data">{((quoteSearch.trim() || Object.keys(quoteFilters).length > 0) && quoteDocs.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
                 {quoteRows.map(row => (
                   <tr key={row.id} className="data-row">
                     <td className="row-num"><FileText size={14} /></td>
@@ -5157,7 +5157,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
                 </tr>
               </thead>
               <tbody>
-                {clientRows.length === 0 && <tr><td colSpan={4} className="no-data">No Data Available</td></tr>}
+                {clientRows.length === 0 && <tr><td colSpan={4} className="no-data">{(clientSearch.trim() && clientDocs.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
                 {clientRows.map(row => {
                   const selected = selectedClientDocIds.includes(row.id);
                   const systemDoc = row.source === 'System';

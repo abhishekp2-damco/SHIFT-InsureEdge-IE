@@ -351,7 +351,7 @@ export default function UserManagementPage() {
                 </td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={2 + renderedCols.length} style={{ padding: 48, textAlign: 'center', color: '#9ca3af' }}>
-                  No Data Available
+                  {((search.trim() || filtering) && kpi.totalUsers > 0) ? 'No Match Found' : 'No Data Available'}
                 </td></tr>
               ) : filtered.map((u, idx) => {
                 const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ') || '—';

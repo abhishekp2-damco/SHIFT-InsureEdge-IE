@@ -1841,7 +1841,7 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
             </div>
             {loadingDetails ? <p className="vi-producer-empty">Loading...</p>
               : statesError ? <p className="vi-producer-error" role="status">{statesError}</p>
-              : filteredStates.length === 0 ? <p className="vi-producer-empty">No Data Available</p>
+              : filteredStates.length === 0 ? <p className="vi-producer-empty">{stateSearch.trim() && states.length > 0 ? 'No Match Found' : 'No Data Available'}</p>
               : <div className="vi-table-wrap"><table className="vi-table">
                   <thead><tr><th>State</th><th>License Number</th><th>P&amp;C Combined License</th><th>PL License</th><th>CL License</th></tr></thead>
                   <tbody>{filteredStates.map((row, index) => <tr key={row.id ?? index}>

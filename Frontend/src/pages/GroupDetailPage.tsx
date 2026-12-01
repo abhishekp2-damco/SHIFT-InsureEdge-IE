@@ -324,7 +324,7 @@ function MembersPanel({
                 <input autoFocus placeholder="Search users to add…" value={addSearch} onChange={e => setAddSearch(e.target.value)}
                   style={{ fontSize: 13, width: '100%', border: 0, borderBottom: '1px solid #e5e7eb', borderRadius: 0 }} />
                 <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-                  {addableUsers.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>No users to add</div>}
+                  {addableUsers.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{addSearch.trim() ? 'No Match Found' : 'No users to add'}</div>}
                   {addableUsers.map(u => (
                     <div key={u.id} onClick={() => setSelected(prev => prev.includes(u.id) ? prev : [...prev, u.id])}
                       style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #f3f4f6' }}>
@@ -343,7 +343,7 @@ function MembersPanel({
       </div>
 
       {tileMembers.length === 0 ? (
-        <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>No Data Available</div>
+        <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>{search.trim() && (editing ? selected.length : memberIds.length) > 0 ? 'No Match Found' : 'No Data Available'}</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
           {tileMembers.map(m => (

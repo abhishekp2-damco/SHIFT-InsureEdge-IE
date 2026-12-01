@@ -247,7 +247,7 @@ function SearchableSelect({ value, options, placeholder, onChange, disabled, has
             <div key={o} className={`ap-ss__opt${value === o ? ' ap-ss__opt--sel' : ''}`}
               onClick={() => { onChange(o); close(); }}>{o}</div>
           ))}
-          {filtered.length === 0 && <div className="ap-ss__empty">No options</div>}
+          {filtered.length === 0 && <div className="ap-ss__empty">{search.trim() && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
         </div>
       )}
     </div>
@@ -411,7 +411,7 @@ function FilterDropdown({
                 <span>Select All</span>
               </label>
               {visible.length === 0
-                ? <div className="col-filter__empty">No matches.</div>
+                ? <div className="col-filter__empty">{vSearch.trim() && allVals.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
                 : visible.map(v => (
                     <label key={v} className="col-filter__item">
                       <input type="checkbox" className="col-filter__cb"
@@ -896,7 +896,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
               </thead>
               <tbody>
                 {displayRows.length === 0 ? (
-                  <tr><td colSpan={displayCols.length + 3} className="ap-empty">No Data Available</td></tr>
+                  <tr><td colSpan={displayCols.length + 3} className="ap-empty">{((keyword.trim() || Object.keys(appliedFilters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
                 ) : displayRows.map((row, idx) => (
                   <tr key={row.id} className="ap-row">
                     <td className="ap-td ap-td--num">{idx + 1}</td>

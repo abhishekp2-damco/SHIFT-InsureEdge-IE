@@ -565,7 +565,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
               {isLoading ? (
                 <tr><td colSpan={colSpan} style={{ padding: 32, textAlign: 'center', color: '#888' }}>Loading...</td></tr>
               ) : !displayItems.length ? (
-                <tr><td colSpan={colSpan} style={{ padding: 48, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>No Data Available</td></tr>
+                <tr><td colSpan={colSpan} style={{ padding: 48, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>{(debouncedSearch.trim() !== '' || (allRows.length > 0 && Object.keys(colFilters).length > 0)) ? 'No Match Found' : 'No Data Available'}</td></tr>
               ) : displayItems.map((p, idx) => (
                 <tr
                   key={p.id}
@@ -702,7 +702,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
                         </thead>
                         <tbody>
                           {!filteredInProgress.length ? (
-                            <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>No Data Available</td></tr>
+                            <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(ipAllRows.length > 0 && Object.keys(inProgressFilters).length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
                           ) : filteredInProgress.map((c, idx) => (
                             <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                               <td style={{ padding: '8px 6px', textAlign: 'center', color: '#6b7280', fontSize: 12, fontWeight: 500 }}>{idx + 1}</td>
@@ -751,7 +751,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
                         </thead>
                         <tbody>
                           {!filteredExisting.length ? (
-                            <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>No Data Available</td></tr>
+                            <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(exAllRows.length > 0 && Object.keys(existingFilters).length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
                           ) : filteredExisting.map((c, idx) => (
                             <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                               <td style={{ padding: '8px 6px', textAlign: 'center', color: '#6b7280', fontSize: 12, fontWeight: 500 }}>{idx + 1}</td>

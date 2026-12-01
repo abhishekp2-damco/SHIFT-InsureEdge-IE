@@ -274,7 +274,7 @@ function FilterPopup({ options, current, anchor, onApply, onClose }: FilterPopup
               <span>Select All</span>
             </label>
             {visibleOptions.length === 0 && (
-              <div className="fpopup-empty">No matching values</div>
+              <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
             )}
             {visibleOptions.map(opt => (
               <label key={opt} className="fpopup-value-item">
@@ -643,7 +643,7 @@ export default function NBQuotesRegister({ insuredType }: { insuredType: string 
             </thead>
             <tbody>
               {!loading && paged.length === 0 && (
-                <tr><td colSpan={20} className="no-data">No Data Available</td></tr>
+                <tr><td colSpan={20} className="no-data">{(search.trim() || kpiFilter || Object.keys(filters).length > 0) && allQuotes.length > 0 ? 'No Match Found' : 'No Data Available'}</td></tr>
               )}
               {paged.map((q, i) => (
                 <tr key={q.id} className="data-row" onClick={() => navigate(`/quotes-policies/submissions/${q.id}`)}>

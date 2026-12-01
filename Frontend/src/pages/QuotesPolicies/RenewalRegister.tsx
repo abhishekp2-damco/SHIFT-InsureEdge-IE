@@ -253,7 +253,7 @@ export default function RenewalRegister({ insuredType }: { insuredType: string }
               </tr>
             </thead>
             <tbody>
-              {pageRows.length === 0 && <tr><td colSpan={20} className="no-data">No Data Available</td></tr>}
+              {pageRows.length === 0 && <tr><td colSpan={20} className="no-data">{((search.trim() || kpiFilter || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
               {pageRows.map((r, i) => (
                 <tr key={r.id} className="data-row" onClick={() => openRenewal(r.id)}>
                   <td className="row-num">{(page - 1) * pageSize + i + 1}</td>

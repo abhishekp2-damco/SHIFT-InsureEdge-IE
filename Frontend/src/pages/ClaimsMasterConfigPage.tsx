@@ -223,7 +223,7 @@ export default function ClaimsMasterConfigPage() {
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={4} style={{ ...TD, textAlign: 'center', color: '#94a3b8', padding: 48 }}>
-                  No Data Available
+                  {debouncedSearch.trim() !== '' ? 'No Match Found' : 'No Data Available'}
                 </td>
               </tr>
             ) : rows.map(row => (

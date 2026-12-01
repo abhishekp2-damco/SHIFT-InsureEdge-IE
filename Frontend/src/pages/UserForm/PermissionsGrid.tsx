@@ -162,7 +162,7 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {filteredModules.length === 0 && (
           <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 14 }}>
-            {modules.length === 0 ? 'Loading modules…' : 'No Data Available'}
+            {modules.length === 0 ? 'Loading modules…' : search.trim() ? 'No Match Found' : 'No Data Available'}
           </div>
         )}
 

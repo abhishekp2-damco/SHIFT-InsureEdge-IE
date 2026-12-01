@@ -138,7 +138,7 @@ function AddMembersModal({ users, selectedIds, onCancel, onSave }: {
               })}
               {visibleUsers.length === 0 && (
                 <div style={{ gridColumn: '1 / -1', padding: 28, textAlign: 'center', color: '#687386', fontSize: 11 }}>
-                  No Data Available
+                  {users.length === 0 ? 'No Data Available' : 'No Match Found'}
                 </div>
               )}
             </div>
@@ -191,7 +191,7 @@ export default function GroupMembersPanel({
         {!isLoading && loadError && <div role="alert" style={{ padding: 16, textAlign: 'center', color: 'var(--color-danger)', fontSize: 11 }}>{loadError}</div>}
         {!isLoading && !loadError && selectedUsers.length === 0 && (
           <div style={{ padding: 16, textAlign: 'center', color: '#252a31', fontSize: 11 }}>
-            {selectedIds.length > 0 && search.trim() ? 'No Data Available' : 'No User Added'}
+            {selectedIds.length > 0 && search.trim() ? 'No Match Found' : 'No User Added'}
           </div>
         )}
         {!isLoading && !loadError && selectedUsers.length > 0 && (

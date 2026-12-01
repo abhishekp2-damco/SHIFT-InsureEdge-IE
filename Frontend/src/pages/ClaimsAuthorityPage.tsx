@@ -371,7 +371,7 @@ export default function ClaimsAuthorityPage() {
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>No Data Available</td>
+                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(search.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && allData.length > 0 ? 'No Match Found' : 'No Data Available'}</td>
                 </tr>
               ) : rows.map((row, idx) => (
                 <tr key={row.id} style={{ borderBottom: '1px solid #edf1f5' }}>

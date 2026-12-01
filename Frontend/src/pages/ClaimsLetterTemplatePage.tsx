@@ -208,7 +208,7 @@ export default function ClaimsLetterTemplatePage() {
             {isLoading ? (
               <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>No Data Available</td></tr>
+              <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>{(search.trim() !== '' || (data.length > 0 && COLUMNS.some(col => isActive(active[col.key])))) ? 'No Match Found' : 'No Data Available'}</td></tr>
             ) : filtered.map((row, idx) => (
               <tr key={row.id} style={{ backgroundColor: idx % 2 === 0 ? '#fff' : '#f9fafb' }}>
                 {/* row number in the ≡ column */}

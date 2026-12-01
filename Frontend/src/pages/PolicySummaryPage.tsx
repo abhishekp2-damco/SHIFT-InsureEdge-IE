@@ -1436,7 +1436,7 @@ function ContactsContent({ summary, policyId, insuredType }: { summary: PolicySu
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={5} style={{ padding: '24px 12px', textAlign: 'center', color: '#6b7280' }}>No Data Available</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={5} style={{ padding: '24px 12px', textAlign: 'center', color: '#6b7280' }}>{((search.trim() || Object.keys(filters).length > 0) && contacts.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
               {sorted.map((row, i) => (
                 <tr key={i} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px', color: '#9ca3af' }}>{i + 1}</td>
@@ -1579,7 +1579,7 @@ function PendingTransactionsContent({ policyId, insuredType, summary }: { policy
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>No Data Available</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.policyId} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>
@@ -1837,7 +1837,7 @@ function PolicyHistoryContent({ policyId, insuredType, summary }: { policyId: st
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>No Data Available</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.id} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>
@@ -1987,7 +1987,7 @@ function ClaimsContent({ policyId, insuredType, summary }: { policyId: string; i
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={8} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>No Data Available</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={8} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.claimNumber} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>

@@ -155,7 +155,7 @@ export function MultiSelect({ value, onChange, options, disabled, ariaLabel = 'S
                 <input type="checkbox" checked={selected.has(option)} onChange={() => toggle(option)} style={{ accentColor: '#0B5AA0' }} /> {option}
               </label>
             ))}
-            {filtered.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>No matches</div>}
+            {filtered.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{search.trim() && normalizedOptions.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
           </div>
         </div>
       )}

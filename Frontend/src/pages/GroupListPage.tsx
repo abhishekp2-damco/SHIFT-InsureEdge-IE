@@ -271,6 +271,11 @@ export default function GroupListPage() {
     search, sortBy, sortOrder, page: 1, pageSize: ALL_ROWS_PAGE_SIZE,
   }, needAllRows);
 
+  // Unfiltered total (no search), used only to tell "no match" apart from "no records".
+  const hasSearch = search.trim() !== '';
+  const { data: baseData } = useGroupList({ page: 1, pageSize: 1 }, hasSearch);
+  const unfilteredCount = hasSearch ? (baseData?.total ?? 0) : (filtering ? (allData?.total ?? 0) : (data?.total ?? 0));
+
   const filteredAll = filtering ? applyColumnFilters(allData?.items ?? [], filters, getCell) : [];
   const filtered: GroupListDto[] = filtering
     ? filteredAll.slice((page - 1) * pageSize, page * pageSize)
@@ -523,7 +528,7 @@ export default function GroupListPage() {
                 </td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={3 + renderedCols.length} style={{ padding: 48, textAlign: 'center', color: '#9ca3af' }}>
-                  No Data Available
+                  {((hasSearch || filtering) && unfilteredCount > 0) ? 'No Match Found' : 'No Data Available'}
                 </td></tr>
               ) : filtered.map((row, idx) => (
                 <tr

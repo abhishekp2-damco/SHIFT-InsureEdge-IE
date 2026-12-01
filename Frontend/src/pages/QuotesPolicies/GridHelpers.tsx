@@ -177,7 +177,7 @@ export function FilterPopup({ colLabel, options, current, anchor, onApply, onClo
               <input type="checkbox" checked={allChecked} onChange={toggleAll} />
               <span>Select All</span>
             </label>
-            {visibleOptions.length === 0 && <div className="fpopup-empty">No matching values</div>}
+            {visibleOptions.length === 0 && <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
             {visibleOptions.map(opt => (
               <label key={opt} className="fpopup-value-item">
                 <input type="checkbox" checked={checked.includes(opt)} onChange={() => toggleOne(opt)} />

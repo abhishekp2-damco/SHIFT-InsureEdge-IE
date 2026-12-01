@@ -326,7 +326,7 @@ export function OfficeLocations({ offices, onSave, onDelete }: {
       </div>
 
       {filtered.length === 0 ? (
-        <div role="status" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#20242a', fontSize: 16, fontWeight: 700 }}>No Data Available</div>
+        <div role="status" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#20242a', fontSize: 16, fontWeight: 700 }}>{q && offices.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', alignItems: 'start', gap: 14, padding: 12 }}>
           {filtered.map(o => (
