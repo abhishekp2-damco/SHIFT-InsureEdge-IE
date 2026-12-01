@@ -89,7 +89,7 @@ export function validateClientInfo(f: SaveClientInfoRequest, hasLogo: boolean): 
   }
 
   if (!blank(f.emailId) && !isValidEmail(f.emailId!)) e.emailId = invalid('Email ID');
-  if (!blank(f.telephoneNumber) && !isValidPhone(f.telephoneNumber!)) e.telephoneNumber = invalid('Telephone');
+  if (!blank(f.telephoneNumber) && !isValidPhone(f.telephoneNumber!)) e.telephoneNumber = invalid('Telephone Number');
   if (f.extension != null && !/^\d{1,6}$/.test(String(f.extension))) e.extension = invalid('Extension');
 
   const businessDescriptionError = validateBusinessDescription(f.businessDescription);
@@ -150,7 +150,7 @@ export function validateContact(c: SaveContactRequest): Errors {
   if (blank(c.emailId)) e.emailId = required('Email ID');
   else if (!isValidEmail(c.emailId!)) e.emailId = invalid('Email ID');
   if (blank(c.telephoneNumber)) e.telephoneNumber = required('Telephone Number');
-  else if (!isValidPhone(c.telephoneNumber!)) e.telephoneNumber = invalid('Telephone');
+  else if (!isValidPhone(c.telephoneNumber!)) e.telephoneNumber = invalid('Telephone Number');
   if (c.extension != null && !/^\d{1,6}$/.test(String(c.extension))) e.extension = invalid('Extension');
   if (!blank(c.altTelephoneNumber) && !isValidPhone(c.altTelephoneNumber!)) e.altTelephoneNumber = invalid('Alternative Telephone');
   checkPhonesDiffer(e, 'telephoneNumber', 'altTelephoneNumber', c.telephoneNumber, c.altTelephoneNumber);
