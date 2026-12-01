@@ -264,10 +264,21 @@ function MembersPanel({
   const toggle = (id: number) =>
     setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
-  const filteredUsers = useMemo(() => {
-    const q = search.toLowerCase();
-    return users.filter(u => !q || u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
-  }, [users, search]);
+  const [adding, setAdding] = useState(false);
+  const [addSearch, setAddSearch] = useState('');
+
+  // Tile source: in edit mode follow the draft selection, in view mode the saved members.
+  const detailById = useMemo(() => {
+    const m = new Map<number, { userId: number; fullName: string; email: string }>();
+    memberDetails.forEach(d => m.set(d.userId, d));
+    users.forEach(u => m.set(u.id, { userId: u.id, fullName: u.fullName, email: u.email }));
+    return m;
+  }, [memberDetails, users]);
+  const tileMembers = (editing ? selected : memberIds)
+    .map(id => detailById.get(id))
+    .filter((m): m is { userId: number; fullName: string; email: string } => !!m)
+    .filter(m => !search || m.fullName.toLowerCase().includes(search.toLowerCase()) || m.email.toLowerCase().includes(search.toLowerCase()));
+  const addableUsers = filteredAddable(users, selected, addSearch);
 
   return (
     <div style={{
@@ -277,75 +288,90 @@ function MembersPanel({
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>
-          {editing ? 'Edit Group Members' : `${memberIds.length} Group Member${memberIds.length !== 1 ? 's' : ''}`}
+          {(editing ? selected.length : memberIds.length)} Group Member{(editing ? selected.length : memberIds.length) !== 1 ? 's' : ''}
         </span>
         {canEdit && !editing && (
           <button onClick={startEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
             <PencilIcon />
           </button>
         )}
+        {editing && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn-secondary" onClick={() => { setAdding(false); cancel(); }} disabled={syncMembers.isPending} style={{ fontSize: 13 }}>Cancel</button>
+            <button className="btn-primary" onClick={save} disabled={syncMembers.isPending} style={{ fontSize: 13 }}>
+              {syncMembers.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Search box — always visible */}
-      <div style={{ position: 'relative', marginBottom: 14 }}>
-        <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
-        <input
-          placeholder={editing ? 'Search users to add…' : 'Enter member name you are looking for'}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ paddingLeft: 28, fontSize: 13, width: '100%' }}
-        />
-      </div>
-
-      {!editing ? (
-        /* View mode — member list */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {memberDetails.length === 0 && (
-            <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>No Data Available</div>
-          )}
-          {memberDetails
-            .filter(m => !search || m.fullName.toLowerCase().includes(search.toLowerCase()) || m.email.toLowerCase().includes(search.toLowerCase()))
-            .map(m => (
-              <div key={m.userId} style={{
-                display: 'flex', alignItems: 'center', gap: 10,
-                padding: '10px 12px', borderRadius: 8, background: '#f9fafb', border: '1px solid #f3f4f6',
-              }}>
-                <Initials name={m.fullName} size={36} />
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{m.fullName}</div>
-                  <div style={{ fontSize: 12, color: '#6b7280' }}>{m.email}</div>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'flex-start' }}>
+        <div style={{ position: 'relative', flex: 1 }}>
+          <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
+          <input
+            placeholder="Enter member name you are looking for"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ paddingLeft: 28, fontSize: 13, width: '100%' }}
+          />
+        </div>
+        {editing && (
+          <div style={{ position: 'relative' }}>
+            <button type="button" className="btn-secondary" onClick={() => { setAdding(a => !a); setAddSearch(''); }}
+              style={{ fontSize: 13, color: '#0B5AA0', borderColor: '#0B5AA0', whiteSpace: 'nowrap' }}>+ Add User</button>
+            {adding && (
+              <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', width: 280, zIndex: 20, background: '#fff', border: '1px solid #d9dde4', borderRadius: 6, boxShadow: '0 4px 14px rgba(0,0,0,.14)' }}>
+                <input autoFocus placeholder="Search users to add…" value={addSearch} onChange={e => setAddSearch(e.target.value)}
+                  style={{ fontSize: 13, width: '100%', border: 0, borderBottom: '1px solid #e5e7eb', borderRadius: 0 }} />
+                <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+                  {addableUsers.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>No users to add</div>}
+                  {addableUsers.map(u => (
+                    <div key={u.id} onClick={() => setSelected(prev => prev.includes(u.id) ? prev : [...prev, u.id])}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #f3f4f6' }}>
+                      <Initials name={u.fullName} size={26} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.fullName}</div>
+                        <div style={{ fontSize: 11, color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.email}</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-        </div>
-      ) : (
-        /* Edit mode — checkable user list */
-        <>
-          <div style={{ maxHeight: 300, overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: 6 }}>
-            {filteredUsers.map(u => {
-              const checked = selected.includes(u.id);
-              return (
-                <div key={u.id} onClick={() => toggle(u.id)} style={{
-                  display: 'flex', alignItems: 'center', gap: 10,
-                  padding: '10px 12px', cursor: 'pointer',
-                  background: checked ? '#eff6ff' : '#fff',
-                  borderBottom: '1px solid #f3f4f6',
-                }}>
-                  <input type="checkbox" checked={checked} readOnly style={{ width: 15, height: 15, accentColor: '#0B5AA0' }} />
-                  <Initials name={u.fullName} size={28} />
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{u.fullName}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>{u.email}</div>
-                  </div>
-                </div>
-              );
-            })}
+            )}
           </div>
-          <SectionActions onCancel={cancel} onSave={save} saving={syncMembers.isPending} />
-        </>
+        )}
+      </div>
+
+      {tileMembers.length === 0 ? (
+        <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>No Data Available</div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+          {tileMembers.map(m => (
+            <div key={m.userId} className="member-tile" style={{
+              display: 'flex', alignItems: 'center', gap: 10, minWidth: 0,
+              padding: '10px 12px', borderRadius: 4,
+            }}>
+              <Initials name={m.fullName} size={34} />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div title={m.fullName} style={{ fontSize: 13, fontWeight: 500, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.fullName}</div>
+                <div title={m.email} style={{ fontSize: 11, color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.email}</div>
+              </div>
+              {editing && (
+                <button type="button" className="member-remove" aria-label={`Remove ${m.fullName}`} data-tip="Remove user from this group" onClick={() => toggle(m.userId)}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" /></svg>
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
+}
+
+function filteredAddable(users: UserSelectDto[], selected: number[], q: string) {
+  const s = q.trim().toLowerCase();
+  return users.filter(u => !selected.includes(u.id) && (!s || u.fullName.toLowerCase().includes(s) || u.email.toLowerCase().includes(s)));
 }
 
 // ─── Group Rights panel ───────────────────────────────────────────────────────
