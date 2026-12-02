@@ -2059,8 +2059,8 @@ namespace InsureEdge.Infrastructure.Migrations
                         .HasColumnName("telephone_number");
 
                     b.Property<string>("TerritoriesAssigned")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("territories_assigned");
 
                     b.Property<string>("TerritoryType")

@@ -653,7 +653,7 @@ public class InsureEdgeDbContext : DbContext
             e.Property(x => x.Status).HasMaxLength(40);
             e.Property(x => x.ClaimTypesHandled).HasMaxLength(200);
             e.Property(x => x.TerritoryType).HasMaxLength(100);
-            e.Property(x => x.TerritoriesAssigned).HasMaxLength(300);
+            e.Property(x => x.TerritoriesAssigned).HasMaxLength(1000);
             e.Property(x => x.EmailId).HasMaxLength(255);
             e.HasMany(x => x.Licenses).WithOne(x => x.Adjuster).HasForeignKey(x => x.AdjusterId).OnDelete(DeleteBehavior.Cascade);
         });

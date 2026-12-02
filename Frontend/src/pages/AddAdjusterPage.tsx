@@ -65,6 +65,9 @@ function formatPhone(raw: string): string {
 }
 
 // Individual-name fields: letters/accents/hyphen/apostrophe/period only, max 50 (SOTP-105).
+// Territories Assigned: all 50 US states (SOTP-125).
+const TERRITORY_STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"] as const;
+
 const individualNameKeys = new Set(['firstName', 'middleName', 'lastName']);
 
 // ─── Validation ───────────────────────────────────────────────────────────────
@@ -151,14 +154,94 @@ function ErrMsg({ msg }: { msg?: string }) {
   );
 }
 
-function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
+function Field({ label, required, error, children, tall, ellipsis }: { label: string; required?: boolean; error?: string; children: ReactNode; tall?: boolean; ellipsis?: boolean }) {
   return (
     <div>
-      <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#000', marginBottom: 5 }}>
+      <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#000', marginBottom: 5, minHeight: tall ? 36 : undefined, ...(ellipsis ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }} title={ellipsis ? label : undefined}>
         {required && <span style={{ color: '#c62828' }}>* </span>}{label}
       </label>
       {children}
       <ErrMsg msg={error} />
+    </div>
+  );
+}
+
+// Territories Assigned (SOTP-125): chip display + searchable checkbox list, like the legacy app.
+function TerritoryMultiSelect({ value, onChange, options, hasError }: {
+  value: string; onChange: (v: string) => void; options: readonly string[]; hasError?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = value.split(',').map(s => s.trim()).filter(Boolean);
+  const q = search.trim().toLowerCase();
+  const filtered = options.filter(o => o.toLowerCase().includes(q));
+
+  useEffect(() => {
+    if (!open) { setSearch(''); return; }
+    const close = (ev: MouseEvent) => { if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const commit = (next: string[]) => onChange(options.filter(o => next.includes(o)).join(', '));
+  const toggle = (o: string) => commit(selected.includes(o) ? selected.filter(x => x !== o) : [...selected, o]);
+  const allFilteredSelected = filtered.length > 0 && filtered.every(o => selected.includes(o));
+
+  return (
+    <div ref={ref} style={{ position: 'relative', minWidth: 0 }}>
+      <div role="button" tabIndex={0} aria-haspopup="listbox" aria-expanded={open} aria-label="Territories Assigned"
+        onClick={() => setOpen(o => !o)} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setOpen(o => !o); } if (ev.key === 'Escape') setOpen(false); }}
+        style={{
+          minHeight: 34, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px',
+          border: `1px solid ${open ? '#0B5AA0' : hasError ? '#c62828' : '#aeb7c2'}`, borderRadius: 3,
+          background: hasError ? '#fff5f5' : open ? '#fff' : '#f6f8fb', cursor: 'pointer', fontSize: 13,
+        }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {selected.length === 0 && <span style={{ color: '#6b7280' }}>Select...</span>}
+          {selected.slice(0, 3).map(s => (
+            <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', padding: '1px 6px', border: '1px solid #0B5AA0', borderRadius: 2, color: '#0B5AA0', background: '#fff', fontSize: 12 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s}</span>
+              <button type="button" aria-label={`Remove ${s}`} onClick={ev => { ev.stopPropagation(); toggle(s); }}
+                style={{ border: 0, background: 'transparent', color: '#0B5AA0', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 }}>×</button>
+            </span>
+          ))}
+          {selected.length > 3 && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', padding: '1px 6px', border: '1px solid #0B5AA0', borderRadius: 2, color: '#0B5AA0', background: '#fff', fontSize: 12, whiteSpace: 'nowrap' }}>+ {selected.length - 3} more...</span>
+          )}
+        </div>
+        {selected.length > 0 && (
+          <button type="button" aria-label="Clear all" onClick={ev => { ev.stopPropagation(); onChange(''); }}
+            style={{ border: 0, background: 'transparent', color: '#252a31', cursor: 'pointer', padding: 0, fontSize: 16, lineHeight: 1 }}>×</button>
+        )}
+        <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="#252a31" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+          style={{ flex: '0 0 auto', transform: open ? 'rotate(180deg)' : undefined }} aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" /></svg>
+      </div>
+      {open && (
+        <div style={{ position: 'absolute', zIndex: 1000, bottom: 'calc(100% + 2px)', left: 0, right: 0, background: '#fff', border: '1px solid #d1d5db', borderRadius: 3, boxShadow: '0 4px 12px rgba(0,0,0,.12)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #eef0f3' }}>
+            <input type="checkbox" aria-label="Select all shown" checked={allFilteredSelected}
+              onChange={() => commit(allFilteredSelected ? selected.filter(s => !filtered.includes(s)) : [...new Set([...selected, ...filtered])])}
+              style={{ width: 15, height: 15, accentColor: '#0B5AA0', flex: '0 0 auto' }} />
+            <input autoFocus placeholder="Search..." value={search} onChange={ev => setSearch(ev.target.value)}
+              onKeyDown={ev => { if (ev.key === 'Escape') setOpen(false); }}
+              style={{ flex: 1, minWidth: 0, height: 28, fontSize: 13, padding: '0 8px', border: '1px solid #d1d5db', borderRadius: 3, boxSizing: 'border-box' }} />
+          </div>
+          <div role="listbox" aria-multiselectable="true" style={{ maxHeight: 240, overflowY: 'auto' }}>
+            {filtered.map(o => {
+              const on = selected.includes(o);
+              return (
+                <label key={o} role="option" aria-selected={on}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 10, padding: '8px 10px', margin: 0, cursor: 'pointer', fontSize: 13, color: on ? '#0B5AA0' : '#252a31', background: on ? '#dff0fb' : '#fff', textAlign: 'left' }}>
+                  <input type="checkbox" checked={on} onChange={() => toggle(o)} style={{ width: 15, height: 15, accentColor: '#0B5AA0', flex: '0 0 auto', margin: 0 }} />
+                  <span>{o}</span>
+                </label>
+              );
+            })}
+            {filtered.length === 0 && <div style={{ padding: 12, fontSize: 12, color: '#9ca3af', textAlign: 'center' }}>{search.trim() ? 'No Match Found' : 'No Data Available'}</div>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -556,7 +639,7 @@ export default function AddAdjusterPage() {
             </Field>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14, marginTop: 16 }}>
             <Field label="First Name" required error={e.firstName}>
               <div data-field-error={!!e.firstName || undefined}>{inp('firstName')}</div>
             </Field>
@@ -595,25 +678,25 @@ export default function AddAdjusterPage() {
               </div>
             </Field>
 
-            <Field label="Status" required error={e.status}>
+            <Field tall label="Status" required error={e.status}>
               <div data-field-error={!!e.status || undefined}>
                 {sel('status', ['Active', 'Inactive'])}
               </div>
             </Field>
-            <Field label="Claim Types Handled" required error={e.claimTypesHandled}>
+            <Field tall label="Claim Types Handled" required error={e.claimTypesHandled}>
               <div data-field-error={!!e.claimTypesHandled || undefined}>
                 {sel('claimTypesHandled', ['Auto', 'Property', 'Liability'])}
               </div>
             </Field>
 
-            <Field label="Territory Type" required error={e.territoryType}>
+            <Field tall label="Territory Type" required error={e.territoryType}>
               <div data-field-error={!!e.territoryType || undefined}>
                 {sel('territoryType', ['State'])}
               </div>
             </Field>
-            <Field label="Territories Assigned" required error={e.territoriesAssigned}>
+            <Field tall label="Territories Assigned" required error={e.territoriesAssigned}>
               <div data-field-error={!!e.territoriesAssigned || undefined}>
-                {sel('territoriesAssigned', ['Alabama', 'California', 'Texas'])}
+                <TerritoryMultiSelect value={form.territoriesAssigned ?? ''} onChange={v => set('territoriesAssigned', v)} options={TERRITORY_STATES} hasError={!!e.territoriesAssigned} />
               </div>
             </Field>
 
@@ -630,13 +713,13 @@ export default function AddAdjusterPage() {
           {/* Contact Details */}
           <div style={{ borderTop: '1px solid #e2e8f0', marginTop: 16, paddingTop: 16 }}>
             <SectionTitle title="Contact Details" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>
-              <Field label="Preferred Mode of Communication" required error={e.preferredCommunication}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14, marginTop: 16 }}>
+              <Field ellipsis label="Preferred Mode of Communication" required error={e.preferredCommunication}>
                 <div data-field-error={!!e.preferredCommunication || undefined}>
                   {sel('preferredCommunication', ['Email', 'Phone', 'SMS'])}
                 </div>
               </Field>
-              <Field label="Telephone Number" required error={e.telephoneNumber}>
+              <Field ellipsis label="Telephone Number" required error={e.telephoneNumber}>
                 <div data-field-error={!!e.telephoneNumber || undefined}>
                   <PhoneInput
                     value={form.telephoneNumber ?? ''}
@@ -646,15 +729,15 @@ export default function AddAdjusterPage() {
                 </div>
               </Field>
 
-              <Field label="Extension">{inp('extension')}</Field>
-              <Field label="Alternative Telephone Number">
+              <Field ellipsis label="Extension">{inp('extension')}</Field>
+              <Field ellipsis label="Alternative Telephone Number">
                 <PhoneInput
                   value={form.alternativeTelephoneNumber ?? ''}
                   onChange={v => set('alternativeTelephoneNumber', v)}
                 />
               </Field>
 
-              <Field label="Email ID" required error={e.emailId}>
+              <Field ellipsis label="Email ID" required error={e.emailId}>
                 <div data-field-error={!!e.emailId || undefined}>{inp('emailId')}</div>
               </Field>
             </div>
@@ -669,7 +752,7 @@ export default function AddAdjusterPage() {
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
               <input type="checkbox" checked={registeredManual} onChange={ev => setRegisteredManual(ev.target.checked)} style={{ width: 18, height: 18 }} /> Enter Address Manually
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14 }}>
               <Field label="Address Line 1" required error={e.registeredAddressLine1}>
                 <div data-field-error={!!e.registeredAddressLine1 || undefined}>{inp('registeredAddressLine1')}</div>
               </Field>
@@ -710,7 +793,7 @@ export default function AddAdjusterPage() {
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                 <input type="checkbox" checked={mailingManual} onChange={ev => setMailingManual(ev.target.checked)} style={{ width: 18, height: 18 }} /> Enter Address Manually
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14 }}>
                 <Field label="Address Line 1" required error={e.mailingAddressLine1}>
                   <div data-field-error={!!e.mailingAddressLine1 || undefined}>{inp('mailingAddressLine1')}</div>
                 </Field>
@@ -746,8 +829,8 @@ export default function AddAdjusterPage() {
         <SectionTitle title="Adjuster License Details" />
         <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           {(form.licenses ?? []).map((row, idx) => (
-            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto', gap: 14, alignItems: 'end' }}>
-              <Field label="Licensed States" required error={e[`lic_${idx}_state`]}>
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) auto', gap: 14, alignItems: 'start' }}>
+              <Field ellipsis label="Licensed States" required error={e[`lic_${idx}_state`]}>
                 <div data-field-error={!!e[`lic_${idx}_state`] || undefined}>
                   <input
                     value={row.licensedState ?? ''}
@@ -756,7 +839,7 @@ export default function AddAdjusterPage() {
                   />
                 </div>
               </Field>
-              <Field label="License Number" required error={e[`lic_${idx}_number`]}>
+              <Field ellipsis label="License Number" required error={e[`lic_${idx}_number`]}>
                 <div data-field-error={!!e[`lic_${idx}_number`] || undefined}>
                   <input
                     value={row.licenseNumber ?? ''}
@@ -769,13 +852,13 @@ export default function AddAdjusterPage() {
                   </div>
                 </div>
               </Field>
-              <Field label="License Start Date">
+              <Field ellipsis label="License Start Date">
                 <input value={row.licenseStartDate ?? ''} onChange={ev => updateLicense(idx, 'licenseStartDate', ev.target.value)} placeholder="MM-DD-YYYY" style={inputBase} />
               </Field>
-              <Field label="License Expiration Date">
+              <Field ellipsis label="License Expiration Date">
                 <input value={row.licenseExpirationDate ?? ''} onChange={ev => updateLicense(idx, 'licenseExpirationDate', ev.target.value)} placeholder="MM-DD-YYYY" style={inputBase} />
               </Field>
-              <button type="button" onClick={() => removeLicense(idx)} title="Delete" style={{ height: 34, background: 'transparent', border: 'none', color: '#111827', cursor: 'pointer', alignSelf: 'end' }}>
+              <button type="button" onClick={() => removeLicense(idx)} title="Delete" style={{ height: 34, background: 'transparent', border: 'none', color: '#111827', cursor: 'pointer', alignSelf: 'start', marginTop: 23 }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 15h10l1-15" /><path d="M10 11v6M14 11v6" />
                 </svg>
@@ -788,7 +871,7 @@ export default function AddAdjusterPage() {
             + Add New Adjuster License
           </button>
         </div>
-        <div style={{ borderTop: '1px solid #d8dee6', marginTop: 16, paddingTop: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 40 }}>
+        <div style={{ borderTop: '1px solid #d8dee6', marginTop: 16, paddingTop: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 40 }}>
           <div><h3 style={{ fontSize: 16, marginBottom: 12 }}>Upload License Documents</h3><FileBox compact /></div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800 }}>No Data Available</div>
         </div>
@@ -798,10 +881,10 @@ export default function AddAdjusterPage() {
       <section style={{ ...sectionStyle, padding: 16, marginBottom: 16 }}>
         <SectionTitle title="Payment Method" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 14, marginTop: 16 }}>
-          <Field label="Payment Method" required error={e.paymentMethod}>
+          <Field ellipsis label="Payment Method" required error={e.paymentMethod}>
             <div data-field-error={!!e.paymentMethod || undefined}>{sel('paymentMethod', ['ACH', 'Check', 'Wire'])}</div>
           </Field>
-          <Field label="Rate per Hour" required error={e.ratePerHour}>
+          <Field ellipsis label="Rate per Hour" required error={e.ratePerHour}>
             <div data-field-error={!!e.ratePerHour || undefined}>
               <input
                 value={form.ratePerHour ?? ''}
@@ -827,10 +910,10 @@ export default function AddAdjusterPage() {
       <section style={{ ...sectionStyle, padding: 16, marginBottom: 16 }}>
         <SectionTitle title="Audit & Compliance" icon="+" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 14, marginTop: 16 }}>
-          <Field label="Created By"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field label="Updated By"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field label="Updated Date"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field label="Compliance Flag">{sel('complianceFlag', ['Authorized', 'Review Required'])}</Field>
+          <Field ellipsis label="Created By"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field ellipsis label="Updated By"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field ellipsis label="Updated Date"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field ellipsis label="Compliance Flag">{sel('complianceFlag', ['Authorized', 'Review Required'])}</Field>
         </div>
       </section>
 
@@ -854,7 +937,7 @@ export default function AddAdjusterPage() {
             <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 800, lineHeight: 1.45, marginBottom: 18 }}>
               Are you sure, you want to cancel the adjuster creation?
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, width: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14, width: '100%' }}>
               <button onClick={() => navigate('/claims/adjusters')} style={{ height: 34, border: '1px solid #0B5AA0', color: '#0B5AA0', background: '#e3f5ff', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>
                 Cancel
               </button>
