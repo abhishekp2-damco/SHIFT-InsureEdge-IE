@@ -8,6 +8,7 @@ import {
 } from './ClientFormFields';
 import { CANADA, type Errors, apiErrorMessage, pickErrors, validateAddress } from './validation';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 type Mode = 'view' | 'edit';
 
 // Plain single-select (no search box), Regional first, as in the legacy app.
@@ -310,7 +311,7 @@ export function OfficeLocations({ offices, onSave, onDelete }: {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <label style={{ width: 233, maxWidth: '100%', height: 28, boxSizing: 'border-box', border: '1px solid #9ea8b5', borderRadius: 3, background: '#f7f8fb', color: '#64748b', display: 'flex', alignItems: 'center', gap: 7, padding: '0 10px' }}>
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input
+            <input type="search"
               aria-label="Search office locations"
               placeholder="Search Keyword"
               value={search}
@@ -326,7 +327,7 @@ export function OfficeLocations({ offices, onSave, onDelete }: {
       </div>
 
       {filtered.length === 0 ? (
-        <div role="status" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#20242a', fontSize: 16, fontWeight: 700 }}>{q && offices.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+        <div role="status" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#20242a', fontSize: 16, fontWeight: 700 }}>{q && offices.length > 0 ? <NoMatchFound /> : 'No Data Available'}</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', alignItems: 'start', gap: 14, padding: 12 }}>
           {filtered.map(o => (

@@ -223,7 +223,7 @@ function TerritoryMultiSelect({ value, onChange, options, hasError }: {
             <input type="checkbox" aria-label="Select all shown" checked={allFilteredSelected}
               onChange={() => commit(allFilteredSelected ? selected.filter(s => !filtered.includes(s)) : [...new Set([...selected, ...filtered])])}
               style={{ width: 15, height: 15, accentColor: '#0B5AA0', flex: '0 0 auto' }} />
-            <input autoFocus placeholder="Search..." value={search} onChange={ev => setSearch(ev.target.value)}
+            <input type="search" autoFocus placeholder="Search..." value={search} onChange={ev => setSearch(ev.target.value)}
               onKeyDown={ev => { if (ev.key === 'Escape') setOpen(false); }}
               style={{ flex: 1, minWidth: 0, height: 28, fontSize: 13, padding: '0 8px', border: '1px solid #d1d5db', borderRadius: 3, boxSizing: 'border-box' }} />
           </div>
@@ -238,7 +238,7 @@ function TerritoryMultiSelect({ value, onChange, options, hasError }: {
                 </label>
               );
             })}
-            {filtered.length === 0 && <div style={{ padding: 12, fontSize: 12, color: '#9ca3af', textAlign: 'center' }}>{search.trim() ? 'No Match Found' : 'No Data Available'}</div>}
+            {filtered.length === 0 && <div style={{ padding: 12, fontSize: 12, color: '#9ca3af', textAlign: 'center' }}>{search.trim() ? 'No match found !' : 'No Data Available'}</div>}
           </div>
         </div>
       )}

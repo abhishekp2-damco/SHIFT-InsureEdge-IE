@@ -7,6 +7,7 @@ import type { ClaimAuthorityDto } from '../types/Claim';
 import { useSessionState } from '../hooks/useSessionState';
 import { useColumnOrder } from '../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type AuthorityRow = ClaimAuthorityDto;
@@ -126,7 +127,7 @@ function FilterPopup({ anchorRect, allValues, applied, onApply, onCancel, onClea
       {tab === 'value' ? (
         <>
           <div style={{ padding: '10px 10px 6px' }}>
-            <input
+            <input type="search"
               autoFocus
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -303,7 +304,7 @@ export default function ClaimsAuthorityPage() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
             <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
           </svg>
-          <input
+          <input type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by Keyword"
@@ -371,7 +372,7 @@ export default function ClaimsAuthorityPage() {
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(search.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && allData.length > 0 ? 'No Match Found' : 'No Data Available'}</td>
+                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(search.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && allData.length > 0 ? <NoMatchFound /> : 'No Data Available'}</td>
                 </tr>
               ) : rows.map((row, idx) => (
                 <tr key={row.id} style={{ borderBottom: '1px solid #edf1f5' }}>

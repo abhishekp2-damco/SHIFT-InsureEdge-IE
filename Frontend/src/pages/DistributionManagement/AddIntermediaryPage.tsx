@@ -712,7 +712,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
           <div className="nr-bar">
             <div className="nr-search-wrap">
               <span className="nr-search-ico">🔍</span>
-              <input className="nr-search" placeholder="Search by state or License"
+              <input type="search" className="nr-search" placeholder="Search by state or License"
                 value={nrSearch} onChange={e => setNrSearch(e.target.value)} />
             </div>
             <button className="btn-add-state" type="button" onClick={() => setShowAddState(true)}>+ Add State</button>

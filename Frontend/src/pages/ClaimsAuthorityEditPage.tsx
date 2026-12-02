@@ -213,7 +213,7 @@ function MultiSelect({ label, required, options, selected, onChange, error }: {
         }}>
           {/* Search */}
           <div style={{ padding: '7px 10px', borderBottom: '1px solid #f3f4f6' }}>
-            <input
+            <input type="search"
               autoFocus
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -231,7 +231,7 @@ function MultiSelect({ label, required, options, selected, onChange, error }: {
           </label>
           <div style={{ maxHeight: 200, overflowY: 'auto' }}>
             {filtered.length === 0
-              ? <div style={{ padding: '10px 12px', fontSize: 12, color: '#9ca3af' }}>{search.trim() !== '' && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+              ? <div style={{ padding: '10px 12px', fontSize: 12, color: '#9ca3af' }}>{search.trim() !== '' && options.length > 0 ? 'No match found !' : 'No Data Available'}</div>
               : filtered.map(o => (
                 <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', cursor: 'pointer', fontSize: 13, color: '#374151', background: selected.includes(o) ? '#eff6ff' : 'transparent' }}>
                   <input type="checkbox" checked={selected.includes(o)} onChange={() =>

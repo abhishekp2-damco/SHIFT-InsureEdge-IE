@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { configurationsApi, type ConfigurationListItem } from '../api/configurations';
 import { useColumnOrder } from '../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 type SortKey = 'tableName' | 'lastModifiedDate' | 'lastModifiedBy';
 type SortDir = 'asc' | 'desc';
 const GRID_COLUMNS: { key: SortKey; label: string; width?: number }[] = [
@@ -171,7 +172,7 @@ export default function ClaimsMasterConfigPage() {
           <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', lineHeight: 1 }}>
             <SearchIcon />
           </span>
-          <input
+          <input type="search"
             value={search}
             onChange={e => handleSearchChange(e.target.value)}
             placeholder="Search By Keyword"
@@ -223,7 +224,7 @@ export default function ClaimsMasterConfigPage() {
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={4} style={{ ...TD, textAlign: 'center', color: '#94a3b8', padding: 48 }}>
-                  {debouncedSearch.trim() !== '' ? 'No Match Found' : 'No Data Available'}
+                  {debouncedSearch.trim() !== '' ? <NoMatchFound /> : 'No Data Available'}
                 </td>
               </tr>
             ) : rows.map(row => (

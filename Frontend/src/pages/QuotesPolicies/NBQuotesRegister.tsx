@@ -11,6 +11,7 @@ import type { MyProfile } from '../../types/CurrentUser';
 import { useSessionState } from '../../hooks/useSessionState';
 import { useColumnOrder } from '../../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 // ── Column definitions (for Modify Columns Display) ───────────────────────────
 const COL_DEFS = [
   { key: 'id',              label: 'Quote Number',    always: false },
@@ -232,7 +233,7 @@ function FilterPopup({ options, current, anchor, onApply, onClose }: FilterPopup
               {COND_OPS.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
             {op1 !== '(not set)' && op1 !== 'is empty' && op1 !== 'is not empty' && (
-              <input className="fpopup-val-input" value={val1} onChange={e => setVal1(e.target.value)} placeholder="Value…" />
+              <input type="search" className="fpopup-val-input" value={val1} onChange={e => setVal1(e.target.value)} placeholder="Value…" />
             )}
           </div>
           <div className="fpopup-logic-row">
@@ -250,7 +251,7 @@ function FilterPopup({ options, current, anchor, onApply, onClose }: FilterPopup
               {COND_OPS.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
             {op2 !== '(not set)' && op2 !== 'is empty' && op2 !== 'is not empty' && (
-              <input className="fpopup-val-input" value={val2} onChange={e => setVal2(e.target.value)} placeholder="Value…" />
+              <input type="search" className="fpopup-val-input" value={val2} onChange={e => setVal2(e.target.value)} placeholder="Value…" />
             )}
           </div>
         </div>
@@ -261,7 +262,7 @@ function FilterPopup({ options, current, anchor, onApply, onClose }: FilterPopup
         <div className="fpopup-body">
           <div className="fpopup-search-wrap">
             <span className="fpopup-search-icon">&#128269;</span>
-            <input
+            <input type="search"
               className="fpopup-search"
               placeholder="Search values…"
               value={valSearch}
@@ -274,7 +275,7 @@ function FilterPopup({ options, current, anchor, onApply, onClose }: FilterPopup
               <span>Select All</span>
             </label>
             {visibleOptions.length === 0 && (
-              <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+              <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No match found !' : 'No Data Available'}</div>
             )}
             {visibleOptions.map(opt => (
               <label key={opt} className="fpopup-value-item">
@@ -547,7 +548,7 @@ export default function NBQuotesRegister({ insuredType }: { insuredType: string 
         <div className="register-toolbar">
           <div className="search-input-reg">
             <span className="search-icon">&#128269;</span>
-            <input
+            <input type="search"
               placeholder="Search by Keyword"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -643,7 +644,7 @@ export default function NBQuotesRegister({ insuredType }: { insuredType: string 
             </thead>
             <tbody>
               {!loading && paged.length === 0 && (
-                <tr><td colSpan={20} className="no-data">{(search.trim() || kpiFilter || Object.keys(filters).length > 0) && allQuotes.length > 0 ? 'No Match Found' : 'No Data Available'}</td></tr>
+                <tr><td colSpan={20} className="no-data">{(search.trim() || kpiFilter || Object.keys(filters).length > 0) && allQuotes.length > 0 ? <NoMatchFound /> : 'No Data Available'}</td></tr>
               )}
               {paged.map((q, i) => (
                 <tr key={q.id} className="data-row" onClick={() => navigate(`/quotes-policies/submissions/${q.id}`)}>

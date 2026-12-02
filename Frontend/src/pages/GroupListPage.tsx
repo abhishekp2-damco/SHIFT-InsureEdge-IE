@@ -12,6 +12,7 @@ import { usePermissions } from '../contexts/PermissionContext';
 import type { GroupListDto } from '../types/Group';
 import { useColumnOrder } from '../hooks/useColumnOrder';
 import { useSessionState } from '../hooks/useSessionState';
+import { NoMatchFound } from '../components/ui/SearchBits';
 import {
   ColumnFilterPopup, applyColumnFilters, distinctValues, hasActiveFilters, type ColumnFilters,
 } from '../components/grid/ColumnFilter';
@@ -358,7 +359,7 @@ export default function GroupListPage() {
             position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)',
             color: '#9ca3af', fontSize: 14, pointerEvents: 'none', lineHeight: 1,
           }}><SearchSmallIcon /></span>
-          <input
+          <input type="search"
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Search by Keyword"
@@ -528,7 +529,7 @@ export default function GroupListPage() {
                 </td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={3 + renderedCols.length} style={{ padding: 48, textAlign: 'center', color: '#9ca3af' }}>
-                  {((hasSearch || filtering) && unfilteredCount > 0) ? 'No Match Found' : 'No Data Available'}
+                  {((hasSearch || filtering) && unfilteredCount > 0) ? <NoMatchFound /> : 'No Data Available'}
                 </td></tr>
               ) : filtered.map((row, idx) => (
                 <tr

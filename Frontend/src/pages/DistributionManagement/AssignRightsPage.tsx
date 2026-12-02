@@ -289,7 +289,7 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
           </div>
           <div className="rgt-search-wrap">
             <span className="rgt-search-icon">⌕</span>
-            <input className="rgt-search-input" placeholder="Enter module or feature name you are looking for"
+            <input type="search" className="rgt-search-input" placeholder="Enter module or feature name you are looking for"
               value={search} onChange={e => setSearch(e.target.value)} />
             {search && <button type="button" className="rgt-search-clear" onClick={() => setSearch('')}>✕</button>}
           </div>

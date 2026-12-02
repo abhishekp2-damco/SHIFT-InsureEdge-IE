@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { configurationsApi } from '../api/configurations';
 import { showPagination } from '../utils/fieldValidation';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 // Derive a human-readable "Value Label" from the configuration name
 function getValueLabel(tableName: string): string {
   const name = tableName.toLowerCase();
@@ -175,7 +176,7 @@ export default function ClaimsMasterConfigViewPage() {
             <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', lineHeight: 1 }}>
               <SearchIcon />
             </span>
-            <input
+            <input type="search"
               value={search}
               onChange={e => handleSearchChange(e.target.value)}
               placeholder="Search by Keywords"
@@ -224,7 +225,7 @@ export default function ClaimsMasterConfigViewPage() {
               ) : !data || data.values.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ ...TD, textAlign: 'center', color: '#94a3b8', padding: 40 }}>
-                    {debouncedSearch.trim() !== '' ? 'No Match Found' : 'No Data Available'}
+                    {debouncedSearch.trim() !== '' ? <NoMatchFound /> : 'No Data Available'}
                   </td>
                 </tr>
               ) : data.values.map((v, i) => (

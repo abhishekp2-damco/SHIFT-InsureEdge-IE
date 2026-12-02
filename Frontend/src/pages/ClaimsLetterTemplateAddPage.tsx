@@ -241,7 +241,7 @@ export default function ClaimsLetterTemplateAddPage() {
               {stateDropOpen && (
                 <div style={{ position: 'absolute', top: '100%', left: 0, minWidth: '260px', zIndex: 600, background: '#fff', border: '1px solid #d1d5db', borderRadius: '4px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', padding: '8px 0' }}>
                   <div style={{ padding: '0 8px 6px' }}>
-                    <input type="text" placeholder="Search states..." value={stateSearch} onChange={e => setStateSearch(e.target.value)}
+                    <input type="search" placeholder="Search states..." value={stateSearch} onChange={e => setStateSearch(e.target.value)}
                       style={{ width: '100%', padding: '5px 8px', border: '1px solid #ccc', borderRadius: '3px', fontSize: '12px', boxSizing: 'border-box', outline: 'none' }}
                       onClick={e => e.stopPropagation()} />
                   </div>

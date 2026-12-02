@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import type { ModuleRow, PermissionInput, ScreenRow } from '../../types/User'
 import { sanitizePermissions } from '../../api/users'
 import { Toggle } from '../../components/PermissionMatrix/PermissionMatrix'
+import { NoMatchFound } from '../../components/ui/SearchBits'
 
 const PERM_COLS = [
   { key: 'isViewPermission',      label: 'View' },
@@ -152,7 +153,7 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
         <div style={{ marginBottom: 14 }}>
           <div style={{ position: 'relative', maxWidth: 340 }}>
             <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
-            <input value={internalSearch} onChange={e => setInternalSearch(e.target.value)}
+            <input type="search" value={internalSearch} onChange={e => setInternalSearch(e.target.value)}
               placeholder="Enter module or feature name"
               style={{ paddingLeft: 28, paddingRight: 12, paddingTop: 7, paddingBottom: 7, fontSize: 13, border: '1px solid #d1d5db', borderRadius: 4, width: '100%', outline: 'none', boxSizing: 'border-box' }} />
           </div>
@@ -162,7 +163,7 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {filteredModules.length === 0 && (
           <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 14 }}>
-            {modules.length === 0 ? 'Loading modules…' : search.trim() ? 'No Match Found' : 'No Data Available'}
+            {modules.length === 0 ? 'Loading modules…' : search.trim() ? <NoMatchFound /> : 'No Data Available'}
           </div>
         )}
 

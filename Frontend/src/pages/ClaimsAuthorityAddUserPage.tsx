@@ -5,6 +5,7 @@ import { claimsApi } from '../api/claims';
 import type { ClaimAuthorityUserSelectionDto } from '../types/Claim';
 import { useSessionState } from '../hooks/useSessionState';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type UserRow = ClaimAuthorityUserSelectionDto;
@@ -101,7 +102,7 @@ function FilterPopup({ anchorRect, allValues, applied, onApply, onCancel, onClea
       {tab === 'value' ? (
         <>
           <div style={{ padding: '10px 10px 6px' }}>
-            <input
+            <input type="search"
               autoFocus
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -307,7 +308,7 @@ export default function ClaimsAuthorityAddUserPage() {
             <div style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
               <SearchIcon />
             </div>
-            <input
+            <input type="search"
               className="ca-search-input"
               value={searchKeyword}
               onChange={e => setSearchKeyword(e.target.value)}
@@ -386,7 +387,7 @@ export default function ClaimsAuthorityAddUserPage() {
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(appliedKeyword.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && (appliedKeyword.trim() !== '' || allData.length > 0) ? 'No Match Found' : 'No Data Available'}</td>
+                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(appliedKeyword.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && (appliedKeyword.trim() !== '' || allData.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td>
                 </tr>
               ) : rows.map((row, idx) => {
                 const isSelected = selectedId === row.id;

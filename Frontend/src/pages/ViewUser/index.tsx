@@ -660,7 +660,7 @@ export default function ViewUser() {
                     <span style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)' }}>
                       <SearchIcon />
                     </span>
-                    <input type="text" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
+                    <input type="search" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
                       placeholder="Search module or feature"
                       style={{ ...inputStyle, paddingLeft: 28, width: 200, fontSize: 12 }} />
                   </div>

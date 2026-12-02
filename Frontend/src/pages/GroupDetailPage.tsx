@@ -4,6 +4,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { NoMatchFound, SearchClear } from '../components/ui/SearchBits';
 import {
   useGroupDetail, useUpdateGroupInfo, useSyncMembers, useSavePermissions,
 } from '../hooks/useGroups';
@@ -308,12 +309,13 @@ function MembersPanel({
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'flex-start' }}>
         <div style={{ position: 'relative', flex: 1 }}>
           <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
-          <input
+          <input type="search" className="has-clear"
             placeholder="Enter member name you are looking for"
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ paddingLeft: 28, fontSize: 13, width: '100%' }}
           />
+          <SearchClear value={search} onClear={() => setSearch('')} />
         </div>
         {editing && (
           <div style={{ position: 'relative' }}>
@@ -321,10 +323,10 @@ function MembersPanel({
               style={{ fontSize: 13, color: '#0B5AA0', borderColor: '#0B5AA0', whiteSpace: 'nowrap' }}>+ Add User</button>
             {adding && (
               <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', width: 280, zIndex: 20, background: '#fff', border: '1px solid #d9dde4', borderRadius: 6, boxShadow: '0 4px 14px rgba(0,0,0,.14)' }}>
-                <input autoFocus placeholder="Search users to add…" value={addSearch} onChange={e => setAddSearch(e.target.value)}
+                <input type="search" autoFocus placeholder="Search users to add…" value={addSearch} onChange={e => setAddSearch(e.target.value)}
                   style={{ fontSize: 13, width: '100%', border: 0, borderBottom: '1px solid #e5e7eb', borderRadius: 0 }} />
                 <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-                  {addableUsers.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{addSearch.trim() ? 'No Match Found' : 'No users to add'}</div>}
+                  {addableUsers.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{addSearch.trim() ? 'No match found !' : 'No users to add'}</div>}
                   {addableUsers.map(u => (
                     <div key={u.id} onClick={() => setSelected(prev => prev.includes(u.id) ? prev : [...prev, u.id])}
                       style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #f3f4f6' }}>
@@ -343,7 +345,9 @@ function MembersPanel({
       </div>
 
       {tileMembers.length === 0 ? (
-        <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>{search.trim() && (editing ? selected.length : memberIds.length) > 0 ? 'No Match Found' : 'No Data Available'}</div>
+        search.trim() && (editing ? selected.length : memberIds.length) > 0
+          ? <NoMatchFound />
+          : <div style={{ color: '#9ca3af', fontSize: 13, padding: '8px 0', textAlign: 'center' }}>No Data Available</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
           {tileMembers.map(m => (
@@ -500,9 +504,10 @@ function GroupRightsPanel({
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <div style={{ position: 'relative', width: 340, maxWidth: '100%' }}>
             <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#6b7280', lineHeight: 0, pointerEvents: 'none' }}><SearchIcon /></span>
-            <input value={search} onChange={e => setSearch(e.target.value)}
+            <input type="search" className="has-clear" value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Enter module or feature name"
               style={{ paddingLeft: 28, fontSize: 13, width: '100%', boxSizing: 'border-box' }} />
+            <SearchClear value={search} onClear={() => setSearch('')} />
           </div>
           {canEdit && !editing && (
             <button onClick={startEdit} aria-label="Edit group rights" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
@@ -609,13 +614,13 @@ function GroupRightsPanel({
           );
         })}
         {modules.size === 0 && (
-          <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 14 }}>
-            {allScreens.length === 0
-              ? 'Loading screens…'
-              : !editing && !search
-              ? 'No permissions assigned to this group.'
-              : 'No screens match your search.'}
-          </div>
+          allScreens.length > 0 && search.trim()
+            ? <NoMatchFound />
+            : (
+              <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 14 }}>
+                {allScreens.length === 0 ? 'Loading screens…' : 'No permissions assigned to this group.'}
+              </div>
+            )
         )}
       </div>
     </div>

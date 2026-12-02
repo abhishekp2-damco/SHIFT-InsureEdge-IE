@@ -149,7 +149,7 @@ export function FilterPopup({ colLabel, options, current, anchor, onApply, onClo
               {COND_OPS.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
             {op1 !== '(not set)' && op1 !== 'is empty' && op1 !== 'is not empty' && (
-              <input className="fpopup-val-input" value={val1} onChange={e => setVal1(e.target.value)} placeholder="Value…" />
+              <input type="search" className="fpopup-val-input" value={val1} onChange={e => setVal1(e.target.value)} placeholder="Value…" />
             )}
           </div>
           <div className="fpopup-logic-row">
@@ -161,7 +161,7 @@ export function FilterPopup({ colLabel, options, current, anchor, onApply, onClo
               {COND_OPS.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
             {op2 !== '(not set)' && op2 !== 'is empty' && op2 !== 'is not empty' && (
-              <input className="fpopup-val-input" value={val2} onChange={e => setVal2(e.target.value)} placeholder="Value…" />
+              <input type="search" className="fpopup-val-input" value={val2} onChange={e => setVal2(e.target.value)} placeholder="Value…" />
             )}
           </div>
         </div>
@@ -170,14 +170,14 @@ export function FilterPopup({ colLabel, options, current, anchor, onApply, onClo
         <div className="fpopup-body">
           <div className="fpopup-search-wrap">
             <span className="fpopup-search-icon">&#128269;</span>
-            <input className="fpopup-search" placeholder="Search values…" value={valSearch} onChange={e => setValSearch(e.target.value)} />
+            <input type="search" className="fpopup-search" placeholder="Search values…" value={valSearch} onChange={e => setValSearch(e.target.value)} />
           </div>
           <div className="fpopup-value-list">
             <label className="fpopup-value-item fpopup-select-all">
               <input type="checkbox" checked={allChecked} onChange={toggleAll} />
               <span>Select All</span>
             </label>
-            {visibleOptions.length === 0 && <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
+            {visibleOptions.length === 0 && <div className="fpopup-empty">{valSearch && options.length > 0 ? 'No match found !' : 'No Data Available'}</div>}
             {visibleOptions.map(opt => (
               <label key={opt} className="fpopup-value-item">
                 <input type="checkbox" checked={checked.includes(opt)} onChange={() => toggleOne(opt)} />

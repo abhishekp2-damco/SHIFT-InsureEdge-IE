@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { letterTemplatesApi, LetterTemplateListItem } from '../api/letterTemplates';
 import { useColumnOrder } from '../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 type ColKey = 'templateCode' | 'templateName' | 'templateCategory' | 'lineOfBusiness' | 'versionNo' | 'effectiveDateFrom' | 'effectiveDateTo';
 
 const COLUMNS: { key: ColKey; label: string }[] = [
@@ -170,7 +171,7 @@ export default function ClaimsLetterTemplatePage() {
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', width: '320px', border: '1px solid #ccc', borderRadius: '4px', background: '#fff' }}>
           <span style={{ padding: '0 8px', color: '#aaa', fontSize: '15px', flexShrink: 0 }}>&#128269;</span>
           <input
-            type="text" placeholder="Search by Keyword" value={searchInput}
+            type="search" placeholder="Search by Keyword" value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && setSearch(searchInput)}
             style={{ flex: 1, border: 'none', outline: 'none', padding: '8px 8px 8px 0', fontSize: '13px', background: 'transparent' }}
@@ -208,7 +209,7 @@ export default function ClaimsLetterTemplatePage() {
             {isLoading ? (
               <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>{(search.trim() !== '' || (data.length > 0 && COLUMNS.some(col => isActive(active[col.key])))) ? 'No Match Found' : 'No Data Available'}</td></tr>
+              <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>{(search.trim() !== '' || (data.length > 0 && COLUMNS.some(col => isActive(active[col.key])))) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
             ) : filtered.map((row, idx) => (
               <tr key={row.id} style={{ backgroundColor: idx % 2 === 0 ? '#fff' : '#f9fafb' }}>
                 {/* row number in the ≡ column */}
@@ -299,7 +300,7 @@ function ValueFilter({ draft, allVals, onChange }: { draft: ColFilter; allVals: 
 
   return (
     <div>
-      <input type="text" placeholder="Search" value={valSearch} onChange={e => setValSearch(e.target.value)}
+      <input type="search" placeholder="Search" value={valSearch} onChange={e => setValSearch(e.target.value)}
         style={{ width: '100%', padding: '7px 10px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '13px', boxSizing: 'border-box', marginBottom: '8px' }} />
       <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
         <label style={CHK_ROW}>

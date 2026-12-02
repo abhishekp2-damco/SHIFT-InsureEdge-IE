@@ -6,6 +6,7 @@
 // switches; modules keep the API order (module.sort_order), not alphabetical.
 import { useState, useMemo } from 'react';
 import type { ScreenPermissionDto, ScreenPermissionSaveDto } from '../../types/Group';
+import { NoMatchFound, SearchClear } from '../ui/SearchBits';
 
 interface Props {
   permissions: ScreenPermissionDto[];
@@ -173,18 +174,21 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
             </svg>
           </span>
           <input
-            className="rgt-search-input"
+            className="rgt-search-input has-clear"
             type="search"
             aria-label="Search modules or features"
             placeholder="Enter module or feature name"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
+          <SearchClear value={search} onClear={() => setSearch('')} />
         </div>
       </div>
 
       {modules.size === 0 && (
-        <div style={{ padding: '24px 0', textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>{search.trim() ? 'No Match Found' : 'No Data Available'}</div>
+        search.trim()
+          ? <NoMatchFound />
+          : <div style={{ padding: '24px 0', textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>No Data Available</div>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

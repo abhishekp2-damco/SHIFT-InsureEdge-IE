@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { configurationsApi } from '../api/configurations';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 function getValueLabel(tableName: string): string {
   const name = tableName.toLowerCase();
   if (name.includes('claim type')) return 'Claim Type';
@@ -274,7 +275,7 @@ export default function ClaimsMasterConfigEditPage() {
             <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', lineHeight: 1 }}>
               <SearchIcon />
             </span>
-            <input
+            <input type="search"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search by Keywords"
@@ -336,7 +337,7 @@ export default function ClaimsMasterConfigEditPage() {
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ ...TD, textAlign: 'center', color: '#94a3b8', padding: 40 }}>{search.trim() !== '' && rows.length > 0 ? 'No Match Found' : 'No Data Available'}</td>
+                  <td colSpan={6} style={{ ...TD, textAlign: 'center', color: '#94a3b8', padding: 40 }}>{search.trim() !== '' && rows.length > 0 ? <NoMatchFound /> : 'No Data Available'}</td>
                 </tr>
               ) : filteredRows.map(row => (
                 <tr key={row.localId}>

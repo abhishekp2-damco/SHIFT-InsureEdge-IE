@@ -23,6 +23,7 @@ import { usePermissions } from '../contexts/PermissionContext';
 import PaginationBar from '../components/PaginationBar';
 import * as fv from '../utils/fieldValidation';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 // ─── Shared helpers ────────────────────────────────────────────────────────────
 
 const INPUT: React.CSSProperties = {
@@ -279,7 +280,7 @@ function FnolFilterPopup({ col, allRows, current, onApply, onClear, onClose, anc
       ) : (
         <>
           <div style={{ padding: '10px 12px 6px' }}>
-            <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" style={{ fontSize: 13, padding: '7px 10px', width: '100%', border: '1px solid #d1d5db', borderRadius: 4 }} />
+            <input type="search" autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" style={{ fontSize: 13, padding: '7px 10px', width: '100%', border: '1px solid #d1d5db', borderRadius: 4 }} />
           </div>
           <div style={{ maxHeight: 200, overflowY: 'auto', padding: '4px 0' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', cursor: 'pointer', fontSize: 13, background: allChecked ? '#dbeafe' : 'transparent' }}>
@@ -522,7 +523,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
             <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }}>
               <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd"/></svg>
             </span>
-            <input type="text" placeholder="Search by Policy No., Insured Name, or Address..." value={searchText} onChange={e => setSearchText(e.target.value)} style={{ ...INPUT, paddingLeft: 32, width: '100%' }} />
+            <input type="search" placeholder="Search by Policy No., Insured Name, or Address..." value={searchText} onChange={e => setSearchText(e.target.value)} style={{ ...INPUT, paddingLeft: 32, width: '100%' }} />
           </div>
           {activeFilterCount > 0 && (
             <button onClick={() => setColFilters({})} style={{ padding: '8px 14px', border: '1px solid #f87171', borderRadius: 4, background: '#fef2f2', color: '#dc2626', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -565,7 +566,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
               {isLoading ? (
                 <tr><td colSpan={colSpan} style={{ padding: 32, textAlign: 'center', color: '#888' }}>Loading...</td></tr>
               ) : !displayItems.length ? (
-                <tr><td colSpan={colSpan} style={{ padding: 48, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>{(debouncedSearch.trim() !== '' || (allRows.length > 0 && Object.keys(colFilters).length > 0)) ? 'No Match Found' : 'No Data Available'}</td></tr>
+                <tr><td colSpan={colSpan} style={{ padding: 48, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>{(debouncedSearch.trim() !== '' || (allRows.length > 0 && Object.keys(colFilters).length > 0)) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
               ) : displayItems.map((p, idx) => (
                 <tr
                   key={p.id}
@@ -702,7 +703,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
                         </thead>
                         <tbody>
                           {!filteredInProgress.length ? (
-                            <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(ipAllRows.length > 0 && Object.keys(inProgressFilters).length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
+                            <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(ipAllRows.length > 0 && Object.keys(inProgressFilters).length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
                           ) : filteredInProgress.map((c, idx) => (
                             <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                               <td style={{ padding: '8px 6px', textAlign: 'center', color: '#6b7280', fontSize: 12, fontWeight: 500 }}>{idx + 1}</td>
@@ -751,7 +752,7 @@ function Step1PolicySearch({ onNext, onCancel }: Step1Props) {
                         </thead>
                         <tbody>
                           {!filteredExisting.length ? (
-                            <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(exAllRows.length > 0 && Object.keys(existingFilters).length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
+                            <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#9ca3af', fontSize: 13, fontWeight: 600 }}>{(exAllRows.length > 0 && Object.keys(existingFilters).length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
                           ) : filteredExisting.map((c, idx) => (
                             <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                               <td style={{ padding: '8px 6px', textAlign: 'center', color: '#6b7280', fontSize: 12, fontWeight: 500 }}>{idx + 1}</td>
@@ -1304,7 +1305,7 @@ function ClaimantForm({ claimants, refData, onChange, errors }: { claimants: Cla
               <div style={{ fontSize: 13, fontWeight: 700, color: '#1a1a2e', marginBottom: 10 }}>Claimant Address Details</div>
               <Field label="Search Address">
                 <div style={{ position: 'relative' }}>
-                  <input style={{ ...INPUT, paddingLeft: 34 }} placeholder="Search address..." />
+                  <input type="search" style={{ ...INPUT, paddingLeft: 34 }} placeholder="Search address..." />
                   <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 111 11a6 6 0 0116 0z" />
                   </svg>
@@ -1446,7 +1447,7 @@ function Step3LossInformation({ form, refData, onChange, onNext, onPrev, onSave,
         <SectionTitle>Loss Location Details</SectionTitle>
         <Field label="Search Address">
           <div style={{ position: 'relative', marginBottom: 4 }}>
-            <input style={{ ...INPUT, paddingLeft: 34 }} placeholder="Search address..." />
+            <input type="search" style={{ ...INPUT, paddingLeft: 34 }} placeholder="Search address..." />
             <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 111 11a6 6 0 0116 0z" />
             </svg>

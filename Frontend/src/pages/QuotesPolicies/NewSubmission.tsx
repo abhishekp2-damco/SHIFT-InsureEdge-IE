@@ -18,6 +18,7 @@ import type { HbisRatingOutputDto, HbTaxDetailsDto } from '../../types/Policy';
 import PhoneCountrySelect from '../../components/ui/PhoneCountrySelect';
 import DatePicker from '../../components/ui/DatePicker';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 // Hex Zone IDs (HexCat Provided Risk Information Location) — derived from the risk
 // location's lat/long via H3. LR (Low Resolution, res 4) keys hb_rater_lr_hexzones;
 // HR (High Resolution, res 5) keys hb_rater_hr_hexzone. Returns '' for either code if
@@ -977,7 +978,7 @@ export function GoogleAddressAutocomplete({ onSelect, disabled = false, clearTok
 
   return (
     <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
-      <input
+      <input type="search"
         value={query}
         onChange={e => handleChange(e.target.value)}
         placeholder={apiStatus === 'ready' ? (placeholder ?? '') : apiStatus === 'error' ? 'Google Places API key missing' : 'Loading Google Maps...'}
@@ -1549,7 +1550,7 @@ function NameInsuredModal({ title, initial, onSave, onClose, locked }: {
           <div className="form-grid" style={{ marginTop: 12 }}>
             <div className="form-group" style={{ position: 'relative' }}>
               <label>Relationship</label>
-              <input
+              <input type="search"
                 value={showRelDrop ? relSearch : vals.relationship}
                 placeholder="Select or search..."
                 disabled={locked}
@@ -1564,13 +1565,13 @@ function NameInsuredModal({ title, initial, onSave, onClose, locked }: {
                       {r}
                     </div>
                   ))}
-                  {filteredRels.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(relSearch && RELATIONSHIPS_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
+                  {filteredRels.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(relSearch && RELATIONSHIPS_LIST.length > 0) ? 'No match found !' : 'No Data Available'}</div>}
                 </div>
               )}
             </div>
             <div className="form-group" style={{ position: 'relative' }}>
               <label><span style={{ color: '#dc2626' }}>* </span>Insured Type</label>
-              <input
+              <input type="search"
                 value={showInsuredDrop ? insuredSearch : vals.insuredType}
                 placeholder="Select or search..."
                 disabled={locked}
@@ -1585,7 +1586,7 @@ function NameInsuredModal({ title, initial, onSave, onClose, locked }: {
                       {t}
                     </div>
                   ))}
-                  {filteredInsuredTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(insuredSearch && INSURED_TYPES_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
+                  {filteredInsuredTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(insuredSearch && INSURED_TYPES_LIST.length > 0) ? 'No match found !' : 'No Data Available'}</div>}
                 </div>
               )}
               {errors.insuredType && <div className="field-error">{errors.insuredType}</div>}
@@ -1697,7 +1698,7 @@ function OrgModal({ title, initial, onSave, onClose, locked }: {
             </div>
             <div className="form-group" style={{ position: 'relative' }}>
               <label><span style={{ color: '#dc2626' }}>* </span>Organization Type</label>
-              <input
+              <input type="search"
                 value={showOrgDrop ? orgSearch : vals.orgType}
                 placeholder="Select or search..."
                 disabled={locked}
@@ -1712,7 +1713,7 @@ function OrgModal({ title, initial, onSave, onClose, locked }: {
                       {t}
                     </div>
                   ))}
-                  {filteredOrgTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(orgSearch && ORG_TYPES_LIST.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
+                  {filteredOrgTypes.length === 0 && <div className="org-type-option" style={{ color: '#9ca3af' }}>{(orgSearch && ORG_TYPES_LIST.length > 0) ? 'No match found !' : 'No Data Available'}</div>}
                 </div>
               )}
               {errors.orgType && <div className="field-error">{errors.orgType}</div>}
@@ -4542,7 +4543,7 @@ function DocumentTypePicker({ value, onChange, disabled, autoOpen = false }: { v
         <div className="doc-type-menu">
           <label className="doc-type-search">
             <Search size={14} />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search..." autoFocus />
+            <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search..." autoFocus />
           </label>
           <div className="doc-type-options">
             {visibleOptions.map(option => (
@@ -4550,7 +4551,7 @@ function DocumentTypePicker({ value, onChange, disabled, autoOpen = false }: { v
                 {option}
               </button>
             ))}
-            {visibleOptions.length === 0 && <div className="doc-type-empty">{(query.trim() && DOCUMENT_UPLOAD_TYPE_OPTIONS.length > 0) ? 'No Match Found' : 'No Data Available'}</div>}
+            {visibleOptions.length === 0 && <div className="doc-type-empty">{(query.trim() && DOCUMENT_UPLOAD_TYPE_OPTIONS.length > 0) ? 'No match found !' : 'No Data Available'}</div>}
           </div>
         </div>
       )}
@@ -5079,7 +5080,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
           <div className="documents-toolbar">
             <div className="search-input-reg">
               <span className="search-icon">&#128269;</span>
-              <input placeholder="Search by Keyword" value={quoteSearch} onChange={event => setQuoteSearch(event.target.value)} />
+              <input type="search" placeholder="Search by Keyword" value={quoteSearch} onChange={event => setQuoteSearch(event.target.value)} />
             </div>
             <div className="toolbar-spacer" />
             <span className="documents-record-count">{quoteRows.length} records</span>
@@ -5109,7 +5110,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
                 </tr>
               </thead>
               <tbody>
-                {quoteRows.length === 0 && <tr><td colSpan={quoteColumns.length + 2} className="no-data">{((quoteSearch.trim() || Object.keys(quoteFilters).length > 0) && quoteDocs.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+                {quoteRows.length === 0 && <tr><td colSpan={quoteColumns.length + 2} className="no-data">{((quoteSearch.trim() || Object.keys(quoteFilters).length > 0) && quoteDocs.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
                 {quoteRows.map(row => (
                   <tr key={row.id} className="data-row">
                     <td className="row-num"><FileText size={14} /></td>
@@ -5135,7 +5136,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
           <div className="documents-toolbar">
             <div className="search-input-reg">
               <span className="search-icon">&#128269;</span>
-              <input placeholder="Search by Keyword" value={clientSearch} onChange={event => setClientSearch(event.target.value)} />
+              <input type="search" placeholder="Search by Keyword" value={clientSearch} onChange={event => setClientSearch(event.target.value)} />
             </div>
             <div className="toolbar-spacer" />
             {!isPolicyContext && (
@@ -5157,7 +5158,7 @@ function StepDocuments({ form, flow, submissionId }: { form: FormState; flow: Fl
                 </tr>
               </thead>
               <tbody>
-                {clientRows.length === 0 && <tr><td colSpan={4} className="no-data">{(clientSearch.trim() && clientDocs.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+                {clientRows.length === 0 && <tr><td colSpan={4} className="no-data">{(clientSearch.trim() && clientDocs.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
                 {clientRows.map(row => {
                   const selected = selectedClientDocIds.includes(row.id);
                   const systemDoc = row.source === 'System';

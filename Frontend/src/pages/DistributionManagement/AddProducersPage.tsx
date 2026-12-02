@@ -7,6 +7,7 @@ import ProducerLicenseInput, { LICENSE_PATTERN, toLicense, validateProducerLicen
 import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import * as fv from '../../utils/fieldValidation';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 const WIZARD_STEPS = [
   { n: 1, l1: 'Add',    l2: 'Intermediary Details' },
   { n: 2, l1: 'Assign', l2: 'Rights'               },
@@ -307,8 +308,8 @@ function ProducerCard({
           {detailError && <p className="ferr" role="alert">{detailError}</p>}
         </section>
       </fieldset>
-      <section className="pc-nr"><h2>Non-Resident State(s)</h2><div className="pc-nr-controls"><input aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={event => setStateSearch(event.target.value)} /><button disabled={saving || saved} type="button" onClick={() => onOpenAddNR(id)}>+ Add State</button></div>
-        {visibleStates.length === 0 ? <p className="pc-empty">{stateSearch.trim() && form.nrRows.length > 0 ? 'No Match Found' : 'No Data Available'}</p> : <table className="nr-table"><thead><tr><th>State</th><th>License</th><th /></tr></thead><tbody>{visibleStates.map(row => <tr key={row.id}><td>{row.state}</td><td>{row.license}</td><td><button disabled={saving || saved} aria-label={`Remove ${row.state}`} onClick={() => onRemoveNR(id, row.id)}><TrashIcon /></button></td></tr>)}</tbody></table>}
+      <section className="pc-nr"><h2>Non-Resident State(s)</h2><div className="pc-nr-controls"><input type="search" aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={event => setStateSearch(event.target.value)} /><button disabled={saving || saved} type="button" onClick={() => onOpenAddNR(id)}>+ Add State</button></div>
+        {visibleStates.length === 0 ? <p className="pc-empty">{stateSearch.trim() && form.nrRows.length > 0 ? <NoMatchFound /> : 'No Data Available'}</p> : <table className="nr-table"><thead><tr><th>State</th><th>License</th><th /></tr></thead><tbody>{visibleStates.map(row => <tr key={row.id}><td>{row.state}</td><td>{row.license}</td><td><button disabled={saving || saved} aria-label={`Remove ${row.state}`} onClick={() => onRemoveNR(id, row.id)}><TrashIcon /></button></td></tr>)}</tbody></table>}
       </section>
       {producer.saveMessage && <p className="pc-save-message" role="status">{producer.saveMessage}</p>}
       <footer className="pc-save"><button type="button" disabled={saving || saved || !producer.draftToken} onClick={() => onValidateSave(id)}>{saving ? 'Saving...' : saved ? 'Saved' : 'Save'}</button></footer>

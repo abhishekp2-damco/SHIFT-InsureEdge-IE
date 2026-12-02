@@ -179,14 +179,14 @@ export function ColumnFilterPopup({
       ) : (
         <>
           <div style={{ padding: '10px 14px 6px' }}>
-            <input autoFocus placeholder="Search" value={search} onChange={e => setSearch(e.target.value)}
+            <input type="search" autoFocus placeholder="Search" value={search} onChange={e => setSearch(e.target.value)}
               style={{ fontSize: 13, padding: '7px 10px', width: '100%', boxSizing: 'border-box' }} />
           </div>
           <div style={{ maxHeight: 200, overflowY: 'auto', padding: '4px 0' }}>
             {loading ? (
               <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>Loading…</div>
             ) : visible.length === 0 ? (
-              <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>{search.trim() && values.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+              <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>{search.trim() && values.length > 0 ? 'No match found !' : 'No Data Available'}</div>
             ) : (
               <>
                 <label style={valueRow(allVisibleTicked, 500)}>
@@ -225,7 +225,7 @@ function ConditionRow({ cond, onChange, autoFocus }: { cond: Condition; onChange
         <option value="">(Not set)</option>
         {CONDITION_OPS.map(op => <option key={op} value={op}>{op}</option>)}
       </select>
-      <input placeholder="Value..." aria-label="Condition value" value={cond.value} disabled={noValue}
+      <input type="search" placeholder="Value..." aria-label="Condition value" value={cond.value} disabled={noValue}
         onChange={e => onChange({ ...cond, value: e.target.value })}
         style={{ fontSize: 13, width: '100%', opacity: noValue ? 0.5 : 1 }} />
     </div>

@@ -137,7 +137,7 @@ export function MultiSelect({ value, onChange, options, disabled, ariaLabel = 'S
       </button>
       {open && (
         <div style={{ position: 'absolute', zIndex: 1000, top: '100%', left: 0, right: 0, minWidth: 300, background: '#fff', border: '1px solid #d1d5db', borderRadius: 4, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', marginTop: 2 }}>
-          <input className="fi" placeholder="Search states..." value={search} aria-label={`Search ${ariaLabel}`}
+          <input type="search" className="fi" placeholder="Search states..." value={search} aria-label={`Search ${ariaLabel}`}
             onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}
             style={{ width: 'calc(100% - 12px)', margin: 6, boxSizing: 'border-box' }} autoFocus />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 10px 6px', fontSize: 11, color: '#6b7280' }}>
@@ -155,7 +155,7 @@ export function MultiSelect({ value, onChange, options, disabled, ariaLabel = 'S
                 <input type="checkbox" checked={selected.has(option)} onChange={() => toggle(option)} style={{ accentColor: '#0B5AA0' }} /> {option}
               </label>
             ))}
-            {filtered.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{search.trim() && normalizedOptions.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
+            {filtered.length === 0 && <div style={{ padding: 10, fontSize: 12, color: '#9ca3af' }}>{search.trim() && normalizedOptions.length > 0 ? 'No match found !' : 'No Data Available'}</div>}
           </div>
         </div>
       )}

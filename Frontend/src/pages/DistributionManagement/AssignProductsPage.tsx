@@ -3,6 +3,7 @@ import { distributionApi as api } from '../../api/distribution';
 import { SEEDED_SPECIALTY_PRODUCTS, SPECIALTY_INSURANCE_TYPE } from './ProductReferenceData';
 import { useSessionState } from '../../hooks/useSessionState';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const WIZARD_STEPS = [
@@ -241,13 +242,13 @@ function SearchableSelect({ value, options, placeholder, onChange, disabled, has
       </div>
       {open && (
         <div className="ap-ss__dropdown" style={{ zIndex: 700 }}>
-          <input className="ap-ss__search" placeholder="Search..." value={search}
+          <input type="search" className="ap-ss__search" placeholder="Search..." value={search}
             autoFocus onChange={e => setSearch(e.target.value)} onClick={e => e.stopPropagation()} />
           {filtered.map(o => (
             <div key={o} className={`ap-ss__opt${value === o ? ' ap-ss__opt--sel' : ''}`}
               onClick={() => { onChange(o); close(); }}>{o}</div>
           ))}
-          {filtered.length === 0 && <div className="ap-ss__empty">{search.trim() && options.length > 0 ? 'No Match Found' : 'No Data Available'}</div>}
+          {filtered.length === 0 && <div className="ap-ss__empty">{search.trim() && options.length > 0 ? 'No match found !' : 'No Data Available'}</div>}
         </div>
       )}
     </div>
@@ -294,7 +295,7 @@ function MultiSelect({ values, options, onChange, hasError }: {
       </div>
       {open && (
         <div className="ap-ms__dropdown" style={{ zIndex: 700 }}>
-          <input className="ap-ms__search" placeholder="Search..." value={search}
+          <input type="search" className="ap-ms__search" placeholder="Search..." value={search}
             autoFocus onChange={e => setSearch(e.target.value)} onClick={e => e.stopPropagation()} />
           <label className={`ap-ms__opt ap-ms__opt--all${allChecked ? ' ap-ms__opt--on' : ''}`}>
             <input type="checkbox" checked={allChecked} onChange={toggleAll} />
@@ -403,7 +404,7 @@ function FilterDropdown({
         )}
         {activeTab === 'value' && (
           <>
-            <input className="col-filter__search" placeholder="Search" value={vSearch}
+            <input type="search" className="col-filter__search" placeholder="Search" value={vSearch}
               autoFocus onChange={e => onSetVSearch(e.target.value)} />
             <div className="col-filter__list">
               <label className="col-filter__item col-filter__item--all">
@@ -411,7 +412,7 @@ function FilterDropdown({
                 <span>Select All</span>
               </label>
               {visible.length === 0
-                ? <div className="col-filter__empty">{vSearch.trim() && allVals.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+                ? <div className="col-filter__empty">{vSearch.trim() && allVals.length > 0 ? 'No match found !' : 'No Data Available'}</div>
                 : visible.map(v => (
                     <label key={v} className="col-filter__item">
                       <input type="checkbox" className="col-filter__cb"
@@ -851,7 +852,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
             <div className="ap-panel__actions">
               <div className="ap-search-wrap">
                 <span className="ap-search-icon">🔍</span>
-                <input className="ap-search" placeholder="Search by Keyword"
+                <input type="search" className="ap-search" placeholder="Search by Keyword"
                   value={keyword} onChange={e => setKeyword(e.target.value)} />
               </div>
               {/* Products are assigned under a client company; none exist until Client Management adds one. */}
@@ -896,7 +897,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
               </thead>
               <tbody>
                 {displayRows.length === 0 ? (
-                  <tr><td colSpan={displayCols.length + 3} className="ap-empty">{((keyword.trim() || Object.keys(appliedFilters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>
+                  <tr><td colSpan={displayCols.length + 3} className="ap-empty">{((keyword.trim() || Object.keys(appliedFilters).length > 0) && rows.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
                 ) : displayRows.map((row, idx) => (
                   <tr key={row.id} className="ap-row">
                     <td className="ap-td ap-td--num">{idx + 1}</td>

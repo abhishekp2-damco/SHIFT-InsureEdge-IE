@@ -7,6 +7,7 @@ import { useSessionState } from '../hooks/useSessionState';
 import { formatPhoneView } from '../utils/fieldValidation';
 import { useColumnOrder } from '../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type ColKey =
@@ -225,7 +226,7 @@ function FilterPopup({ anchorRect, colKey: _colKey, allValues, applied, onApply,
       {tab === 'value' ? (
         <>
           <div style={{ padding: '10px 10px 6px' }}>
-            <input autoFocus value={valSearch} onChange={e => setValSearch(e.target.value)} placeholder="Search" style={{ width: '100%', padding: '6px 10px', fontSize: 12, border: '1px solid #d1d5db', borderRadius: 4, boxSizing: 'border-box', outline: 'none' }} />
+            <input type="search" autoFocus value={valSearch} onChange={e => setValSearch(e.target.value)} placeholder="Search" style={{ width: '100%', padding: '6px 10px', fontSize: 12, border: '1px solid #d1d5db', borderRadius: 4, boxSizing: 'border-box', outline: 'none' }} />
           </div>
           <div style={{ padding: '0 6px' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 8px', borderRadius: 4, cursor: 'pointer', background: '#e8f0fa', marginBottom: 2, fontSize: 13, fontWeight: 500 }}>
@@ -383,7 +384,7 @@ export default function AdjusterManagementPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
         <div style={{ position: 'relative', width: 290 }}>
           <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#64748b', lineHeight: 1 }}><SearchIcon /></span>
-          <input
+          <input type="search"
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by Keyword"
@@ -443,7 +444,7 @@ export default function AdjusterManagementPage() {
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={visibleColDefs.length + 2} style={{ padding: 60, textAlign: 'center', color: '#94a3b8', fontWeight: 600 }}>
-                  {((search.trim() || Object.keys(columnFilters).length > 0) && adjusters.length > 0) ? 'No Match Found' : 'No Data Available'}
+                  {((search.trim() || Object.keys(columnFilters).length > 0) && adjusters.length > 0) ? <NoMatchFound /> : 'No Data Available'}
                 </td>
               </tr>
             ) : pageRows.map((row, idx) => (

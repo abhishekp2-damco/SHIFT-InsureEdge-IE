@@ -10,6 +10,7 @@ import { FilterPopup, FunnelIcon, evalOp, type AppliedFilters, type ColFilter, t
 import { useSessionState } from '../hooks/useSessionState';
 import { PolicyTimelinePanel } from './PolicyTimelinePanel';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 type MenuKey = 'summary' | 'contacts' | 'billing' | 'pending' | 'history' | 'claims' | 'notes' | 'timeline';
 
 const menuItems: { key: MenuKey; label: string }[] = [
@@ -1405,7 +1406,7 @@ function ContactsContent({ summary, policyId, insuredType }: { summary: PolicySu
         <div style={{ marginBottom: 14 }}>
           <label style={{ width: 320, height: 36, border: '1px solid #cbd5e1', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', color: '#6b7280', background: '#f7f9fc' }}>
             <span style={{ fontSize: 13 }}>&#128269;</span>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
           </label>
         </div>
         <div style={{ overflowX: 'auto' }}>
@@ -1436,7 +1437,7 @@ function ContactsContent({ summary, policyId, insuredType }: { summary: PolicySu
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={5} style={{ padding: '24px 12px', textAlign: 'center', color: '#6b7280' }}>{((search.trim() || Object.keys(filters).length > 0) && contacts.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={5} style={{ padding: '24px 12px', textAlign: 'center', color: '#6b7280' }}>{((search.trim() || Object.keys(filters).length > 0) && contacts.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
               {sorted.map((row, i) => (
                 <tr key={i} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px', color: '#9ca3af' }}>{i + 1}</td>
@@ -1548,7 +1549,7 @@ function PendingTransactionsContent({ policyId, insuredType, summary }: { policy
         <div style={{ marginBottom: 14 }}>
           <label style={{ width: 320, height: 36, border: '1px solid #cbd5e1', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', color: '#6b7280', background: '#f7f9fc' }}>
             <span style={{ fontSize: 13 }}>&#128269;</span>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
           </label>
         </div>
         <div style={{ overflowX: 'auto' }}>
@@ -1579,7 +1580,7 @@ function PendingTransactionsContent({ policyId, insuredType, summary }: { policy
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.policyId} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>
@@ -1806,7 +1807,7 @@ function PolicyHistoryContent({ policyId, insuredType, summary }: { policyId: st
         <div style={{ marginBottom: 14 }}>
           <label style={{ width: 320, height: 36, border: '1px solid #cbd5e1', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', color: '#6b7280', background: '#f7f9fc' }}>
             <span style={{ fontSize: 13 }}>&#128269;</span>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
           </label>
         </div>
         <div style={{ overflowX: 'auto' }}>
@@ -1837,7 +1838,7 @@ function PolicyHistoryContent({ policyId, insuredType, summary }: { policyId: st
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={7} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.id} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>
@@ -1954,7 +1955,7 @@ function ClaimsContent({ policyId, insuredType, summary }: { policyId: string; i
         <div style={{ marginBottom: 14 }}>
           <label style={{ width: 320, height: 36, border: '1px solid #cbd5e1', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', color: '#6b7280', background: '#f7f9fc' }}>
             <span style={{ fontSize: 13 }}>&#128269;</span>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by keyword" style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} />
           </label>
         </div>
         <div style={{ overflowX: 'auto' }}>
@@ -1987,7 +1988,7 @@ function ClaimsContent({ policyId, insuredType, summary }: { policyId: string; i
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && <tr><td colSpan={8} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+              {sorted.length === 0 && <tr><td colSpan={8} style={{ padding: '40px 12px', textAlign: 'center', fontWeight: 700, color: '#111827' }}>{((search.trim() || Object.keys(filters).length > 0) && rows.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
               {sorted.map(row => (
                 <tr key={row.claimNumber} style={{ borderTop: '1px solid #f3f4f6' }}>
                   <td style={{ padding: '10px 12px' }}>

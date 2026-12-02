@@ -298,7 +298,7 @@ function JurisdictionModal({ current, onSave, onClose }: {
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 20, lineHeight: 1 }}>×</button>
         </div>
         <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 10 }}>Selected: {selected.size} state{selected.size !== 1 ? 's' : ''}</div>
-        <input placeholder="Search state..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, marginBottom: 10 }} />
+        <input type="search" placeholder="Search state..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, marginBottom: 10 }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ width: 14, height: 14, accentColor: '#0B5AA0' }} />
           <span style={{ fontSize: 13, color: '#374151' }}>Select All ({filtered.length})</span>

@@ -12,6 +12,7 @@ import type { RenewalListItemDto, RenewalsKpiDto } from '../../types/Policy';
 import { useSessionState } from '../../hooks/useSessionState';
 import { useColumnOrder } from '../../hooks/useColumnOrder';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 type Renewal = RenewalListItemDto;
 type Kpis = RenewalsKpiDto;
 
@@ -201,7 +202,7 @@ export default function RenewalRegister({ insuredType }: { insuredType: string }
         <div className="register-toolbar">
           <div className="search-input-reg">
             <span className="search-icon">&#128269;</span>
-            <input placeholder="Search by Keyword" value={search} onChange={e => setSearch(e.target.value)} />
+            <input type="search" placeholder="Search by Keyword" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           <div className="toolbar-spacer" />
           <div className="split-btn">
@@ -253,7 +254,7 @@ export default function RenewalRegister({ insuredType }: { insuredType: string }
               </tr>
             </thead>
             <tbody>
-              {pageRows.length === 0 && <tr><td colSpan={20} className="no-data">{((search.trim() || kpiFilter || Object.keys(filters).length > 0) && rows.length > 0) ? 'No Match Found' : 'No Data Available'}</td></tr>}
+              {pageRows.length === 0 && <tr><td colSpan={20} className="no-data">{((search.trim() || kpiFilter || Object.keys(filters).length > 0) && rows.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}
               {pageRows.map((r, i) => (
                 <tr key={r.id} className="data-row" onClick={() => openRenewal(r.id)}>
                   <td className="row-num">{(page - 1) * pageSize + i + 1}</td>

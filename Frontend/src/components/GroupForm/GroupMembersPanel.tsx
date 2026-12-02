@@ -2,6 +2,7 @@
 // only committed to the group form when Save is selected.
 import { useEffect, useMemo, useState } from 'react';
 import type { UserSelectDto } from '../../types/User';
+import { NoMatchFound, SearchClear } from '../ui/SearchBits';
 import {
   filterAndSortMembers, normalizeMemberIds, toggleMember, type MemberSort,
 } from './groupMembers';
@@ -33,12 +34,14 @@ function MemberSearch({ value, onChange, placeholder }: {
       </span>
       <input
         type="search"
+        className="has-clear"
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={event => onChange(event.target.value)}
         style={{ width: '100%', height: 28, padding: '5px 9px 5px 31px', borderRadius: 2, fontSize: 11, background: '#f8f9fc' }}
       />
+      <SearchClear value={value} onClear={() => onChange('')} />
     </div>
   );
 }
@@ -137,8 +140,10 @@ function AddMembersModal({ users, selectedIds, onCancel, onSave }: {
                 );
               })}
               {visibleUsers.length === 0 && (
-                <div style={{ gridColumn: '1 / -1', padding: 28, textAlign: 'center', color: '#687386', fontSize: 11 }}>
-                  {users.length === 0 ? 'No Data Available' : 'No Match Found'}
+                <div style={{ gridColumn: '1 / -1' }}>
+                  {users.length > 0 && search.trim()
+                    ? <NoMatchFound />
+                    : <div style={{ padding: 28, textAlign: 'center', color: '#687386', fontSize: 11 }}>No Data Available</div>}
                 </div>
               )}
             </div>
@@ -190,9 +195,9 @@ export default function GroupMembersPanel({
         {isLoading && <div style={{ padding: 16, textAlign: 'center', color: '#687386', fontSize: 11 }}>Loading users...</div>}
         {!isLoading && loadError && <div role="alert" style={{ padding: 16, textAlign: 'center', color: 'var(--color-danger)', fontSize: 11 }}>{loadError}</div>}
         {!isLoading && !loadError && selectedUsers.length === 0 && (
-          <div style={{ padding: 16, textAlign: 'center', color: '#252a31', fontSize: 11 }}>
-            {selectedIds.length > 0 && search.trim() ? 'No Match Found' : 'No User Added'}
-          </div>
+          selectedIds.length > 0 && search.trim()
+            ? <NoMatchFound />
+            : <div style={{ padding: 16, textAlign: 'center', color: '#252a31', fontSize: 11 }}>No User Added</div>
         )}
         {!isLoading && !loadError && selectedUsers.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

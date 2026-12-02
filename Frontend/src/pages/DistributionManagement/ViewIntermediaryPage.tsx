@@ -19,6 +19,7 @@ import ProducerLicenseInput, { validateProducerLicense } from './ProducerLicense
 import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import * as fv from '../../utils/fieldValidation';
 
+import { NoMatchFound } from '../../components/ui/SearchBits';
 interface ViewIntermediaryPageProps {
   record: IntermediaryRecord;
   onBack: () => void;
@@ -848,7 +849,7 @@ function DetailsTab({ record, onRecordChange }: {
           Non-Resident State(s)
         </h3>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <input className="vi-search-input" placeholder="Search by state or License…"
+          <input type="search" className="vi-search-input" placeholder="Search by state or License…"
             value={nrSearch} onChange={e => setNrSearch(e.target.value)} style={{ width: 220 }} />
           <button className="vi-btn-primary" onClick={() => setShowNrAdd(true)}>+ Add State</button>
         </div>
@@ -1314,7 +1315,7 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
             </div>
           </div>
           <div className="vi-products-panel__actions">
-            <input className="vi-search-input" placeholder="Search by Keyword" value={searchQuery}
+            <input type="search" className="vi-search-input" placeholder="Search by Keyword" value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)} style={{ width: 200 }} />
             <button className="vi-btn-primary" onClick={openAdd} disabled={selectedCompanyId === undefined}
               title={selectedCompanyId === undefined ? 'Add a company in Client Management first' : undefined}>+ Add Product</button>
@@ -1834,14 +1835,14 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
               <h3 className="vi-nr-title">Non-Resident State(s)</h3>
               <div className="vi-producer-nr-controls">
                 <label className="vi-producer-search"><Search size={14} aria-hidden="true" />
-                  <input aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={e => setStateSearch(e.target.value)} />
+                  <input type="search" aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={e => setStateSearch(e.target.value)} />
                 </label>
                 <button className="vi-btn-primary" onClick={() => { setStateForm({ state: '', license: '' }); setStateError(''); setShowStateModal(true); }}>+ Add State</button>
               </div>
             </div>
             {loadingDetails ? <p className="vi-producer-empty">Loading...</p>
               : statesError ? <p className="vi-producer-error" role="status">{statesError}</p>
-              : filteredStates.length === 0 ? <p className="vi-producer-empty">{stateSearch.trim() && states.length > 0 ? 'No Match Found' : 'No Data Available'}</p>
+              : filteredStates.length === 0 ? <p className="vi-producer-empty">{stateSearch.trim() && states.length > 0 ? <NoMatchFound /> : 'No Data Available'}</p>
               : <div className="vi-table-wrap"><table className="vi-table">
                   <thead><tr><th>State</th><th>License Number</th><th>P&amp;C Combined License</th><th>PL License</th><th>CL License</th></tr></thead>
                   <tbody>{filteredStates.map((row, index) => <tr key={row.id ?? index}>

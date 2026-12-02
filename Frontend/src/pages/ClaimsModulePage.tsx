@@ -1,6 +1,7 @@
 ﻿import { useMemo, useState } from 'react';
 import PaginationBar from '../components/PaginationBar';
 
+import { NoMatchFound } from '../components/ui/SearchBits';
 type ModuleKey = 'bulk-upload' | 'authority' | 'adjusters' | 'payees' | 'catastrophic-events' | 'letter-template' | 'master-configuration';
 
 type ClaimModuleConfig = {
@@ -255,7 +256,7 @@ export default function ClaimsModulePage({ moduleKey }: { moduleKey: ModuleKey }
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
         <div style={{ position: 'relative', width: 300 }}>
           <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#64748b', lineHeight: 1 }}><SearchIcon /></span>
-          <input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Search by Keyword" style={{ paddingLeft: 34, fontSize: 13, width: 300, height: 34, borderRadius: 3, borderColor: '#aeb7c2' }} />
+          <input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Search by Keyword" style={{ paddingLeft: 34, fontSize: 13, width: 300, height: 34, borderRadius: 3, borderColor: '#aeb7c2' }} />
         </div>
         <span style={{ fontSize: 13, color: '#64748b' }}>{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
         <div style={{ flex: 1 }} />
@@ -276,7 +277,7 @@ export default function ClaimsModulePage({ moduleKey }: { moduleKey: ModuleKey }
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
-                <tr><td colSpan={config.columns.length + 3} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{search.trim() !== '' && config.rows.length > 0 ? 'No Match Found' : 'No Data Available'}</td></tr>
+                <tr><td colSpan={config.columns.length + 3} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{search.trim() !== '' && config.rows.length > 0 ? <NoMatchFound /> : 'No Data Available'}</td></tr>
               ) : pageRows.map((row, index) => (
                 <tr key={row[0]} style={{ borderBottom: '1px solid #edf1f5' }}>
                   <td style={{ padding: '10px 10px', borderRight: '1px solid #edf1f5' }} />

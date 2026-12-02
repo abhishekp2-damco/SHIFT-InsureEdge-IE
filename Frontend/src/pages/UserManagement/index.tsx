@@ -10,6 +10,7 @@ import {
 } from '../../components/grid/ColumnFilter';
 import { useSessionState } from '../../hooks/useSessionState';
 import { formatPhoneView } from '../../utils/fieldValidation';
+import { NoMatchFound } from '../../components/ui/SearchBits';
 
 const PAGE_SIZE = 10;
 // While a column filter is in use, every user is loaded so the filter covers all pages (QA UGM-05).
@@ -230,7 +231,7 @@ export default function UserManagementPage() {
           <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none', lineHeight: 1 }}>
             <SearchSmallIcon />
           </span>
-          <input
+          <input type="search"
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Search by Keyword"
@@ -351,7 +352,7 @@ export default function UserManagementPage() {
                 </td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={2 + renderedCols.length} style={{ padding: 48, textAlign: 'center', color: '#9ca3af' }}>
-                  {((search.trim() || filtering) && kpi.totalUsers > 0) ? 'No Match Found' : 'No Data Available'}
+                  {((search.trim() || filtering) && kpi.totalUsers > 0) ? <NoMatchFound /> : 'No Data Available'}
                 </td></tr>
               ) : filtered.map((u, idx) => {
                 const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ') || '—';

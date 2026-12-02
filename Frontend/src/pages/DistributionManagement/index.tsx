@@ -235,7 +235,7 @@ function ColFilterDropdown({
         )}
         {activeTab === 'value' && (
           <>
-            <input className="col-filter__search" placeholder="Search" value={vSearch}
+            <input type="search" className="col-filter__search" placeholder="Search" value={vSearch}
               onChange={e => onSetVSearch(e.target.value)} autoFocus />
             <div className="col-filter__list">
               <label className="col-filter__item col-filter__item--all">
@@ -243,7 +243,7 @@ function ColFilterDropdown({
                 <span>Select All</span>
               </label>
               {visible.length === 0
-                ? <div className="col-filter__empty">{vSearch.trim() && allVals.length > 0 ? 'No Match Found' : 'No Data Available'}</div>
+                ? <div className="col-filter__empty">{vSearch.trim() && allVals.length > 0 ? 'No match found !' : 'No Data Available'}</div>
                 : visible.map(v => (
                     <label key={v} className="col-filter__item">
                       <input type="checkbox" className="col-filter__cb"
@@ -516,7 +516,7 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
             <SearchSmallIcon />
           </span>
           <input
-            type="text"
+            type="search"
             placeholder="Search by Keyword"
             value={keyword}
             onChange={e => setKeyword(e.target.value)}

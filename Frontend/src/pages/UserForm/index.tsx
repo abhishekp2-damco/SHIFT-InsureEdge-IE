@@ -634,7 +634,7 @@ export default function UserForm() {
               </div>
               <div style={{ position: 'relative', width: 300, maxWidth: '100%' }}>
                 <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
-                <input value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
+                <input type="search" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
                   placeholder="Enter module or feature name" aria-label="Search rights"
                   style={{ ...inputStyle, paddingLeft: 28 }} />
               </div>
