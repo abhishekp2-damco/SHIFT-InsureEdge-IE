@@ -1727,6 +1727,8 @@ public class ClaimRepository : IClaimRepository
                 result = result.Where(r => r.UserCode.ToLower().Contains(kw)).ToList();
             else if (param == "department")
                 result = result.Where(r => r.Department.ToLower().Contains(kw)).ToList();
+            else if (param == "designation")
+                result = result.Where(r => r.Designation.ToLower().Contains(kw)).ToList();
         }
 
         return result;

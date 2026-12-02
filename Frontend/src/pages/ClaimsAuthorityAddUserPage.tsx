@@ -21,9 +21,11 @@ const ALL_COLS: { key: ColKey; label: string; filterable: boolean }[] = [
 ];
 
 const SEARCH_OPTIONS = [
-  { value: 'UserId',     label: 'User ID' },
-  { value: 'UserName',   label: 'User Name' },
-  { value: 'Department', label: 'Department' },
+  { value: '',            label: 'Select' },
+  { value: 'UserId',      label: 'User ID' },
+  { value: 'UserName',    label: 'User Name' },
+  { value: 'Department',  label: 'Department' },
+  { value: 'Designation', label: 'Designation' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -180,10 +182,10 @@ export default function ClaimsAuthorityAddUserPage() {
   const navigate = useNavigate();
 
   // Search bar state
-  const [searchParam, setSearchParam] = useState('UserId');
+  const [searchParam, setSearchParam] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [appliedParam, setAppliedParam] = useState('UserId');
+  const [appliedParam, setAppliedParam] = useState('');
 
   // Table state
   const [selectedId] = useState<number | null>(null);
@@ -282,12 +284,13 @@ export default function ClaimsAuthorityAddUserPage() {
           {/* Dropdown */}
           <div style={{ position: 'relative' }}>
             <select
+              className="ca-search-select"
               value={searchParam}
               onChange={e => setSearchParam(e.target.value)}
               style={{
                 height: 38, paddingLeft: 12, paddingRight: 28, fontSize: 13, color: '#374151',
                 border: '1px solid #d1d5db', borderRight: 'none',
-                borderRadius: '4px 0 0 4px', background: '#fff', cursor: 'pointer',
+                borderRadius: '4px 0 0 4px', background: '#f5f7fb', cursor: 'pointer',
                 appearance: 'none', outline: 'none',
               }}
             >
@@ -305,6 +308,7 @@ export default function ClaimsAuthorityAddUserPage() {
               <SearchIcon />
             </div>
             <input
+              className="ca-search-input"
               value={searchKeyword}
               onChange={e => setSearchKeyword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSearch()}
