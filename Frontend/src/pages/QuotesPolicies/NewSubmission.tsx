@@ -981,7 +981,7 @@ export function GoogleAddressAutocomplete({ onSelect, disabled = false, clearTok
       <input type="search"
         value={query}
         onChange={e => handleChange(e.target.value)}
-        placeholder={apiStatus === 'ready' ? (placeholder ?? '') : apiStatus === 'error' ? 'Google Places API key missing' : 'Loading Google Maps...'}
+        placeholder={apiStatus === 'ready' ? (placeholder ?? '') : ''}
         autoComplete="off"
         disabled={disabled || apiStatus === 'error'}
         style={{ width: '100%', boxSizing: 'border-box' }}

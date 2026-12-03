@@ -552,9 +552,6 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
                     <ColumnsIcon />
                   </button>
                 </th>
-                <th style={{ width: 38, padding: '10px 8px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb', textAlign: 'center' }}>
-                  <input type="checkbox" checked={allPageSelected} onChange={toggleAll} style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#0B5AA0' }} />
-                </th>
                 <th style={{ width: 70, padding: '10px 12px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb', fontWeight: 600, fontSize: 12, color: '#374151' }}>
                   Action
                 </th>
@@ -603,9 +600,6 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
                 >
                   <td style={{ padding: '10px 10px', textAlign: 'center', color: '#9ca3af', fontSize: 12, borderRight: '1px solid #f3f4f6' }}>
                     {startRow + idx}
-                  </td>
-                  <td style={{ padding: '10px 8px', textAlign: 'center', borderRight: '1px solid #f3f4f6' }}>
-                    <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelect(item.id)} style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#0B5AA0' }} />
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'center', borderRight: '1px solid #f3f4f6' }}>
                     <button onClick={() => onView(item)} title="View" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>

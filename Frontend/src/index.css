@@ -8629,3 +8629,272 @@ input[type="search"]:not(:placeholder-shown)::-webkit-search-cancel-button { opa
 /* Search fields that render their own "Clear ⓧ" control hide the browser's native X. */
 input.has-clear::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
 input.has-clear { padding-right: 84px !important; }
+
+/* Intermediary Details (legacy parity): Primary Information, Home Office / Contact and Non-Resident State(s)
+   read as ONE connected card separated by thin divider lines instead of separate floating cards. */
+.distribution-detail-page .vi-connected-card {
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+.distribution-detail-page .vi-connected-card .vi-details-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0;
+  margin-bottom: 0;
+}
+.distribution-detail-page .vi-connected-card .vi-details-col { gap: 0; }
+.distribution-detail-page .vi-connected-card .vi-details-col:first-child { border-right: 1px solid var(--color-gray-200, #e5e7eb); }
+.distribution-detail-page .vi-connected-card .vi-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.distribution-detail-page .vi-connected-card .vi-details-col + .vi-details-col .vi-card + .vi-card,
+.distribution-detail-page .vi-connected-card .vi-details-col > .vi-card:not(:first-child) {
+  border-top: 1px solid var(--color-gray-200, #e5e7eb);
+}
+.distribution-detail-page .vi-connected-card .vi-nr-section {
+  margin: 0;
+  padding: 18px 26px 22px;
+  border-top: 1px solid var(--color-gray-200, #e5e7eb);
+}
+@media (max-width: 900px) {
+  .distribution-detail-page .vi-connected-card .vi-details-grid { grid-template-columns: minmax(0, 1fr); }
+  .distribution-detail-page .vi-connected-card .vi-details-col:first-child { border-right: 0; border-bottom: 1px solid var(--color-gray-200, #e5e7eb); }
+}
+
+/* Add Non-Resident State(s) dropdown: flat legacy search row (no focus box / glow), no hover tint on rows. */
+.vi-state-list .vi-state-search,
+.vi-state-list .vi-state-search:focus,
+.vi-state-list .vi-state-search:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: #fff !important;
+  border-radius: 0 !important;
+}
+.vi-state-list .vi-state-search::-webkit-search-cancel-button { display: none; }
+
+/* Producer Non-Resident State(s) table (legacy parity): Actions column + sortable headers, roomier rows. */
+.distribution-detail-page .vi-table--legacy th { padding: 16px 14px; font-size: 14px; font-weight: 600; color: #303236; white-space: nowrap; }
+.distribution-detail-page .vi-table--legacy td { padding: 14px 14px; font-size: 14px; color: #1f2937; }
+.vi-table--legacy .vi-th-actions { width: 110px; text-align: left; }
+.vi-table--legacy .vi-td-action { white-space: nowrap; }
+.vi-th-sort { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.vi-th-sort svg { color: #303236; flex: 0 0 auto; }
+
+/* Intermediary Details > Non-Resident State(s): search box with icon, same size as the legacy field. */
+.vi-nr-search { display: flex; align-items: center; gap: 10px; width: 420px; max-width: 100%; height: 40px; padding: 0 12px; border: 1px solid #a0a5b0; border-radius: 3px; background: #f7f8fc; color: #59636d; }
+.vi-nr-search input { flex: 1; min-width: 0; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; font-size: 14px; color: #333; padding: 0 !important; }
+.vi-nr-search:focus-within { border-color: #0B5AA0; }
+
+/* ── Add Intermediary (legacy parity) ─────────────────────────────────────────────── */
+/* Cancel / Save & Next live in a sticky footer at the bottom of the form, not in the page header. */
+.distribution-form-page .form-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 8px -16px -16px;
+  padding: 14px 26px;
+  background: #fff;
+  border-top: 1px solid var(--color-gray-200, #e5e7eb);
+}
+
+/* Floating "Top" arrow (appears once the form is scrolled). */
+.float-top {
+  position: fixed;
+  right: 34px;
+  bottom: 96px;
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: #0B5AA0;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+
+/* Intermediary Details + Home Office / Legal Address + Contact Details form ONE connected card;
+   the left (Intermediary Details) column is narrower than the address column. */
+.distribution-form-page .app-section-grid.distribution-form-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0;
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+.distribution-form-page .app-section-grid.distribution-form-grid > .distribution-form-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+.distribution-form-page .app-section-grid.distribution-form-grid > .distribution-form-card:first-child {
+  border-right: 1px solid var(--color-gray-200, #e5e7eb);
+}
+@media (max-width: 980px) {
+  .distribution-form-page .app-section-grid.distribution-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .distribution-form-page .app-section-grid.distribution-form-grid > .distribution-form-card:first-child { border-right: 0; border-bottom: 1px solid var(--color-gray-200, #e5e7eb); }
+}
+
+/* Disabled / read-only fields share ONE grey (inputs, selects and the searchable dropdowns), as in the legacy app. */
+.distribution-form-page .fi--disabled,
+.distribution-form-page .fi--ro,
+.distribution-form-page .fi:disabled,
+.distribution-form-page .fc button:disabled,
+.distribution-form-page .cs-select:disabled {
+  background: #e6e6e6 !important;
+  border-color: #cfcfcf !important;
+  color: #8a8f98 !important;
+}
+
+/* Add Intermediary: the app shell is the scroll container, so the form itself must not clip/scroll
+   (otherwise the sticky footer cannot stay pinned to the bottom of the viewport). */
+.distribution-form-page { overflow: visible; }
+
+/* ── Add Intermediary: clean & concise (legacy parity) ───────────────────────────────── */
+/* Tighter vertical rhythm: fields inside a grid row no longer add their own bottom margin on top of the row's. */
+.distribution-form-page :is(.fg1, .fg2, .fg3) > .fc { margin-bottom: 0; }
+.distribution-form-page .fg-mb { margin-bottom: 12px; }
+.distribution-form-page .fl, .distribution-form-page .fl-plain { margin-bottom: 4px; font-size: 12px; }
+.distribution-form-page .fi, .distribution-form-page .fs, .distribution-form-page .cs-select, .distribution-form-page .ph-input { min-height: 32px; height: 32px; font-size: 13px; }
+.distribution-form-page .app-section-grid.distribution-form-grid > .distribution-form-card { padding: 16px 20px; }
+.distribution-form-page .distribution-form-card { padding: 16px 20px; margin-bottom: 16px; }
+.distribution-form-page .wi-sec-title { margin-bottom: 12px; font-size: 15px; }
+.distribution-form-page .manual-chk { margin-bottom: 8px; font-size: 12px; }
+.distribution-form-page .logo-zone { padding: 12px; }
+.distribution-form-page .page-header { margin-bottom: 12px; }
+
+/* Contact Details: heading, rule and Primary Contact without extra boxes / dividers. */
+.distribution-form-page .contact-divider { margin: 10px 0 12px; }
+.distribution-form-page .contact-blk { border-top: 0; padding-top: 0; margin-top: 0; }
+.distribution-form-page .contact-blk + .contact-blk { border-top: 1px solid var(--color-gray-200, #e5e7eb); padding-top: 12px; margin-top: 12px; }
+.distribution-form-page .contact-hdr { margin-bottom: 8px; }
+.distribution-form-page .contact-name { font-size: 14px; }
+
+/* "Is also a Producer": checkbox and label side by side, left aligned. */
+.distribution-form-page .producer-chk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #374151;
+  cursor: pointer;
+}
+.distribution-form-page .producer-chk input[type="checkbox"] { width: 14px; height: 14px; margin: 0; flex: 0 0 auto; accent-color: #0B5AA0; }
+
+/* Phone: flag selector sits inline with the number box. */
+.distribution-form-page .ph-wrap { display: flex; align-items: stretch; }
+.distribution-form-page .ph-wrap .phone-country-select { height: 32px; }
+.distribution-form-page .ph-wrap .ph-input { flex: 1; min-width: 0; border-radius: 0 6px 6px 0; }
+
+/* Intermediary ID banner: legacy green. */
+.distribution-form-page .id-banner { background: #e8f7ee; border-color: #cfeadb; }
+.distribution-form-page .id-banner__text { color: #1a6b3c; }
+
+/* Step bar: numbered circle on top, label underneath, dotted line through the circles (no card). */
+.distribution-form-page .distribution-stepper {
+  padding: 0; border: 0; box-shadow: none; background: transparent; margin-bottom: 14px; gap: 0; overflow: visible;
+}
+.distribution-form-page .distribution-stepper .wiz-item { flex: 1; min-width: 0; position: relative; display: block; }
+.distribution-form-page .distribution-stepper .wiz-step { flex-direction: column; align-items: center; gap: 4px; position: relative; z-index: 1; }
+.distribution-form-page .distribution-stepper .wiz-circle { width: 22px; height: 22px; font-size: 11px; font-weight: 600; background: #fff; border: 1px solid #c9ced6; color: #6b7280; }
+.distribution-form-page .distribution-stepper .wiz-circle--active { background: #fff; border-color: #1a8f5a; color: #1a8f5a; }
+.distribution-form-page .distribution-stepper .wiz-lbl { align-items: center; text-align: center; font-size: 11px; color: #374151; }
+.distribution-form-page .distribution-stepper .wiz-lbl--active { color: #111827; font-weight: 500; }
+.distribution-form-page .distribution-stepper .wiz-connector {
+  position: absolute; left: 50%; right: -50%; top: 11px; margin: 0; min-width: 0; height: 0;
+  border-top: 1px dashed #c9ced6; z-index: 0;
+}
+
+/* Add Intermediary: Intermediary Details, Home Office / Contact, Commission Disbursement and Non-Resident State(s)
+   are ONE connected card divided by thin lines (legacy parity). */
+.distribution-form-page .dist-connected {
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.distribution-form-page .dist-connected > .app-section-grid.distribution-form-grid {
+  border: 0; border-radius: 0; box-shadow: none; margin: 0;
+}
+.distribution-form-page .dist-connected > .distribution-form-card {
+  border: 0; border-top: 1px solid var(--color-gray-200, #e5e7eb); border-radius: 0; box-shadow: none; margin: 0;
+}
+
+/* + Add Contacts: right aligned, blue outline, under a thin rule. */
+.distribution-form-page .add-contacts-row {
+  justify-content: flex-end;
+  margin: 10px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-gray-200, #e5e7eb);
+}
+.distribution-form-page .btn-add-contacts {
+  background: #fff; color: #0B5AA0; border: 1px solid #0B5AA0; border-radius: 4px; padding: 0 14px; height: 32px; font-size: 13px; font-weight: 500;
+}
+
+/* Non-Resident State(s): grey magnifier, solid blue "+ Add State", plain bold empty state. */
+.distribution-form-page .nr-search-ico { color: #6b7280; display: inline-flex; align-items: center; left: 10px; }
+.distribution-form-page .nr-search-wrap { width: 232px; max-width: 100%; }
+.distribution-form-page .nr-search { height: 32px; min-height: 32px; font-size: 13px; background: #f7f8fc; }
+.distribution-form-page .btn-add-state {
+  background: #0B5AA0; color: #fff; border: 1px solid #0B5AA0; border-radius: 4px; height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600;
+}
+.distribution-form-page .nr-bar { margin-bottom: 12px; }
+.distribution-form-page .nr-empty {
+  border: 0; border-top: 1px solid var(--color-gray-200, #e5e7eb); border-radius: 0; background: transparent;
+  color: #111827; font-size: 16px; font-weight: 700; text-align: center; padding: 22px 12px 8px;
+}
+
+/* Add Intermediary: final legacy touches ------------------------------------------------ */
+/* Commission Disbursement Credentials: Business Name and Email use the first two thirds of the row, like legacy. */
+.distribution-form-page .fg-disburse { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.distribution-form-page .fg-disburse > :nth-child(n+3) { grid-column: auto; }
+@media (max-width: 980px) { .distribution-form-page .fg-disburse { grid-template-columns: minmax(0, 1fr); } }
+
+/* Description under the Commission Disbursement heading: dark text, as in legacy. */
+.distribution-form-page .disburse-desc { color: #374151; font-size: 12.5px; line-height: 1.5; margin-bottom: 10px; }
+
+/* Non-Resident State(s): wide enough to show the whole "Search by state or License" placeholder. */
+.distribution-form-page .nr-search-wrap { width: 300px; }
+.distribution-form-page .nr-search::placeholder { color: #6b7280; }
+
+/* Browse File button icon is a folder, not a circled plus. */
+.distribution-form-page .btn-browse { display: inline-flex; align-items: center; justify-content: center; color: #0B5AA0; border-color: #0B5AA0; }
+
+/* Input fields carry the legacy light blue-grey tint instead of pure white. */
+.distribution-form-page .fi,
+.distribution-form-page .fs,
+.distribution-form-page .cs-select,
+.distribution-form-page .ph-input,
+.distribution-form-page .nr-search,
+.distribution-form-page select.fi,
+.distribution-form-page select.fs { background-color: #f7f8fc; }
+
+/* Add Intermediary: dropdown lists (e.g. Resident State) must not be clipped by the card they sit in. */
+.distribution-form-page .dist-connected,
+.distribution-form-page .dist-connected > .app-section-grid.distribution-form-grid,
+.distribution-form-page .dist-connected .distribution-form-card,
+.distribution-form-page .app-section-grid.distribution-form-grid > .distribution-form-card { overflow: visible; }

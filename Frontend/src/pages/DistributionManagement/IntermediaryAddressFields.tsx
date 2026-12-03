@@ -31,6 +31,7 @@ export function IntermediaryAddressFields({ value, errors = {}, onChange, disabl
     countryOptions={toSelectOptions(INTERMEDIARY_COUNTRIES, value.addrCountry)}
     stateOptions={includeLegacyValue(jurisdictionOptions(value.addrCountry), value.addrState).map(option => ({ value: option, label: option }))}
     disabled={disabled}
+    googlePlaceholder=""
     // QA §2 country-dependent rules: Canada → Province / Postal Code, County hidden.
     showCounty={value.addrCountry !== CANADA}
     stateLabel={stateLabel(value.addrCountry)}

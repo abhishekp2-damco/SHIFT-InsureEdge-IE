@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { distributionApi as api } from '../../api/distribution';
 import SearchableSelect from '../../components/ui/SearchableSelect';
+import PhoneCountrySelect, { PHONE_COUNTRY_US } from '../../components/ui/PhoneCountrySelect';
 import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import IntermediaryTypeSelect from './IntermediaryTypeSelect';
 import { LICENSE_PATTERN, toLicense } from './ProducerLicenseInput';
@@ -170,9 +171,10 @@ function ClearSelect({ value, onChange, options, placeholder }: {
 function PhoneField({ value, onChange, hasError }: {
   value: string; onChange: (v: string) => void; hasError?: boolean;
 }) {
+  const [country, setCountry] = useState(PHONE_COUNTRY_US);
   return (
     <div className={`ph-wrap${hasError ? ' ph-wrap--err' : ''}`}>
-      <button className="ph-flag" type="button">🇺🇸 <span className="ph-flag__arrow">▼</span></button>
+      <PhoneCountrySelect value={country} onChange={setCountry} />
       <input className="ph-input" type="tel" value={value}
         onChange={e => onChange(formatUSPhone(e.target.value))}
         onKeyDown={blockNonDigit}
@@ -209,6 +211,24 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
   const [toast] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
+  const [showTop, setShowTop] = useState(false);
+  // The page scrolls inside the app shell, so find the real scroll container instead of assuming it is <main>.
+  const scrollerRef = useRef<HTMLElement | Window>(window);
+  useEffect(() => {
+    let node: HTMLElement | null = mainRef.current as HTMLElement | null;
+    let scroller: HTMLElement | Window = window;
+    while (node) {
+      const oy = getComputedStyle(node).overflowY;
+      if (oy === 'auto' || oy === 'scroll') { scroller = node; break; }
+      node = node.parentElement;
+    }
+    scrollerRef.current = scroller;
+    const top = () => (scroller === window ? window.scrollY : (scroller as HTMLElement).scrollTop);
+    const onScroll = () => setShowTop(top() > 120);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => scroller.removeEventListener('scroll', onScroll);
+  }, []);
 
   const sf = (k: keyof Form, v: unknown) => setForm(p => ({ ...p, [k]: v }));
 
@@ -439,10 +459,6 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
               <span>{pageVerb} Intermediary</span>
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary" type="button" onClick={handleCancel}>Cancel</button>
-            <button className="btn-primary" type="button" onClick={handleSaveNext}>Save &amp; Next</button>
-          </div>
         </div>
 
         {/* Wizard bar */}
@@ -460,6 +476,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
           ))}
         </div>
 
+        <div className="dist-connected">
         {/* Two-column cards */}
         <div className="app-section-grid distribution-form-grid">
 
@@ -508,7 +525,8 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
                     <p className="logo-zone__hint">Supported formats are PNG, JPEG &amp; GIF.</p>
                     <p className="logo-zone__hint">File size : 10 KB-10 MB</p>
                     <button className="btn-browse" type="button"
-                      onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}>⊕ Browse File</button>
+                      onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }}><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></svg>Browse File</button>
                   </>
                 )}
               </div>
@@ -578,6 +596,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
                   options={toSelectOptions(INTERMEDIARY_COUNTRIES, form.country)}
                   placeholder="Search..."
                   clearable
+                  appearance="user-reference"
                 />
                 <Err msg={errors.country} />
               </div>
@@ -587,14 +606,13 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
             <div className="fg2 fg-mb">
               <div className="fc">
                 <label className="fl"><span className="req">*</span> Resident {fv.stateLabel(form.country)}</label>
-                <div className="sw">
-                  <select className={`fs${errors.residentState ? ' fi--err' : ''}`}
-                    value={form.residentState} onChange={e => sf('residentState', e.target.value)}>
-                    <option value="">Select...</option>
-                    {includeLegacyValue(jurisdictionOptions(form.country), form.residentState).map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  <span className="sw__arr">▼</span>
-                </div>
+                <SearchableSelect
+                  value={form.residentState}
+                  onChange={value => sf('residentState', value)}
+                  options={toSelectOptions(jurisdictionOptions(form.country), form.residentState)}
+                  placeholder="Select..."
+                  appearance="user-reference"
+                />
                 <Err msg={errors.residentState} />
               </div>
               <div className="fc">
@@ -711,11 +729,11 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
           <h2 className="wi-sec-title">Non-Resident State(s)</h2>
           <div className="nr-bar">
             <div className="nr-search-wrap">
-              <span className="nr-search-ico">🔍</span>
+              <span className="nr-search-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></span>
               <input type="search" className="nr-search" placeholder="Search by state or License"
                 value={nrSearch} onChange={e => setNrSearch(e.target.value)} />
             </div>
-            <button className="btn-add-state" type="button" onClick={() => setShowAddState(true)}>+ Add State</button>
+            <button className="btn-add-state" type="button" onClick={() => setShowAddState(true)}><span aria-hidden="true" style={{ marginRight: 6 }}>+</span>Add State</button>
           </div>
           {nrStates.length === 0
             ? <div className="nr-empty">No Data Available</div>
@@ -738,15 +756,20 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
             )}
         </div>
 
-        <div style={{ height: 76 }} />
+        </div>
+
+        <div className="form-sticky-footer">
+          <button className="btn-secondary" type="button" onClick={handleCancel}>Cancel</button>
+          <button className="btn-primary" type="button" onClick={handleSaveNext}>Save &amp; Next</button>
+        </div>
       </main>
 
       {/* Floating Top */}
-      <button className="float-top" type="button"
-        onClick={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
-        <span style={{ fontSize: 16 }}>⌃</span>
-        <span style={{ fontSize: 9 }}>Top</span>
-      </button>
+      {showTop && <button className="float-top" type="button" aria-label="Back to top"
+        onClick={() => scrollerRef.current.scrollTo({ top: 0, behavior: 'smooth' })}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11l6-6 6 6M6 18l6-6 6 6" /></svg>
+        <span style={{ fontSize: 9, lineHeight: 1 }}>Top</span>
+      </button>}
 
 
       {/* Cancel confirmation modal */}

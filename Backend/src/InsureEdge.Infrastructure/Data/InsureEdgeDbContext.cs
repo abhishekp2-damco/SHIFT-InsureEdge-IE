@@ -1005,6 +1005,10 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
         {
             e.ToTable("producer_nr_state"); e.HasKey(x => x.Id);
             e.Property(x => x.State).IsRequired().HasMaxLength(100); e.Property(x => x.LicenseNumber).HasMaxLength(100);
+            e.Property(x => x.PcLicensingRequirement).HasColumnName("pc_licensing_requirement").HasMaxLength(20);
+            e.Property(x => x.PlclCombinedLicense).HasColumnName("plcl_combined_license").HasMaxLength(10);
+            e.Property(x => x.PlLicense).HasColumnName("pl_license").HasMaxLength(10);
+            e.Property(x => x.ClLicense).HasColumnName("cl_license").HasMaxLength(10);
             e.HasIndex(x => new { x.ClientId, x.ProducerId, x.State }).IsUnique();
             e.HasOne(x => x.Producer).WithMany().HasForeignKey(x => x.ProducerId).OnDelete(DeleteBehavior.Cascade);
         });

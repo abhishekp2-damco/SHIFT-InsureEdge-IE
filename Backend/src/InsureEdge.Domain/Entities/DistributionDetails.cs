@@ -67,6 +67,10 @@ public sealed class ProducerNrState
     public long ProducerId { get; set; }
     public string State { get; set; } = string.Empty;
     public string? LicenseNumber { get; set; }
+    public string? PcLicensingRequirement { get; set; }
+    public string? PlclCombinedLicense { get; set; }
+    public string? PlLicense { get; set; }
+    public string? ClLicense { get; set; }
     public bool IsAvailableInSearch { get; set; }
     public long? CreatedBy { get; set; }
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;

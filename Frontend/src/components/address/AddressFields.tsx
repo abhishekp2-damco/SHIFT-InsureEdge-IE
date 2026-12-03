@@ -53,6 +53,7 @@ export function AddressFields({
   confirmUncheck = true,
   trailingColumns = 2,
   stacked = false,
+  googlePlaceholder = 'Start typing an address',
 }: {
   value: AddressFieldsValue;
   errors?: Partial<Record<AddressFieldName, string>>;
@@ -70,6 +71,8 @@ export function AddressFields({
   trailingColumns?: 2 | 3;
   /** Narrow-panel layout: Address Line 1/2 on their own rows, Country|State, City|Zip, County, Latitude|Longitude. */
   stacked?: boolean;
+  /** Placeholder for the Google Address Search box (pass '' for none). */
+  googlePlaceholder?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const limits = { ...DEFAULT_MAX_LENGTHS, ...maxLengths };
@@ -101,7 +104,7 @@ export function AddressFields({
       <label className="fl-plain">Google Address Search</label>
       <GoogleAddressAutocomplete
         disabled={disabled || value.enterManually}
-        placeholder="Start typing an address"
+        placeholder={googlePlaceholder}
         onSelect={place => {
           changeText('googleSearch', [place.addressLine1, place.city, place.state, place.country].filter(Boolean).join(', '));
           changeText('addressLine1', place.addressLine1);

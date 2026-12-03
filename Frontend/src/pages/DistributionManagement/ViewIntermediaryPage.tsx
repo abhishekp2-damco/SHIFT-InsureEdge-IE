@@ -92,6 +92,124 @@ const US_STATES = [
   'VA','WA','WV','WI','WY',
 ];
 
+// SOTP-145: full state names (legacy rows may still hold the two-letter code).
+const US_STATE_NAMES: Record<string, string> = {
+  AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',FL:'Florida',GA:'Georgia',
+  HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',
+  MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',
+  NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',
+  SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',
+};
+const stateFullName = (s?: string | null) => { const v = (s ?? '').trim(); return US_STATE_NAMES[v.toUpperCase()] ?? v; };
+
+// Producer non-resident license: letters, digits and hyphen, at most 10 characters.
+const NR_LICENSE_PATTERN = /^[A-Za-z0-9-]{1,10}$/;
+const toNrLicense = (raw: string) => raw.replace(/[^A-Za-z0-9-]/g, '').slice(0, 10);
+
+const US_STATE_LIST = Object.values(US_STATE_NAMES);
+
+// Searchable single-select used by the Add Non-Resident State(s) pop-ups (legacy look: search box + list, no abbreviations).
+// The list is fixed-positioned so it is not clipped by the pop-up body.
+function StateSearchSelect({ value, onChange, options, hasError, ariaLabel = 'Non-Resident State' }: {
+  value: string; onChange: (v: string) => void; options: string[]; hasError?: boolean; ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const q = search.trim().toLowerCase();
+  const filtered = options.filter(o => o.toLowerCase().includes(q));
+
+  useEffect(() => {
+    if (!open) { setSearch(''); return; }
+    const close = (ev: MouseEvent) => {
+      const t = ev.target as HTMLElement;
+      if (ref.current && !ref.current.contains(t) && !t.closest('.vi-state-list')) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const toggle = () => {
+    if (!open && ref.current) {
+      const r = ref.current.getBoundingClientRect();
+      setRect({ top: r.bottom + 2, left: r.left, width: r.width });
+    }
+    setOpen(o => !o);
+  };
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={toggle} onKeyDown={ev => { if (ev.key === 'Escape') setOpen(false); }}
+        className={`vi-select${hasError ? ' fi--err' : ''}`}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left', cursor: 'pointer', borderColor: open ? '#0B5AA0' : undefined, background: '#fff' }}>
+        <span style={{ color: value ? '#111827' : '#6b7280', flex: 1 }}>{value || 'Select...'}</span>
+        {value && <span role="button" aria-label="Clear selection" onClick={ev => { ev.stopPropagation(); onChange(''); }} style={{ padding: '0 8px', fontSize: 18, lineHeight: 1, color: '#252a31' }}>×</span>}
+        <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="#252a31" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transform: open ? 'rotate(180deg)' : undefined, flex: '0 0 auto' }} aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" /></svg>
+      </button>
+      {open && rect && (
+        <div className="vi-state-list" style={{ position: 'fixed', zIndex: 3000, top: rect.top, left: rect.left, width: rect.width, background: '#fff', border: '1px solid #d1d5db', borderRadius: 4, boxShadow: '0 4px 14px rgba(0,0,0,.16)' }}>
+          <div style={{ position: 'relative', borderBottom: '1px solid #eef0f3' }}>
+            <Search size={14} aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#6b7280' }} />
+            <input type="search" className="vi-state-search" autoFocus placeholder="Search..." value={search} onChange={ev => setSearch(ev.target.value)} onKeyDown={ev => { if (ev.key === 'Escape') setOpen(false); }}
+              style={{ width: '100%', boxSizing: 'border-box', height: 42, padding: '0 10px 0 34px', border: 0, outline: 'none', fontSize: 14 }} />
+          </div>
+          <div role="listbox" style={{ maxHeight: 240, overflowY: 'auto' }}>
+            {filtered.map(o => (
+              <div key={o} role="option" aria-selected={o === value} onMouseDown={() => { onChange(o); setOpen(false); }}
+                style={{ padding: '12px 14px', fontSize: 14, cursor: 'pointer', background: o === value ? '#eaf3fb' : '#fff' }}
+                >{o}</div>
+            ))}
+            {filtered.length === 0 && (options.length === 0
+              ? <div style={{ padding: '22px 14px', textAlign: 'center', fontSize: 14, color: '#111827' }}>There are no options to show.</div>
+              : <NoMatchFound />)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Floating "Top" button (legacy parity): appears once the page is scrolled and returns the view to the top.
+function ScrollTopButton() {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const scrollParent = (el: HTMLElement | null): HTMLElement | Window => {
+      let node = el?.parentElement ?? null;
+      while (node) {
+        const oy = getComputedStyle(node).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) return node;
+        node = node.parentElement;
+      }
+      return window;
+    };
+    const targets = new Set<HTMLElement | Window>([window]);
+    let node = ref.current?.parentElement ?? null;
+    while (node) { targets.add(node); node = node.parentElement; }
+    const onScroll = () => {
+      let top = window.scrollY;
+      targets.forEach(t => { if (t !== window) top = Math.max(top, (t as HTMLElement).scrollTop); });
+      setVisible(top > 120);
+    };
+    targets.forEach(t => t.addEventListener('scroll', onScroll, { passive: true }));
+    onScroll();
+    return () => targets.forEach(t => t.removeEventListener('scroll', onScroll));
+  }, []);
+  const goTop = () => {
+    let node = ref.current?.parentElement ?? null;
+    while (node) { if (node.scrollTop > 0) node.scrollTo({ top: 0, behavior: 'smooth' }); node = node.parentElement; }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  return (
+    <button ref={ref} type="button" aria-label="Back to top" onClick={goTop}
+      style={{ position: 'fixed', right: 28, bottom: 92, zIndex: 900, width: 46, height: 46, borderRadius: '50%', border: 0, background: '#0B5AA0', color: '#fff', display: visible ? 'flex' : 'none', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 9, lineHeight: 1 }}>
+      <ChevronsUp size={22} /><span>Top</span>
+    </button>
+  );
+}
+
 type TabId = 'details' | 'rights' | 'products' | 'producers' | 'timeline';
 
 // ══════════════════════════════════════════════════════════════════
@@ -125,6 +243,7 @@ function DetailsTab({ record, onRecordChange }: {
   const [showNrAdd, setShowNrAdd]   = useState(false);
   const [nrNewState, setNrNewState] = useState('');
   const [nrNewLic,   setNrNewLic]   = useState('');
+  const [nrNewErr,   setNrNewErr]   = useState('');
 
   useEffect(() => {
     const iid = record.id as number;
@@ -305,16 +424,19 @@ function DetailsTab({ record, onRecordChange }: {
   }
 
   async function addNrState() {
-    if (!nrNewState) return;
+    if (!nrNewState) { setNrNewErr('Provide Non-Resident State to continue'); return; }
     const iid = record.id as number;
     try {
-      if (iid) {
+      if (nrEditing !== null && iid && typeof nrEditing === 'number') {
+        const updated = await api.nrStates.update(iid, nrEditing, { state: nrNewState, license: nrNewLic, is_available_in_search: false });
+        setNrStates(prev => prev.map(x => x.id === nrEditing ? { ...x, state: updated.state ?? nrNewState, license: updated.license ?? nrNewLic } : x));
+      } else if (iid) {
         const created = await api.nrStates.create(iid, { state: nrNewState, license: nrNewLic, is_available_in_search: false });
         setNrStates(prev => [...prev, { id: created.id, state: created.state, license: created.license ?? '' }]);
       } else {
         setNrStates(prev => [...prev, { id: `nr${Date.now()}`, state: nrNewState, license: nrNewLic }]);
       }
-      setNrNewState(''); setNrNewLic(''); setShowNrAdd(false);
+      setNrNewState(''); setNrNewLic(''); setNrNewErr(''); setNrEditing(null); setShowNrAdd(false);
     } catch (e: any) {
       alert(e.message ?? 'Failed to add state');
     }
@@ -332,7 +454,7 @@ function DetailsTab({ record, onRecordChange }: {
     }
   }
 
-  function startEditNr(s: any) { setNrEditing(s.id); setNrEditVal({ state: s.state, license: s.license }); }
+  function startEditNr(s: any) { setNrEditing(s.id); setNrNewState(stateFullName(s.state)); setNrNewLic(s.license ?? ''); setNrNewErr(''); setShowNrAdd(true); }
 
   async function saveEditNr(id: any) {
     const iid = record.id as number;
@@ -347,8 +469,10 @@ function DetailsTab({ record, onRecordChange }: {
     }
   }
 
+  const residentStateName = stateFullName(primForm.residentState || record.residentState || '');
+  const nrStateOptions = US_STATE_LIST.filter(n => n !== residentStateName && (n === nrNewState || !nrStates.some(x => x.id !== nrEditing && stateFullName(x.state) === n)));
   const filteredNr = nrSearch.trim()
-    ? nrStates.filter(s => s.state.toLowerCase().includes(nrSearch.toLowerCase()))
+    ? nrStates.filter(s => `${stateFullName(s.state)} ${s.license ?? ''}`.toLowerCase().includes(nrSearch.toLowerCase()))
     : nrStates;
 
   const primary   = contacts[0] ?? {};
@@ -373,7 +497,8 @@ function DetailsTab({ record, onRecordChange }: {
   }
 
   return (
-    <div>
+    <div className="vi-connected-card">
+      <ScrollTopButton />
       {/* Two-column top row */}
       <div className="vi-details-grid">
         {/* Left column */}
@@ -849,26 +974,27 @@ function DetailsTab({ record, onRecordChange }: {
           Non-Resident State(s)
         </h3>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <input type="search" className="vi-search-input" placeholder="Search by state or License…"
-            value={nrSearch} onChange={e => setNrSearch(e.target.value)} style={{ width: 220 }} />
-          <button className="vi-btn-primary" onClick={() => setShowNrAdd(true)}>+ Add State</button>
+          <label className="vi-nr-search"><Search size={16} aria-hidden="true" />
+            <input type="search" aria-label="Search by state or License" placeholder="Search by state or License" value={nrSearch} onChange={e => setNrSearch(e.target.value)} />
+          </label>
+          <button className="vi-btn-primary" onClick={() => { setNrEditing(null); setNrNewState(''); setNrNewLic(''); setNrNewErr(''); setShowNrAdd(true); }}>+ Add State</button>
         </div>
 
         {showNrAdd && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'flex-end' }}>
-            <div className="vi-field">
-              <span className="vi-label">State</span>
-              <select className="vi-select" value={nrNewState} onChange={e => setNrNewState(e.target.value)} style={{ width: 120 }}>
-                <option value="">Select…</option>
-                {US_STATES.filter(s => !nrStates.find(n => n.state === s)).map(s => <option key={s}>{s}</option>)}
-              </select>
+          <div className="vi-modal-overlay" onClick={() => { setShowNrAdd(false); setNrEditing(null); setNrNewState(''); setNrNewLic(''); setNrNewErr(''); }}>
+            <div className="vi-modal vi-modal--sm" role="dialog" aria-modal="true" aria-label="Add Non-Resident State" onClick={e => e.stopPropagation()}>
+              <div className="vi-modal__hdr"><h3 className="vi-modal__title">Add Non-Resident State(s)</h3>
+                <button className="vi-modal__close" aria-label="Close" onClick={() => { setShowNrAdd(false); setNrEditing(null); setNrNewState(''); setNrNewLic(''); setNrNewErr(''); }}>×</button></div>
+              <div className="vi-modal__body" style={{ display: 'grid', gap: 14 }}>
+                <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>Non-Resident State</span>
+                  <StateSearchSelect value={nrNewState} hasError={!!nrNewErr} options={nrStateOptions} onChange={v => { setNrNewState(v); setNrNewErr(''); }} />
+                  {nrNewErr && <span className="vi-producer-error" role="alert">{nrNewErr}</span>}</label>
+                <label className="vi-form-field">License Number
+                  <ProducerLicenseInput className="vi-input" value={nrNewLic} onChange={setNrNewLic} /></label>
+              </div>
+              <div className="vi-modal__foot"><button className="vi-btn-cancel" onClick={() => { setShowNrAdd(false); setNrEditing(null); setNrNewState(''); setNrNewLic(''); setNrNewErr(''); }}>Cancel</button>
+                <button className="vi-btn-save" onClick={addNrState}>Add</button></div>
             </div>
-            <div className="vi-field">
-              <span className="vi-label">License Number</span>
-              <input className="vi-input" value={nrNewLic} onChange={e => setNrNewLic(e.target.value)} style={{ width: 180 }} />
-            </div>
-            <button className="vi-btn-save" onClick={addNrState}>Add</button>
-            <button className="vi-btn-cancel" onClick={() => { setShowNrAdd(false); setNrNewState(''); setNrNewLic(''); }}>Cancel</button>
           </div>
         )}
 
@@ -892,27 +1018,8 @@ function DetailsTab({ record, onRecordChange }: {
                       <button className="vi-tbl-icon-btn" title="Edit" onClick={() => startEditNr(s)}><PencilIcon /></button>
                       <button className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" onClick={() => deleteNrState(s.id)}><TrashIcon /></button>
                     </td>
-                    {nrEditing === s.id ? (
-                      <>
-                        <td>
-                          <select className="vi-select" value={nrEditVal.state} onChange={e => setNrEditVal(v => ({ ...v, state: e.target.value }))}>
-                            {US_STATES.map(st => <option key={st}>{st}</option>)}
-                          </select>
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <input className="vi-input" value={nrEditVal.license} onChange={e => setNrEditVal(v => ({ ...v, license: e.target.value }))} />
-                            <button className="vi-btn-save" onClick={() => saveEditNr(s.id)}>Save</button>
-                            <button className="vi-btn-cancel" onClick={() => setNrEditing(null)}>✕</button>
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>{s.state}</td>
-                        <td className="vi-td-mono">{s.license || '—'}</td>
-                      </>
-                    )}
+                    <td>{stateFullName(s.state)}</td>
+                    <td className="vi-td-mono">{s.license || '—'}</td>
                   </tr>
                 ))
               }
@@ -1482,7 +1589,8 @@ function producerDisplayName(form: any): string {
   return [form.firstName, form.middleName, form.lastName].filter(Boolean).join(' ') || 'Unnamed Producer';
 }
 
-function ProducerCard({ producer, allProducers, onUpdate }: {
+function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
+  intermediaryId?: number;
   producer: any;
   allProducers: any[];
   onUpdate: (updated: any) => Promise<void>;
@@ -1508,8 +1616,13 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
   const [loadingDetails, setLoadingDetails] = useState(true);
   const [stateSearch, setStateSearch] = useState('');
   const [showStateModal, setShowStateModal] = useState(false);
-  const [stateForm, setStateForm] = useState({ state: '', license: '' });
+  const [editingStateId, setEditingStateId] = useState<number | null>(null);
+  const [nrSort, setNrSort] = useState<{ key: string; dir: 1 | -1 }>({ key: '', dir: 1 });
+  const emptyStateForm = { state: '', req: 'Combined', combined: '', pl: '', cl: '' };
+  const [stateForm, setStateForm] = useState(emptyStateForm);
+  const [stateErrors, setStateErrors] = useState<Record<string, string>>({});
   const [stateError, setStateError] = useState('');
+  const [intermediaryStates, setIntermediaryStates] = useState<string[]>([]);
   const [savingState, setSavingState] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
 
@@ -1534,6 +1647,15 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
     });
     return () => { cancelled = true; };
   }, [producer.id]);
+
+  useEffect(() => {
+    if (!intermediaryId) return;
+    let cancelled = false;
+    api.nrStates.list(intermediaryId)
+      .then((rows: any[]) => { if (!cancelled) setIntermediaryStates(rows.map(row => stateFullName(row.state)).filter(Boolean)); })
+      .catch(() => { if (!cancelled) setIntermediaryStates([]); });
+    return () => { cancelled = true; };
+  }, [intermediaryId, showStateModal]);
 
   async function resetPassword() {
     if (!producer.form?.email || resetting) return;
@@ -1564,20 +1686,63 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
     finally { setSavingAddress(false); }
   }
 
+  function openEditState(row: any) {
+    setStateForm({
+      state: stateFullName(row.state),
+      req: row.pc_licensing_requirement || 'Combined',
+      combined: row.plcl_combined_license || row.license_number || '',
+      pl: row.pl_license || '',
+      cl: row.cl_license || '',
+    });
+    setEditingStateId(row.id); setStateErrors({}); setStateError(''); setShowStateModal(true);
+  }
+
+  async function deleteState(row: any) {
+    try {
+      await api.producerNrStates.remove(Number(producer.id), row.id);
+      setStates(prev => prev.filter(x => x.id !== row.id));
+    } catch { setStatesError('The state could not be deleted. Please try again.'); }
+  }
+
   async function addState() {
-    const licenseError = validateProducerLicense(stateForm.license);
-    if (!stateForm.state || licenseError) { setStateError(licenseError || 'Select a state.'); return; }
-    if (states.some(row => row.state === stateForm.state)) { setStateError('This state is already listed.'); return; }
+    const errors: Record<string, string> = {};
+    if (!stateForm.state) errors.state = 'Provide Non-Resident State to continue';
+    const check = (key: string, value: string, label: string) => {
+      if (!value.trim()) errors[key] = `Provide ${label} to continue`;
+      else if (!NR_LICENSE_PATTERN.test(value)) errors[key] = `Provide valid ${label} to continue`;
+    };
+    if (stateForm.req === 'Combined') check('combined', stateForm.combined, 'P&C Combined License');
+    else { check('pl', stateForm.pl, 'PL License'); check('cl', stateForm.cl, 'CL License'); }
+    setStateErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    if (states.some(row => row.id !== editingStateId && stateFullName(row.state) === stateForm.state)) { setStateError('This state is already listed.'); return; }
     setSavingState(true); setStateError('');
     try {
-      const row = await api.producerNrStates.create(Number(producer.id), { state: stateForm.state, license_number: stateForm.license });
-      setStates(prev => [...prev, row]); setStatesError(''); setShowStateModal(false);
+      const combined = stateForm.req === 'Combined';
+      const payload = {
+        state: stateForm.state,
+        pc_licensing_requirement: stateForm.req,
+        plcl_combined_license: combined ? stateForm.combined : null,
+        pl_license: combined ? null : stateForm.pl,
+        cl_license: combined ? null : stateForm.cl,
+      };
+      if (editingStateId !== null) {
+        const row = await api.producerNrStates.update(Number(producer.id), editingStateId, payload);
+        setStates(prev => prev.map(x => x.id === editingStateId ? row : x));
+      } else {
+        const row = await api.producerNrStates.create(Number(producer.id), payload);
+        setStates(prev => [...prev, row]);
+      }
+      setStatesError(''); setShowStateModal(false); setEditingStateId(null);
     } catch { setStateError('The state could not be saved. Please try again.'); }
     finally { setSavingState(false); }
   }
 
-  const filteredStates = states.filter(row => [row.state, row.license_number, row.pl_license, row.cl_license, row.plcl_combined_license]
+  const filteredStates = states.filter(row => [stateFullName(row.state), row.pc_licensing_requirement, row.license_number, row.pl_license, row.cl_license, row.plcl_combined_license]
     .some(value => String(value ?? '').toLowerCase().includes(stateSearch.trim().toLowerCase())));
+  const sortedStates = nrSort.key
+    ? [...filteredStates].sort((x, y) => String(nrSort.key === 'state' ? stateFullName(x.state) : x[nrSort.key] ?? '').localeCompare(String(nrSort.key === 'state' ? stateFullName(y.state) : y[nrSort.key] ?? ''), undefined, { numeric: true }) * nrSort.dir)
+    : filteredStates;
   const f = { ...producer.form, ...address };
   const name     = producerDisplayName(f);
 
@@ -1837,32 +2002,62 @@ function ProducerCard({ producer, allProducers, onUpdate }: {
                 <label className="vi-producer-search"><Search size={14} aria-hidden="true" />
                   <input type="search" aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={e => setStateSearch(e.target.value)} />
                 </label>
-                <button className="vi-btn-primary" onClick={() => { setStateForm({ state: '', license: '' }); setStateError(''); setShowStateModal(true); }}>+ Add State</button>
+                <button className="vi-btn-primary" onClick={() => { setStateForm(emptyStateForm); setEditingStateId(null); setStateErrors({}); setStateError(''); setShowStateModal(true); }}>+ Add State</button>
               </div>
             </div>
             {loadingDetails ? <p className="vi-producer-empty">Loading...</p>
               : statesError ? <p className="vi-producer-error" role="status">{statesError}</p>
               : filteredStates.length === 0 ? <p className="vi-producer-empty">{stateSearch.trim() && states.length > 0 ? <NoMatchFound /> : 'No Data Available'}</p>
-              : <div className="vi-table-wrap"><table className="vi-table">
-                  <thead><tr><th>State</th><th>License Number</th><th>P&amp;C Combined License</th><th>PL License</th><th>CL License</th></tr></thead>
-                  <tbody>{filteredStates.map((row, index) => <tr key={row.id ?? index}>
-                    <td>{row.state}</td><td>{row.license_number || '-'}</td><td>{row.plcl_combined_license || '-'}</td>
+              : <div className="vi-table-wrap"><table className="vi-table vi-table--legacy">
+                  <thead><tr>
+                    <th className="vi-th-actions">Actions</th>
+                    {([['state', 'State Name'], ['pc_licensing_requirement', 'P&C Licensing Requirement'], ['plcl_combined_license', 'P&C Combined License'], ['pl_license', 'PL License'], ['cl_license', 'CL License']] as [string, string][]).map(([key, label]) =>
+                      <th key={key}><button type="button" className="vi-th-sort" onClick={() => setNrSort(prev => ({ key, dir: prev.key === key && prev.dir === 1 ? -1 : 1 }))}>
+                        <span>{label}</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg>
+                      </button></th>)}
+                  </tr></thead>
+                  <tbody>{sortedStates.map((row, index) => <tr key={row.id ?? index}>
+                    <td className="vi-td-action">
+                      <button type="button" className="vi-tbl-icon-btn" title="Edit" aria-label={'Edit ' + stateFullName(row.state)} onClick={() => openEditState(row)}><PencilIcon /></button>
+                      <button type="button" className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" aria-label={'Delete ' + stateFullName(row.state)} onClick={() => deleteState(row)}><TrashIcon /></button>
+                    </td>
+                    <td>{stateFullName(row.state)}</td><td>{row.pc_licensing_requirement || '-'}</td><td>{row.plcl_combined_license || row.license_number || '-'}</td>
                     <td>{row.pl_license || '-'}</td><td>{row.cl_license || '-'}</td>
                   </tr>)}</tbody>
                 </table></div>}
           </div>
-          {showStateModal && <div className="vi-modal-overlay" onClick={() => !savingState && setShowStateModal(false)}>
+          {showStateModal && <div className="vi-modal-overlay" onClick={() => !savingState && (setShowStateModal(false), setEditingStateId(null))}>
             <div className="vi-modal vi-modal--sm" role="dialog" aria-modal="true" aria-label="Add Non-Resident State" onClick={e => e.stopPropagation()}>
-              <div className="vi-modal__hdr"><h3 className="vi-modal__title">Add Non-Resident State(s)</h3></div>
-              <div className="vi-modal__body">
-                <label className="vi-form-field">Non-Resident State<select className="vi-select" value={stateForm.state} onChange={e => setStateForm(prev => ({ ...prev, state: e.target.value }))}>
-                  <option value="">Select a state</option>{US_STATES.filter(state => state !== f.residentState).map(state => <option key={state}>{state}</option>)}
-                </select></label>
-                <label className="vi-form-field">License Number<ProducerLicenseInput className="vi-input" value={stateForm.license} onChange={license => setStateForm(prev => ({ ...prev, license }))} /></label>
+              <div className="vi-modal__hdr"><h3 className="vi-modal__title">Add Non-Resident State(s)</h3>
+                <button className="vi-modal__close" aria-label="Close" disabled={savingState} onClick={() => { setShowStateModal(false); setEditingStateId(null); }}>×</button></div>
+              <div className="vi-modal__body" style={{ display: 'grid', gap: 14 }}>
+                <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>Non-Resident State</span>
+                  <StateSearchSelect value={stateForm.state} hasError={!!stateErrors.state}
+                    options={[...new Set(intermediaryStates)].filter(name => name === stateForm.state || !states.some(row => stateFullName(row.state) === name))}
+                    onChange={v => { setStateForm(prev => ({ ...prev, state: v })); setStateErrors(prev => ({ ...prev, state: '' })); }} />
+                  {stateErrors.state && <span className="vi-producer-error" role="alert">{stateErrors.state}</span>}</label>
+                <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>P&amp;C Licensing Requirement</span>
+                  <select className="vi-select" value={stateForm.req} onChange={e => { setStateForm(prev => ({ ...prev, req: e.target.value })); setStateErrors({}); }}>
+                    <option value="Combined">Combined</option>
+                    <option value="Separate">Separate</option>
+                  </select></label>
+                {stateForm.req === 'Combined'
+                  ? <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>P&amp;C Combined License</span>
+                      <input className={`vi-input${stateErrors.combined ? ' fi--err' : ''}`} maxLength={10} autoComplete="off" value={stateForm.combined} onChange={e => { setStateForm(prev => ({ ...prev, combined: toNrLicense(e.target.value) })); setStateErrors(prev => ({ ...prev, combined: '' })); }} />
+                      {stateErrors.combined && <span className="vi-producer-error" role="alert">{stateErrors.combined}</span>}</label>
+                  : <>
+                      <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>PL License</span>
+                        <input className={`vi-input${stateErrors.pl ? ' fi--err' : ''}`} maxLength={10} autoComplete="off" value={stateForm.pl} onChange={e => { setStateForm(prev => ({ ...prev, pl: toNrLicense(e.target.value) })); setStateErrors(prev => ({ ...prev, pl: '' })); }} />
+                        {stateErrors.pl && <span className="vi-producer-error" role="alert">{stateErrors.pl}</span>}</label>
+                      <label className="vi-form-field"><span><span style={{ color: '#c62828' }}>* </span>CL License</span>
+                        <input className={`vi-input${stateErrors.cl ? ' fi--err' : ''}`} maxLength={10} autoComplete="off" value={stateForm.cl} onChange={e => { setStateForm(prev => ({ ...prev, cl: toNrLicense(e.target.value) })); setStateErrors(prev => ({ ...prev, cl: '' })); }} />
+                        {stateErrors.cl && <span className="vi-producer-error" role="alert">{stateErrors.cl}</span>}</label>
+                    </>}
                 {stateError && <p role="alert" className="vi-producer-error">{stateError}</p>}
               </div>
-              <div className="vi-modal__foot"><button className="vi-btn-cancel" disabled={savingState} onClick={() => setShowStateModal(false)}>Cancel</button>
-                <button className="vi-btn-save" disabled={savingState} onClick={addState}>{savingState ? 'Saving...' : 'Add State'}</button></div>
+              <div className="vi-modal__foot"><button className="vi-btn-cancel" disabled={savingState} onClick={() => { setShowStateModal(false); setEditingStateId(null); }}>Cancel</button>
+                <button className="vi-btn-save" disabled={savingState} onClick={addState}>{savingState ? 'Saving...' : 'Add'}</button></div>
             </div>
           </div>}
         </div>
@@ -1967,7 +2162,7 @@ function ProducersTab({ record, onAddProducer }: {
       {loading ? <p className="vi-empty">Loading producers...</p> : loadError ? <p role="alert" className="vi-producer-error">{loadError}</p> : savedProducers.length === 0
         ? <p className="vi-empty">No producers added.</p>
         : savedProducers.map(p => (
-            <ProducerCard key={p.id} producer={p} allProducers={producers} onUpdate={updateProducer} />
+            <ProducerCard key={p.id} producer={p} allProducers={producers} onUpdate={updateProducer} intermediaryId={Number(record.id)} />
           ))
       }
 
