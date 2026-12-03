@@ -3,6 +3,7 @@ import { renderAsync } from 'docx-preview';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { letterTemplatesApi, CreateDocumentPayload } from '../api/letterTemplates';
+import { LeaveConfirmModal } from '../components/GroupForm/GroupFormParts';
 
 /* ── Template category list ── */
 const TEMPLATE_CATEGORIES = [
@@ -69,6 +70,7 @@ export default function ClaimsLetterTemplateAddPage() {
   const [doc, setDoc]                   = useState<DocEntry | null>(null);
   const [showDocModal, setShowDocModal]   = useState(false);
   const [viewModal, setViewModal]         = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   /* auto-generated code */
   const { data: codeData } = useQuery({
@@ -160,6 +162,20 @@ export default function ClaimsLetterTemplateAddPage() {
     mutation.mutate();
   }
 
+  const isDirty = !active || !!(
+    templateName.trim()
+    || category
+    || subjectLine.trim()
+    || description.trim()
+    || states.length
+    || doc
+  );
+
+  function handleCancel() {
+    if (isDirty) setConfirmCancel(true);
+    else navigate('/claims/letter-template');
+  }
+
   const shownStates    = stateSearch ? US_STATES.filter(s => s.toLowerCase().includes(stateSearch.toLowerCase())) : US_STATES;
   const allShownSel    = shownStates.length > 0 && shownStates.every(s => states.includes(s));
   const stateDisplay   = states.length === 0 ? 'Select...' : states.length <= 2 ? states.join(', ') : `${states[0]}, ${states[1]} +${states.length - 2} more`;
@@ -180,7 +196,7 @@ export default function ClaimsLetterTemplateAddPage() {
       <div style={{ flex: 1, display: 'flex', gap: '16px', padding: '0 24px', overflow: 'auto' }}>
 
         {/* ── Left: Template Identification ── */}
-        <div style={{ flex: '0 0 430px', border: '1px solid #d1d5db', borderRadius: '6px', padding: '20px', background: '#fff', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ flex: '0 0 430px', alignSelf: 'flex-start', border: '1px solid #d1d5db', borderRadius: '6px', padding: '20px', background: '#fff', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a2e' }}>Template Identification</div>
 
           {/* ID banner */}
@@ -333,8 +349,8 @@ export default function ClaimsLetterTemplateAddPage() {
             Failed to save. {(mutation.error as any)?.response?.data?.message || (mutation.error as any)?.response?.data || 'Please check your connection and try again.'}
           </span>
         )}
-        <button onClick={() => navigate('/claims/letter-template')}
-          style={{ padding: '8px 24px', border: '1px solid #ccc', borderRadius: '4px', background: '#fff', cursor: 'pointer', fontSize: '14px', color: '#555' }}>
+        <button type="button" className="btn-secondary" onClick={handleCancel}
+          style={{ padding: '8px 24px', borderRadius: '4px', fontSize: '14px' }}>
           Cancel
         </button>
         <button onClick={handleSave} disabled={mutation.isPending}
@@ -342,6 +358,14 @@ export default function ClaimsLetterTemplateAddPage() {
           {mutation.isPending ? 'Saving...' : 'Save'}
         </button>
       </div>
+
+      {confirmCancel && (
+        <LeaveConfirmModal
+          message="Are you sure you want to navigate out of this Template? Your data may not be saved."
+          onStay={() => setConfirmCancel(false)}
+          onLeave={() => navigate('/claims/letter-template')}
+        />
+      )}
 
       {/* Add Document Modal */}
       {showDocModal && (

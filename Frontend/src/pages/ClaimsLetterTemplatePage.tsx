@@ -70,6 +70,14 @@ function getCell(row: LetterTemplateListItem, key: ColKey): string {
   return String((row as unknown as Record<string, unknown>)[key] ?? '');
 }
 
+function FilterIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={active ? '#0B5AA0' : '#374151'} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h16l-6 7v5l-4 2v-7L4 5z" />
+    </svg>
+  );
+}
+
 interface PopupPos { top: number; left: number; }
 
 export default function ClaimsLetterTemplatePage() {
@@ -154,52 +162,73 @@ export default function ClaimsLetterTemplatePage() {
   const totalCols = 2 + visibleList.length; // ≡/rownum + Action + data cols
 
   return (
-    <div style={{ padding: '24px', fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#333' }}>
+    <div style={{ padding: 16, background: '#fff', minHeight: '100%', fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#333' }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a2e' }}>Claim Letter Templates</h2>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#111827' }}>Claim Letter Templates</h1>
           {isFetching && !isLoading && <span style={{ fontSize: '12px', color: '#888' }}>Refreshing...</span>}
         </div>
-        <button onClick={() => navigate('/claims/letter-template/add')} style={{ backgroundColor: '#1565c0', color: '#fff', border: 'none', borderRadius: '4px', padding: '8px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}>
-          + Add Template
-        </button>
       </div>
 
-      {/* Search */}
-      <div style={{ marginBottom: '16px' }}>
-        <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', width: '320px', border: '1px solid #ccc', borderRadius: '4px', background: '#fff' }}>
-          <span style={{ padding: '0 8px', color: '#aaa', fontSize: '15px', flexShrink: 0 }}>&#128269;</span>
+      {/* Toolbar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid #e5e7eb' }}>
+        <div style={{ position: 'relative', width: 230 }}>
+          <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#a0a8b2', lineHeight: 0, pointerEvents: 'none' }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+          </span>
           <input
             type="search" placeholder="Search by Keyword" value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && setSearch(searchInput)}
-            style={{ flex: 1, border: 'none', outline: 'none', padding: '8px 8px 8px 0', fontSize: '13px', background: 'transparent' }}
+            style={{ padding: '0 10px 0 29px', fontSize: 11, width: 230, height: 28, border: '1px solid #c7cdd4', borderRadius: 3, outline: 'none', boxSizing: 'border-box', background: '#fafbfc', color: '#374151' }}
           />
         </div>
+        <div style={{ flex: 1 }} />
+        <button
+          onClick={() => navigate('/claims/letter-template/add')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 18px', background: '#0B5AA0', color: '#fff', border: 'none', borderRadius: 4, fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+        >
+          <span style={{ fontSize: 22, lineHeight: 1 }}>+</span> Add Template
+        </button>
       </div>
 
       {/* Table */}
-      <div style={{ border: '1px solid #d1d5db', borderRadius: '4px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto' }}>
+      <div style={{ background: '#fff' }}>
+        <table style={{ width: '100%', minWidth: 1250, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ backgroundColor: '#f3f4f6' }}>
+            <tr style={{ background: '#fff' }}>
               {/* ≡ — shows col panel on click; body shows row number */}
-              <th style={{ ...TH, width: 44, textAlign: 'center' }}>
-                <span onClick={openColPanel} style={{ cursor: 'pointer', fontSize: '18px', color: '#555', userSelect: 'none' }}>&#8801;</span>
+              <th style={{ ...TH, width: 52, minWidth: 52, maxWidth: 52, textAlign: 'center', padding: '7px 8px' }}>
+                <button
+                  type="button"
+                  onClick={openColPanel}
+                  title="Modify Columns Display"
+                  aria-label="Modify Columns Display"
+                  style={{ width: 24, height: 24, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: '#111827', cursor: 'pointer' }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M7 8h10" />
+                    <path d="M7 12h10" />
+                    <path d="M7 16h10" />
+                  </svg>
+                </button>
               </th>
               {/* Action */}
-              <th style={{ ...TH, width: 90 }}>Action</th>
+              <th style={{ ...TH, width: 70 }}>Action</th>
               {/* Data columns */}
               {visibleList.map(col => (
                 <th {...headerProps(col.key)} key={col.key} style={{ ...TH, whiteSpace: 'nowrap', cursor: 'grab', opacity: draggingCol === col.key ? 0.55 : 1 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%' }}>
                     <span>{col.label}</span>
                     <span
                       onClick={e => openFilter(col.key, e)}
-                      style={{ cursor: 'pointer', color: isActive(active[col.key]) ? '#1565c0' : '#b0b8c4', fontSize: '11px', flexShrink: 0 }}
+                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
                       title="Filter"
-                    >&#9660;</span>
+                    ><FilterIcon active={isActive(active[col.key])} /></span>
                   </span>
                 </th>
               ))}
@@ -211,9 +240,9 @@ export default function ClaimsLetterTemplatePage() {
             ) : filtered.length === 0 ? (
               <tr><td colSpan={totalCols} style={{ ...TD, textAlign: 'center', padding: '40px', color: '#888' }}>{(search.trim() !== '' || (data.length > 0 && COLUMNS.some(col => isActive(active[col.key])))) ? <NoMatchFound /> : 'No Data Available'}</td></tr>
             ) : filtered.map((row, idx) => (
-              <tr key={row.id} style={{ backgroundColor: idx % 2 === 0 ? '#fff' : '#f9fafb' }}>
+              <tr key={row.id} style={{ background: '#fff', borderBottom: '1px solid #edf1f5' }}>
                 {/* row number in the ≡ column */}
-                <td style={{ ...TD, textAlign: 'center', color: '#555' }}>{idx + 1}</td>
+                <td style={{ ...TD, width: 52, minWidth: 52, maxWidth: 52, textAlign: 'center', color: '#555' }}>{idx + 1}</td>
                 <td style={{ ...TD, textAlign: 'center' }}>
                   <span style={{ display: 'inline-flex', gap: '10px', alignItems: 'center' }}>
                     <span title="View" onClick={() => navigate(`/claims/letter-template/${row.id}/view`)} style={{ cursor: 'pointer', color: '#555', fontSize: '17px' }}>&#128065;</span>
@@ -343,8 +372,8 @@ function ConditionFilter({ draft, onChange }: { draft: ColFilter; onChange: (p: 
 }
 
 /* ── Shared styles ─────────────────────────────── */
-const TH: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontWeight: '600', fontSize: '13px', color: '#374151', border: '1px solid #d1d5db', userSelect: 'none' };
-const TD: React.CSSProperties = { padding: '9px 12px', border: '1px solid #e9ecef', fontSize: '13px' };
+const TH: React.CSSProperties = { padding: '11px 12px', textAlign: 'left', fontWeight: 500, fontSize: 11, color: '#111827', background: '#fff', userSelect: 'none' };
+const TD: React.CSSProperties = { padding: '10px 12px', fontSize: 11 };
 const CHK_ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 8px', borderRadius: '3px', cursor: 'pointer', fontSize: '13px' };
 const SEL: React.CSSProperties = { width: '100%', padding: '7px 10px', border: '1px solid #1565c0', borderRadius: '4px', fontSize: '13px', marginBottom: '6px', boxSizing: 'border-box', color: '#1565c0', backgroundColor: '#fff' };
 const COND_IN: React.CSSProperties = { width: '100%', padding: '7px 10px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '13px', boxSizing: 'border-box', marginBottom: '4px', outline: 'none' };

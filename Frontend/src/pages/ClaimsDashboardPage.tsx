@@ -1,6 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { claimsApi } from '../api/claims';
+import { useSessionState } from '../hooks/useSessionState';
+import {
+  ColumnFilterPopup, applyColumnFilters, distinctValues, type ColumnFilters,
+} from '../components/grid/ColumnFilter';
 
 type TabKey = 'fnol' | 'handled' | 'paid' | 'tat' | 'approval' | 'lob' | 'cause';
 
@@ -8,6 +12,20 @@ type Kpis = { total: number; unassigned: number; open: number; pending: number; 
 type ClaimRow = { id: number; claim_number: string; policy_number: string; claim_type: string; claim_estimate?: string; claim_incurred?: string };
 type AlertRow = { claim_id: number; claim_number: string; policy_number: string; claim_type: string; message: string };
 type AgingRow = { index: number; user_name: string; initials: string; lt3: number; lt5: number; lt10: number; lt15: number; lt20: number; lt25: number; lt30: number };
+type AgingColKey = Exclude<keyof AgingRow, 'index' | 'initials'>;
+
+const AGING_COLS: { key: AgingColKey; label: string }[] = [
+  { key: 'user_name', label: 'User Name' },
+  { key: 'lt3', label: '< 3 Days' },
+  { key: 'lt5', label: '< 5 Days' },
+  { key: 'lt10', label: '< 10 Days' },
+  { key: 'lt15', label: '< 15 Days' },
+  { key: 'lt20', label: '< 20 Days' },
+  { key: 'lt25', label: '< 25 Days' },
+  { key: 'lt30', label: '< 30 Days' },
+];
+
+const getAgingCell = (row: AgingRow, key: AgingColKey) => String(row[key] ?? '');
 
 const trendTabs: { key: TabKey; label: string }[] = [
   { key: 'fnol',     label: 'FNOL Reported by Month' },
@@ -39,8 +57,8 @@ function MenuIcon() {
   return <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 4.5h8M4 8h8M4 11.5h8" strokeLinecap="round"/></svg>;
 }
 
-function FilterIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>;
+function FilterIcon({ active = false }: { active?: boolean }) {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={active ? '#0B5AA0' : '#9ca3af'} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>;
 }
 
 // ── Bar chart ──────────────────────────────────────────────────────────────
@@ -210,6 +228,38 @@ export default function ClaimsDashboardPage() {
 
   // Aging
   const [agingRows, setAgingRows] = useState<AgingRow[]>([]);
+  const [agingFilters, setAgingFilters] = useSessionState<ColumnFilters<AgingColKey>>('grid-filters:claims-aging', {});
+  const [agingFilterCol, setAgingFilterCol] = useState<AgingColKey | null>(null);
+  const [agingFilterRect, setAgingFilterRect] = useState<DOMRect | null>(null);
+  const [agingSort, setAgingSort] = useState<{ key: AgingColKey; direction: 'asc' | 'desc' } | null>(null);
+
+  const displayedAgingRows = useMemo(() => {
+    const filtered = applyColumnFilters(agingRows, agingFilters, getAgingCell);
+    if (!agingSort) return filtered;
+    return [...filtered].sort((a, b) => {
+      const left = a[agingSort.key];
+      const right = b[agingSort.key];
+      const result = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+      return agingSort.direction === 'asc' ? result : -result;
+    });
+  }, [agingRows, agingFilters, agingSort]);
+
+  const toggleAgingSort = (key: AgingColKey) => {
+    setAgingSort(current => ({
+      key,
+      direction: current?.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }));
+  };
+
+  const setAgingFilter = (key: AgingColKey, filter: ColumnFilters<AgingColKey>[AgingColKey]) => {
+    setAgingFilters(current => {
+      const next = { ...current };
+      if (filter) next[key] = filter; else delete next[key];
+      return next;
+    });
+  };
 
   // Charts
   const [fnolData, setFnolData]         = useState<{ month: string; value: number }[]>([]);
@@ -394,27 +444,42 @@ export default function ClaimsDashboardPage() {
             <tr style={{ color: '#000' }}>
               <th style={{ width: 40, padding: '12px 8px', textAlign: 'center', fontWeight: 600 }}><MenuIcon /></th>
               <th style={{ width: 56, padding: '12px 8px', textAlign: 'left', fontWeight: 600 }} />
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600 }}>User Name</th>
-              <th style={{ width: 56, padding: '12px 8px', textAlign: 'left', color: '#111827' }}><FilterIcon /></th>
-              {['< 3 Days','< 5 Days','< 10 Days','< 15 Days','< 20 Days','< 25 Days','< 30 Days'].map(d => (
-                <th key={d} style={{ padding: '12px 8px', textAlign: 'center', fontWeight: 500 }}>{d}</th>
+              {AGING_COLS.map(col => (
+                <th key={col.key} onClick={() => toggleAgingSort(col.key)} style={{ padding: '12px 8px', textAlign: col.key === 'user_name' ? 'left' : 'center', fontWeight: 600, cursor: 'pointer', userSelect: 'none' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    {col.label}
+                    {agingSort?.key === col.key && <span style={{ color: '#0B5AA0', fontSize: 10 }}>{agingSort.direction === 'asc' ? '▲' : '▼'}</span>}
+                    <button
+                      type="button"
+                      title={`Filter ${col.label}`}
+                      aria-label={`Filter ${col.label}`}
+                      onClick={event => {
+                        event.stopPropagation();
+                        setAgingFilterRect(event.currentTarget.getBoundingClientRect());
+                        setAgingFilterCol(current => current === col.key ? null : col.key);
+                      }}
+                      style={{ display: 'inline-flex', border: 0, background: 'transparent', padding: 1, cursor: 'pointer' }}
+                    >
+                      <FilterIcon active={!!agingFilters[col.key]} />
+                    </button>
+                  </span>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {agingRows.length === 0 && (
+            {displayedAgingRows.length === 0 && (
               <tr>
-                <td colSpan={11} style={{ padding: '20px 8px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No Data Available</td>
+                <td colSpan={10} style={{ padding: '20px 8px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No Data Available</td>
               </tr>
             )}
-            {agingRows.map(row => (
+            {displayedAgingRows.map(row => (
               <tr key={row.index} style={{ borderTop: '1px solid #edf1f5' }}>
                 <td style={{ padding: '12px 8px', textAlign: 'center' }}>{row.index}</td>
                 <td style={{ padding: '12px 8px' }}>
                   <span className="grid-avatar" style={{ display: 'inline-flex', width: 26, height: 26, borderRadius: '50%', background: '#d9f2ff', color: '#0B5AA0', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{row.initials}</span>
                 </td>
                 <td style={{ padding: '12px 8px', whiteSpace: 'nowrap' }}>{row.user_name}</td>
-                <td />
                 {[row.lt3, row.lt5, row.lt10, row.lt15, row.lt20, row.lt25, row.lt30].map((v, i) => (
                   <td key={i} style={{ padding: '12px 8px', textAlign: 'center', color: '#334155' }}>{v}</td>
                 ))}
@@ -422,6 +487,16 @@ export default function ClaimsDashboardPage() {
             ))}
           </tbody>
         </table>
+        {agingFilterCol && agingFilterRect && (
+          <ColumnFilterPopup
+            title={AGING_COLS.find(col => col.key === agingFilterCol)?.label ?? agingFilterCol}
+            values={distinctValues(agingRows, row => getAgingCell(row, agingFilterCol))}
+            current={agingFilters[agingFilterCol]}
+            onApply={filter => setAgingFilter(agingFilterCol, filter)}
+            onClose={() => setAgingFilterCol(null)}
+            anchorRect={agingFilterRect}
+          />
+        )}
       </section>
 
       {/* Trends & Analysis */}
