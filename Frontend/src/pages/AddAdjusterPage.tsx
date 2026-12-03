@@ -6,6 +6,7 @@ import type { TempAdjusterLicenseDto, UpsertTempAdjusterRequest } from '../types
 import SharedDatePicker from '../components/ui/DatePicker';
 import SearchableSelect from '../components/ui/SearchableSelect';
 import * as fv from '../utils/fieldValidation';
+import { US_STATES } from './DistributionManagement/IntermediaryReferenceData';
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
@@ -456,6 +457,78 @@ function TopButton() {
   );
 }
 
+function TerritoriesMultiSelect({ value, onChange, hasError }: {
+  value: string;
+  onChange: (value: string) => void;
+  hasError?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = value.split(',').map(state => state.trim()).filter(Boolean);
+  const visibleStates = US_STATES.filter(state => state.toLowerCase().includes(search.toLowerCase()));
+  const allVisibleSelected = visibleStates.length > 0 && visibleStates.every(state => selected.includes(state));
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const commit = (states: string[]) => onChange(US_STATES.filter(state => states.includes(state)).join(', '));
+  const toggleState = (state: string) => commit(
+    selected.includes(state) ? selected.filter(item => item !== state) : [...selected, state],
+  );
+  const toggleAllVisible = () => commit(allVisibleSelected
+    ? selected.filter(state => !visibleStates.includes(state as typeof US_STATES[number]))
+    : [...selected, ...visibleStates]);
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(current => !current)}
+        style={{
+          ...inputBase, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: 8, cursor: 'pointer', textAlign: 'left',
+          border: `1px solid ${hasError ? '#c62828' : open ? '#0B5AA0' : '#aeb7c2'}`,
+          background: hasError ? '#fff5f5' : '#fff',
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: selected.length ? '#111827' : '#6b7280' }}>
+          {selected.length ? selected.join(', ') : 'Select...'}
+        </span>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+          <path d={open ? 'M2 8l4-4 4 4' : 'M2 4l4 4 4-4'} stroke="#0B5AA0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div style={{ position: 'absolute', top: 33, left: 0, right: 0, zIndex: 1000, background: '#fff', border: '1px solid #d1d5db', borderRadius: '0 0 3px 3px', boxShadow: '0 6px 18px rgba(15,23,42,0.16)' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 12px', borderBottom: '1px solid #e5e7eb', cursor: 'text' }}>
+            <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} style={{ width: 15, height: 15, accentColor: '#0B5AA0' }} />
+            <input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search..." aria-label="Search territories" style={{ flex: 1, minWidth: 0, height: 30, border: 'none', outline: 'none', background: '#fff', fontSize: 13 }} />
+          </label>
+          <div role="listbox" aria-label="Territories Assigned" aria-multiselectable="true" style={{ maxHeight: 220, overflowY: 'auto' }}>
+            {visibleStates.map(state => (
+              <label key={state} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', cursor: 'pointer', fontSize: 13, background: selected.includes(state) ? '#eff6ff' : '#fff' }}>
+                <input type="checkbox" checked={selected.includes(state)} onChange={() => toggleState(state)} style={{ width: 15, height: 15, accentColor: '#0B5AA0' }} />
+                {state}
+              </label>
+            ))}
+            {visibleStates.length === 0 && <div style={{ padding: 12, color: '#94a3b8', fontSize: 13 }}>No states found</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AccessMatrix({ perms, onToggle }: {
   perms: Record<string, string[]>;
   onToggle: (screen: string, perm: string, checked: boolean) => void;
@@ -567,8 +640,28 @@ export default function AddAdjusterPage() {
   const updateLicense = (i: number, key: keyof TempAdjusterLicenseDto, val: string) =>
     setForm(f => ({ ...f, licenses: (f.licenses ?? []).map((r, idx) => idx === i ? { ...r, [key]: val } : r) }));
 
-  const addLicense = () =>
+  const addLicense = () => {
+    const licenses = form.licenses ?? [];
+    if (licenses.length === 0) {
+      setForm(f => ({ ...f, licenses: [{ licensedState: '', licenseNumber: '', licenseStartDate: '', licenseExpirationDate: '' }] }));
+      return;
+    }
+
+    const currentIndex = licenses.length - 1;
+    const current = licenses[currentIndex];
+    const missingState = !current.licensedState?.trim();
+    const missingNumber = !current.licenseNumber?.trim();
+    if (missingState || missingNumber) {
+      setErrors(previous => ({
+        ...previous,
+        ...(missingState ? { [`lic_${currentIndex}_state`]: 'Provide Licensed States to continue' } : {}),
+        ...(missingNumber ? { [`lic_${currentIndex}_number`]: 'Provide License Number to continue' } : {}),
+      }));
+      return;
+    }
+
     setForm(f => ({ ...f, licenses: [...(f.licenses ?? []), { licensedState: '', licenseNumber: '', licenseStartDate: '', licenseExpirationDate: '' }] }));
+  };
 
   const removeLicense = (i: number) =>
     setForm(f => ({ ...f, licenses: (f.licenses ?? []).length <= 1 ? f.licenses : (f.licenses ?? []).filter((_, idx) => idx !== i) }));
@@ -669,7 +762,7 @@ export default function AddAdjusterPage() {
 
             <Field label="Role" required error={e.role}>
               <div data-field-error={!!e.role || undefined}>
-                {sel('role', ['Junior Adjuster', 'Senior Adjuster', 'Supervisor'])}
+                {sel('role', ['Junior Adjuster', 'Senior Adjuster'])}
               </div>
             </Field>
             <Field label="Adjuster Type" required error={e.adjusterType}>
@@ -680,12 +773,19 @@ export default function AddAdjusterPage() {
 
             <Field tall label="Status" required error={e.status}>
               <div data-field-error={!!e.status || undefined}>
-                {sel('status', ['Active', 'Inactive'])}
+                {sel('status', ['Active', 'Inactive', 'On Leave', 'Deployed', 'Suspended'])}
               </div>
             </Field>
             <Field tall label="Claim Types Handled" required error={e.claimTypesHandled}>
               <div data-field-error={!!e.claimTypesHandled || undefined}>
-                {sel('claimTypesHandled', ['Auto', 'Property', 'Liability'])}
+                {sel('claimTypesHandled', [
+                  'Auto',
+                  'Property',
+                  'Casualty',
+                  'Liability',
+                  "Worker's Compensation",
+                  'Catastrophe (CAT) Claims',
+                ])}
               </div>
             </Field>
 
@@ -716,7 +816,7 @@ export default function AddAdjusterPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14, marginTop: 16 }}>
               <Field ellipsis label="Preferred Mode of Communication" required error={e.preferredCommunication}>
                 <div data-field-error={!!e.preferredCommunication || undefined}>
-                  {sel('preferredCommunication', ['Email', 'Phone', 'SMS'])}
+                  {sel('preferredCommunication', ['Email', 'Phone'])}
                 </div>
               </Field>
               <Field ellipsis label="Telephone Number" required error={e.telephoneNumber}>
@@ -830,7 +930,7 @@ export default function AddAdjusterPage() {
         <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           {(form.licenses ?? []).map((row, idx) => (
             <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) auto', gap: 14, alignItems: 'start' }}>
-              <Field ellipsis label="Licensed States" required error={e[`lic_${idx}_state`]}>
+              <Field label="Licensed States" required error={e[`lic_${idx}_state`]}>
                 <div data-field-error={!!e[`lic_${idx}_state`] || undefined}>
                   <input
                     value={row.licensedState ?? ''}
@@ -852,13 +952,19 @@ export default function AddAdjusterPage() {
                   </div>
                 </div>
               </Field>
-              <Field ellipsis label="License Start Date">
-                <input value={row.licenseStartDate ?? ''} onChange={ev => updateLicense(idx, 'licenseStartDate', ev.target.value)} placeholder="MM-DD-YYYY" style={inputBase} />
+              <Field label="License Start Date">
+                <SharedDatePicker
+                  value={row.licenseStartDate ?? ''}
+                  onChange={value => updateLicense(idx, 'licenseStartDate', value)}
+                />
               </Field>
-              <Field ellipsis label="License Expiration Date">
-                <input value={row.licenseExpirationDate ?? ''} onChange={ev => updateLicense(idx, 'licenseExpirationDate', ev.target.value)} placeholder="MM-DD-YYYY" style={inputBase} />
+              <Field label="License Expiration Date">
+                <SharedDatePicker
+                  value={row.licenseExpirationDate ?? ''}
+                  onChange={value => updateLicense(idx, 'licenseExpirationDate', value)}
+                />
               </Field>
-              <button type="button" onClick={() => removeLicense(idx)} title="Delete" style={{ height: 34, background: 'transparent', border: 'none', color: '#111827', cursor: 'pointer', alignSelf: 'start', marginTop: 23 }}>
+              <button type="button" onClick={() => removeLicense(idx)} title="Delete" aria-label="Delete adjuster license" style={{ width: 34, height: 34, marginTop: 24, background: 'transparent', border: 'none', color: '#111827', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 15h10l1-15" /><path d="M10 11v6M14 11v6" />
                 </svg>
@@ -881,8 +987,10 @@ export default function AddAdjusterPage() {
       <section style={{ ...sectionStyle, padding: 16, marginBottom: 16 }}>
         <SectionTitle title="Payment Method" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 14, marginTop: 16 }}>
-          <Field ellipsis label="Payment Method" required error={e.paymentMethod}>
-            <div data-field-error={!!e.paymentMethod || undefined}>{sel('paymentMethod', ['ACH', 'Check', 'Wire'])}</div>
+          <Field label="Payment Method" required error={e.paymentMethod}>
+            <div data-field-error={!!e.paymentMethod || undefined}>
+              {sel('paymentMethod', ['Check', 'EFT / ACH', 'Wire Transfer'], 'Select')}
+            </div>
           </Field>
           <Field ellipsis label="Rate per Hour" required error={e.ratePerHour}>
             <div data-field-error={!!e.ratePerHour || undefined}>
@@ -910,10 +1018,10 @@ export default function AddAdjusterPage() {
       <section style={{ ...sectionStyle, padding: 16, marginBottom: 16 }}>
         <SectionTitle title="Audit & Compliance" icon="+" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 14, marginTop: 16 }}>
-          <Field ellipsis label="Created By"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field ellipsis label="Updated By"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field ellipsis label="Updated Date"><div style={{ fontSize: 13 }}>-</div></Field>
-          <Field ellipsis label="Compliance Flag">{sel('complianceFlag', ['Authorized', 'Review Required'])}</Field>
+          <Field label="Created By"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field label="Updated By"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field label="Updated Date"><div style={{ fontSize: 13 }}>-</div></Field>
+          <Field label="Compliance Flag">{sel('complianceFlag', ['Authorized', 'Unauthorized'])}</Field>
         </div>
       </section>
 

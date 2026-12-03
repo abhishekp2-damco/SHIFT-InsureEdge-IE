@@ -4,6 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { claimsApi } from '../api/claims';
 import type { ClaimAuthorityUserSelectionDto } from '../types/Claim';
 import { useSessionState } from '../hooks/useSessionState';
+import {
+  ColumnFilterPopup, applyColumnFilters, distinctValues, hasActiveFilters, type ColumnFilters,
+} from '../components/grid/ColumnFilter';
 
 import { NoMatchFound } from '../components/ui/SearchBits';
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -132,7 +135,7 @@ function FilterPopup({ anchorRect, allValues, applied, onApply, onCancel, onClea
           </div>
         </>
       ) : (
-        <div style={{ padding: 16, fontSize: 13, color: '#6b7280', textAlign: 'center' }}>Condition filters coming soon.</div>
+        <div />
       )}
     </div>
   );
@@ -195,7 +198,7 @@ export default function ClaimsAuthorityAddUserPage() {
   const [colPanelRect, setColPanelRect] = useState<DOMRect | null>(null);
   const [activeFilter, setActiveFilter] = useState<ColKey | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
-  const [columnFilters, setColumnFilters] = useSessionState<Record<string, string[]>>('grid-filters:claims-authority:add-user', {});
+  const [columnFilters, setColumnFilters] = useSessionState<ColumnFilters<ColKey>>('grid-filters:claims-authority:add-user:v2', {});
   const [sortKey, setSortKey] = useState<ColKey | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
 
@@ -208,23 +211,9 @@ export default function ClaimsAuthorityAddUserPage() {
     ),
   });
 
-  // Unique values per column for filter popup
-  const colValues = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    ALL_COLS.forEach(col => {
-      map[col.key] = [...new Set(allData.map(r => getCellStr(r, col.key)))].sort();
-    });
-    return map;
-  }, [allData]);
-
   // Apply column filters + sort
   const rows = useMemo(() => {
-    let r = allData;
-    Object.entries(columnFilters).forEach(([key, vals]) => {
-      if (vals.length > 0 && vals.length < (colValues[key]?.length ?? 0)) {
-        r = r.filter(row => vals.includes(getCellStr(row, key as ColKey)));
-      }
-    });
+    let r = applyColumnFilters(allData, columnFilters, getCellStr);
     if (sortKey) {
       const k = sortKey;
       r = [...r].sort((a, b) => {
@@ -234,7 +223,7 @@ export default function ClaimsAuthorityAddUserPage() {
       });
     }
     return r;
-  }, [allData, columnFilters, colValues, sortKey, sortAsc]);
+  }, [allData, columnFilters, sortKey, sortAsc]);
 
   const visibleColDefs = ALL_COLS.filter(c => visibleCols.has(c.key));
 
@@ -243,13 +232,12 @@ export default function ClaimsAuthorityAddUserPage() {
     else { setSortKey(key); setSortAsc(true); }
   }
 
-  function applyFilter(key: ColKey, values: string[]) {
-    setColumnFilters(prev => ({ ...prev, [key]: values }));
-    setActiveFilter(null);
-  }
-
-  function clearFilter(key: ColKey) {
-    setColumnFilters(prev => { const n = { ...prev }; delete n[key]; return n; });
+  function applyFilter(key: ColKey, filter: ColumnFilters<ColKey>[ColKey]) {
+    setColumnFilters(prev => {
+      const next = { ...prev };
+      if (filter) next[key] = filter; else delete next[key];
+      return next;
+    });
     setActiveFilter(null);
   }
 
@@ -372,7 +360,7 @@ export default function ClaimsAuthorityAddUserPage() {
                             }
                           }}
                         >
-                          <FilterArrow active={!!columnFilters[col.key] && columnFilters[col.key].length < (colValues[col.key]?.length ?? 0)} />
+                          <FilterArrow active={!!columnFilters[col.key]} />
                         </span>
                       )}
                     </span>
@@ -387,7 +375,7 @@ export default function ClaimsAuthorityAddUserPage() {
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(appliedKeyword.trim() !== '' || Object.values(columnFilters).some(v => v.length > 0)) && (appliedKeyword.trim() !== '' || allData.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td>
+                  <td colSpan={visibleColDefs.length + 2} style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>{(appliedKeyword.trim() !== '' || hasActiveFilters(columnFilters)) && (appliedKeyword.trim() !== '' || allData.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td>
                 </tr>
               ) : rows.map((row, idx) => {
                 const isSelected = selectedId === row.id;
@@ -459,13 +447,13 @@ export default function ClaimsAuthorityAddUserPage() {
 
       {/* Filter popup — fixed, never clipped */}
       {activeFilter && filterAnchorRect && (
-        <FilterPopup
+        <ColumnFilterPopup
+          title={ALL_COLS.find(col => col.key === activeFilter)?.label ?? activeFilter}
           anchorRect={filterAnchorRect}
-          allValues={colValues[activeFilter] ?? []}
-          applied={columnFilters[activeFilter]}
-          onApply={vals => applyFilter(activeFilter, vals)}
-          onCancel={() => setActiveFilter(null)}
-          onClear={() => clearFilter(activeFilter)}
+          values={distinctValues(allData, row => getCellStr(row, activeFilter))}
+          current={columnFilters[activeFilter]}
+          onApply={filter => applyFilter(activeFilter, filter)}
+          onClose={() => setActiveFilter(null)}
         />
       )}
 
