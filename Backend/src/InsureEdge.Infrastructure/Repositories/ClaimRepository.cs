@@ -987,28 +987,22 @@ public class ClaimRepository : IClaimRepository
     public async Task<List<LossExposureDto>> GetLossExposuresAsync(long claimId, long clientId)
     {
         await EnsureClaimAsync(claimId, clientId);
+        // SQL Server: app table ClaimLossExposure (database/mssql-app/004_raw_sql_tables.sql).
         const string sql = """
-            SELECT id, claim_id AS ClaimId, COALESCE(loss_party, claimant_type) AS LossParty,
-                   claimant_reference AS ClaimantReference, claimant_name AS ClaimantName,
-                   claimant_type AS ClaimantType, loss_exposure_type_id AS LossExposureTypeId,
-                   loss_type AS LossType, coverage_limit AS CoverageLimit,
-                   COALESCE(severity, loss_consequences) AS Severity,
-                   cause_of_loss_id AS CauseOfLossId,
-                   COALESCE(cause_of_loss, loss_consequences) AS CauseOfLoss,
-                   percentage_allocation AS PercentageAllocation,
-                   property_usable AS PropertyUsable, contractors_involved AS ContractorsInvolved,
-                   mold_suspected AS MoldSuspected,
-                   additional_living_expense_required AS AdditionalLivingExpenseRequired,
-                   content_damage AS ContentDamage, sprinkler_alarm_installed AS SprinklerAlarmInstalled,
-                   lienholder_involved AS LienholderInvolved, attorney_involved AS AttorneyInvolved,
-                   COALESCE(description_of_loss, notes) AS DescriptionOfLoss,
-                   damage_details::text AS DamageDetailsJson,
-                   additional_services_required AS AdditionalServicesRequired,
-                   loss_consequences AS LossConsequences, loss_estimate AS LossEstimate,
-                   currency, notes, to_char(created_on, 'MM-DD-YYYY') AS CreatedOn
-            FROM claim_loss_exposure
-            WHERE claim_id = @ClaimId AND client_id = @ClientId
-            ORDER BY created_on DESC, id DESC
+            SELECT Id, ClaimId, COALESCE(LossParty, ClaimantType) AS LossParty,
+                   ClaimantReference, ClaimantName, ClaimantType, LossExposureTypeId,
+                   LossType, CoverageLimit, COALESCE(Severity, LossConsequences) AS Severity,
+                   CauseOfLossId, COALESCE(CauseOfLoss, LossConsequences) AS CauseOfLoss,
+                   PercentageAllocation, PropertyUsable, ContractorsInvolved, MoldSuspected,
+                   AdditionalLivingExpenseRequired, ContentDamage, SprinklerAlarmInstalled,
+                   LienholderInvolved, AttorneyInvolved,
+                   COALESCE(DescriptionOfLoss, Notes) AS DescriptionOfLoss,
+                   DamageDetails AS DamageDetailsJson, AdditionalServicesRequired,
+                   LossConsequences, LossEstimate, Currency, Notes,
+                   CONVERT(varchar(10), CreatedOn, 110) AS CreatedOn
+            FROM [ClaimLossExposure]
+            WHERE ClaimId = @ClaimId AND ClientId = @ClientId
+            ORDER BY CreatedOn DESC, Id DESC
             """;
         var connection = _db.Database.GetDbConnection();
         var closeWhenDone = connection.State != ConnectionState.Open;
@@ -1111,36 +1105,31 @@ public class ClaimRepository : IClaimRepository
         if (currency.Length != 3) throw new ArgumentException("Currency must be a three-letter code.");
 
         const string sql = """
-            INSERT INTO claim_loss_exposure
-                (claim_id, client_id, loss_party, claimant_reference, claimant_name, claimant_type,
-                 loss_exposure_type_id, loss_type, coverage_limit, severity, cause_of_loss_id,
-                 cause_of_loss, percentage_allocation, property_usable, contractors_involved,
-                 mold_suspected, additional_living_expense_required, content_damage,
-                 sprinkler_alarm_installed, lienholder_involved, attorney_involved,
-                 description_of_loss, damage_details, additional_services_required,
-                 loss_consequences, loss_estimate, currency, notes, created_by)
+            INSERT INTO [ClaimLossExposure]
+                (ClaimId, ClientId, LossParty, ClaimantReference, ClaimantName, ClaimantType,
+                 LossExposureTypeId, LossType, CoverageLimit, Severity, CauseOfLossId,
+                 CauseOfLoss, PercentageAllocation, PropertyUsable, ContractorsInvolved,
+                 MoldSuspected, AdditionalLivingExpenseRequired, ContentDamage,
+                 SprinklerAlarmInstalled, LienholderInvolved, AttorneyInvolved,
+                 DescriptionOfLoss, DamageDetails, AdditionalServicesRequired,
+                 LossConsequences, LossEstimate, Currency, Notes, CreatedBy)
+            OUTPUT INSERTED.Id, INSERTED.ClaimId, INSERTED.LossParty, INSERTED.ClaimantReference,
+                   INSERTED.ClaimantName, INSERTED.ClaimantType, INSERTED.LossExposureTypeId,
+                   INSERTED.LossType, INSERTED.CoverageLimit, INSERTED.Severity, INSERTED.CauseOfLossId,
+                   INSERTED.CauseOfLoss, INSERTED.PercentageAllocation, INSERTED.PropertyUsable,
+                   INSERTED.ContractorsInvolved, INSERTED.MoldSuspected, INSERTED.AdditionalLivingExpenseRequired,
+                   INSERTED.ContentDamage, INSERTED.SprinklerAlarmInstalled, INSERTED.LienholderInvolved,
+                   INSERTED.AttorneyInvolved, INSERTED.DescriptionOfLoss, INSERTED.DamageDetails AS DamageDetailsJson,
+                   INSERTED.AdditionalServicesRequired, INSERTED.LossConsequences, INSERTED.LossEstimate,
+                   INSERTED.Currency, INSERTED.Notes, CONVERT(varchar(10), INSERTED.CreatedOn, 110) AS CreatedOn
             VALUES
                 (@ClaimId, @ClientId, @LossParty, @ClaimantReference, @ClaimantName, @LossParty,
                  @LossExposureTypeId, @LossType, @CoverageLimit, @Severity, @CauseOfLossId,
                  @CauseOfLoss, @PercentageAllocation, @PropertyUsable, @ContractorsInvolved,
                  @MoldSuspected, @AdditionalLivingExpenseRequired, @ContentDamage,
                  @SprinklerAlarmInstalled, @LienholderInvolved, @AttorneyInvolved,
-                 @DescriptionOfLoss, CAST(@DamageDetails AS jsonb), @AdditionalServicesRequired,
+                 @DescriptionOfLoss, @DamageDetails, @AdditionalServicesRequired,
                  @CauseOfLoss, @LossEstimate, @Currency, @Notes, @UserId)
-            RETURNING id, claim_id AS ClaimId, loss_party AS LossParty,
-                      claimant_reference AS ClaimantReference, claimant_name AS ClaimantName,
-                      claimant_type AS ClaimantType, loss_exposure_type_id AS LossExposureTypeId,
-                      loss_type AS LossType, coverage_limit AS CoverageLimit, severity AS Severity,
-                      cause_of_loss_id AS CauseOfLossId, cause_of_loss AS CauseOfLoss,
-                      percentage_allocation AS PercentageAllocation, property_usable AS PropertyUsable,
-                      contractors_involved AS ContractorsInvolved, mold_suspected AS MoldSuspected,
-                      additional_living_expense_required AS AdditionalLivingExpenseRequired,
-                      content_damage AS ContentDamage, sprinkler_alarm_installed AS SprinklerAlarmInstalled,
-                      lienholder_involved AS LienholderInvolved, attorney_involved AS AttorneyInvolved,
-                      description_of_loss AS DescriptionOfLoss, damage_details::text AS DamageDetailsJson,
-                      additional_services_required AS AdditionalServicesRequired,
-                      loss_consequences AS LossConsequences, loss_estimate AS LossEstimate,
-                      currency, notes, to_char(created_on, 'MM-DD-YYYY') AS CreatedOn
             """;
         var connection = _db.Database.GetDbConnection();
         var closeWhenDone = connection.State != ConnectionState.Open;
@@ -1190,8 +1179,8 @@ public class ClaimRepository : IClaimRepository
     {
         await EnsureClaimAsync(claimId, clientId);
         const string sql = """
-            DELETE FROM claim_loss_exposure
-            WHERE id = @Id AND claim_id = @ClaimId AND client_id = @ClientId
+            DELETE FROM [ClaimLossExposure]
+            WHERE Id = @Id AND ClaimId = @ClaimId AND ClientId = @ClientId
             """;
         var connection = _db.Database.GetDbConnection();
         var closeWhenDone = connection.State != ConnectionState.Open;

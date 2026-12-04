@@ -39,6 +39,7 @@ if ((Invoke-Sql $master "SELECT COUNT(*) FROM sys.databases WHERE name = N'Insur
 $app = Get-LocalConnectionString 'InsureEdge_App_DEV'
 Invoke-SqlFile $app "$root\mssql-app\001_synonyms.sql"
 Invoke-SqlFile $app "$root\mssql-app\002_app_schema.sql"
+Invoke-SqlFile $app "$root\mssql-app\004_raw_sql_tables.sql"
 
 if (-not $SkipSeed) {
     Write-Host '== 3. Reference data, companion rows, admin user'
