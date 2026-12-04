@@ -4,7 +4,7 @@
 // US-013: Search filter narrows visible screens.
 // QA UGM-09: card per module with its own header row; Read Only / All Access are toggle
 // switches; modules keep the API order (module.sort_order), not alphabetical.
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type ReactNode } from 'react';
 import type { ScreenPermissionDto, ScreenPermissionSaveDto } from '../../types/Group';
 import { NoMatchFound, SearchClear } from '../ui/SearchBits';
 
@@ -12,6 +12,12 @@ interface Props {
   permissions: ScreenPermissionDto[];
   readOnly?: boolean;
   onChange?: (updated: ScreenPermissionSaveDto[]) => void;
+  /** Rendered left of the search box (e.g. a section title). SOTP-146 Client Rights. */
+  header?: ReactNode;
+  /** Per-module "Read Only" toggle. Default true; Client Rights has only "All Access". */
+  showReadOnlyToggle?: boolean;
+  /** Permissions that are always granted and cannot be unticked (shown checked + disabled). */
+  isLocked?: (screen: ScreenPermissionDto, key: PermissionKey) => boolean;
 }
 
 export type PermissionKey = Exclude<keyof ScreenPermissionSaveDto, 'screenId'>;
@@ -64,11 +70,22 @@ function applicableKeys(screen: Pick<ScreenPermissionDto, 'screenCode'>): readon
   return SCREEN_PERMISSION_KEYS[screen.screenCode.toUpperCase()] ?? PERMISSION_KEYS;
 }
 
-export function isPermissionApplicable(
-  screen: Pick<ScreenPermissionDto, 'screenCode'>,
-  key: PermissionKey,
-): boolean {
-  return applicableKeys(screen).includes(key);
+type ApplicabilityScreen = Pick<ScreenPermissionDto, 'screenCode' | 'clientAllowed'>;
+
+function isAllowedByClientRights(screen: ApplicabilityScreen, key: PermissionKey): boolean {
+  return !screen.clientAllowed || screen.clientAllowed.includes(key);
+}
+
+// SOTP-146: a permission is offered only if the screen supports it AND the client's Client
+// Rights include it (screen.clientAllowed, sent by GET /groups/screens; absent = no limit).
+export function isPermissionApplicable(screen: ApplicabilityScreen, key: PermissionKey): boolean {
+  return applicableKeys(screen).includes(key) && isAllowedByClientRights(screen, key);
+}
+
+export function permissionUnavailableTitle(screen: ApplicabilityScreen, key: PermissionKey): string {
+  return applicableKeys(screen).includes(key) && !isAllowedByClientRights(screen, key)
+    ? 'This permission is not included in the Client Rights'
+    : 'This permission does not apply to this screen';
 }
 
 export function permissionSectionLabel(moduleName: string): string {
@@ -80,10 +97,13 @@ export function comparePermissionModules(left: string, right: string): number {
     - (OUTSYSTEMS_MODULE_ORDER[right] ?? Number.MAX_SAFE_INTEGER);
 }
 
-export function normalizePermissionSave(screen: ScreenPermissionDto): ScreenPermissionSaveDto {
+export function normalizePermissionSave(
+  screen: ScreenPermissionDto,
+  isLocked?: (screen: ScreenPermissionDto, key: PermissionKey) => boolean,
+): ScreenPermissionSaveDto {
   const normalized = { screenId: screen.screenId } as ScreenPermissionSaveDto;
   for (const key of PERMISSION_KEYS) {
-    normalized[key] = isPermissionApplicable(screen, key) && Boolean(screen[key]);
+    normalized[key] = isPermissionApplicable(screen, key) && (Boolean(screen[key]) || Boolean(isLocked?.(screen, key)));
   }
   return normalized;
 }
@@ -99,11 +119,11 @@ const makeAllAccess = (screen: ScreenPermissionDto) =>
   build(screen.screenId, key => isPermissionApplicable(screen, key));
 const makeNoAccess = (screen: ScreenPermissionDto) => build(screen.screenId, () => false);
 
-export default function PermissionMatrix({ permissions, readOnly, onChange }: Props) {
+export default function PermissionMatrix({ permissions, readOnly, onChange, header, showReadOnlyToggle = true, isLocked }: Props) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<Record<number, ScreenPermissionSaveDto>>(() => {
     const map: Record<number, ScreenPermissionSaveDto> = {};
-    for (const p of permissions) map[p.screenId] = normalizePermissionSave(p);
+    for (const p of permissions) map[p.screenId] = normalizePermissionSave(p, isLocked);
     return map;
   });
 
@@ -112,7 +132,7 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
   const [lastKey, setLastKey] = useState(permKey);
   if (permKey !== lastKey) {
     const map: Record<number, ScreenPermissionSaveDto> = {};
-    for (const p of permissions) map[p.screenId] = normalizePermissionSave(p);
+    for (const p of permissions) map[p.screenId] = normalizePermissionSave(p, isLocked);
     setDraft(map);
     setLastKey(permKey);
   }
@@ -141,13 +161,17 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
   ) => {
     if (readOnly) return;
     const updated = { ...draft };
-    for (const screen of moduleScreens) updated[screen.screenId] = builder(screen);
+    for (const screen of moduleScreens) {
+      const built = builder(screen);
+      if (isLocked) for (const key of PERMISSION_KEYS) if (isLocked(screen, key)) built[key] = true;
+      updated[screen.screenId] = built;
+    }
     setDraft(updated);
     onChange?.(Object.values(updated));
   };
 
   const updateOne = (screen: ScreenPermissionDto, field: PermissionKey, value: boolean) => {
-    if (readOnly || !isPermissionApplicable(screen, field)) return;
+    if (readOnly || !isPermissionApplicable(screen, field) || isLocked?.(screen, field)) return;
     const screenId = screen.screenId;
     const updated = { ...draft, [screenId]: { ...draft[screenId], [field]: value } };
     setDraft(updated);
@@ -165,7 +189,8 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
   return (
     <div>
       {/* Search */}
-      <div className="rgt-search-row" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="rgt-search-row" style={{ display: 'flex', justifyContent: header ? 'space-between' : 'flex-end', alignItems: 'flex-start', gap: 16 }}>
+        {header}
         <div className="rgt-search-wrap" style={{ width: 'min(100%, 574px)', maxWidth: 'none' }}>
           <span className="rgt-search-icon" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -199,6 +224,8 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
             screens={screens}
             draft={draft}
             readOnly={!!readOnly}
+            showReadOnlyToggle={showReadOnlyToggle}
+            isLocked={isLocked}
             onUpdate={updateOne}
             onApplyToModule={builder => applyToScreens(screens, builder)}
           />
@@ -209,12 +236,14 @@ export default function PermissionMatrix({ permissions, readOnly, onChange }: Pr
 }
 
 function ModuleCard({
-  moduleName, screens, draft, readOnly, onUpdate, onApplyToModule,
+  moduleName, screens, draft, readOnly, showReadOnlyToggle, isLocked, onUpdate, onApplyToModule,
 }: {
   moduleName: string;
   screens: ScreenPermissionDto[];
   draft: Record<number, ScreenPermissionSaveDto>;
   readOnly: boolean;
+  showReadOnlyToggle: boolean;
+  isLocked?: (screen: ScreenPermissionDto, key: PermissionKey) => boolean;
   onUpdate: (screen: ScreenPermissionDto, field: PermissionKey, value: boolean) => void;
   onApplyToModule: (builder: (screen: ScreenPermissionDto) => ScreenPermissionSaveDto) => void;
 }) {
@@ -223,7 +252,7 @@ function ModuleCard({
   const matches = (builder: (screen: ScreenPermissionDto) => ScreenPermissionSaveDto) =>
     screens.every(s => {
       const expected = builder(s);
-      return PERMISSION_KEYS.every(k => !!draft[s.screenId]?.[k] === expected[k]);
+      return PERMISSION_KEYS.every(k => !!draft[s.screenId]?.[k] === (expected[k] || !!isLocked?.(s, k)));
     });
   const isReadOnly = matches(makeReadOnly);
   const isAllAccess = matches(makeAllAccess);
@@ -253,12 +282,14 @@ function ModuleCard({
           }}>{open ? '−' : '+'}</span>
           {moduleName}
         </button>
-        <Toggle
-          label="Read Only"
-          checked={isReadOnly}
-          disabled={readOnly}
-          onChange={on => onApplyToModule(on ? makeReadOnly : makeNoAccess)}
-        />
+        {showReadOnlyToggle && (
+          <Toggle
+            label="Read Only"
+            checked={isReadOnly}
+            disabled={readOnly}
+            onChange={on => onApplyToModule(on ? makeReadOnly : makeNoAccess)}
+          />
+        )}
         <Toggle
           label="All Access"
           checked={isAllAccess}
@@ -286,7 +317,8 @@ function ModuleCard({
                   <td style={{ padding: '7px 12px', color: '#374151' }}>{screen.screenName}</td>
                   {PERMISSION_COLS.map(col => {
                     const applicable = isPermissionApplicable(screen, col.key);
-                    const val = applicable && !!draft[screen.screenId]?.[col.key];
+                    const locked = applicable && !!isLocked?.(screen, col.key);
+                    const val = applicable && (locked || !!draft[screen.screenId]?.[col.key]);
                     return (
                       <td key={col.key} style={{ textAlign: 'center', padding: '7px 4px' }}>
                         {applicable ? (
@@ -294,14 +326,15 @@ function ModuleCard({
                             type="checkbox"
                             aria-label={`${screen.screenName} ${col.label}`}
                             checked={val}
-                            disabled={readOnly}
+                            disabled={readOnly || locked}
+                            title={locked ? 'Always granted: needed to manage Client Rights' : undefined}
                             onChange={e => onUpdate(screen, col.key, e.target.checked)}
-                            style={{ width: 15, height: 15, cursor: readOnly ? 'default' : 'pointer', accentColor: '#0B5AA0' }}
+                            style={{ width: 15, height: 15, cursor: readOnly || locked ? 'default' : 'pointer', accentColor: '#0B5AA0' }}
                           />
                         ) : (
                           <span
                             aria-label={`${screen.screenName} ${col.label} not available`}
-                            title="This permission does not apply to this screen"
+                            title={permissionUnavailableTitle(screen, col.key)}
                             style={{ color: '#b8bec7', fontSize: 17, lineHeight: 1 }}
                           >⊘</span>
                         )}

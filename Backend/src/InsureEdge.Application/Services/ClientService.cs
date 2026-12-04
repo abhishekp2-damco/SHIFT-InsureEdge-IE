@@ -1,6 +1,8 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
 using InsureEdge.Application.DTOs.Client;
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Validation;
 
 namespace InsureEdge.Application.Services;
 
@@ -56,4 +58,18 @@ public class ClientService(IClientRepository repo, ICurrentTenantService tenant)
 
     public Task<List<ProductDto>> GetAllProductsAsync()
         => repo.GetAllProductsAsync();
+
+    // SOTP-146: Assign Client Rights. Full module/screen list with this client's grants merged in.
+    public Task<ClientRightsDto> GetRightsAsync()
+        => repo.GetRightsAsync(tenant.ClientId);
+
+    // Full replace: screens left out (or sent with every flag false) end up with no access, and the
+    // client's User Groups are cut down to match (see ClientRightsLimit).
+    // Returns the first validation error, or the number of User Groups that lost permissions.
+    public async Task<(string? Error, int GroupsUpdated)> SaveRightsAsync(SaveClientRightsRequest req)
+    {
+        if (ClientValidator.ValidateRights(req) is { } error) return (error, 0);
+        var groupsUpdated = await repo.SaveRightsAsync(tenant.ClientId, req.Permissions, tenant.UserId);
+        return (null, groupsUpdated);
+    }
 }

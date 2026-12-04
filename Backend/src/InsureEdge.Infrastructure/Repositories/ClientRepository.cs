@@ -1,6 +1,8 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
 using InsureEdge.Application.DTOs.Client;
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
@@ -484,6 +486,128 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             .OrderBy(p => p.Category).ThenBy(p => p.ProductName)
             .Select(p => new ProductDto(p.Id, p.ProductName, p.Category))
             .ToListAsync();
+
+    // ── Client Rights (SOTP-146) ──────────────────────────────────────────────
+    // Every visible screen (the module/sub-module master) with the client's grant merged in.
+    // Same ordering as GET api/groups/screens so client rights and group rights list screens alike.
+    // Not configured yet (no rows) = no limit on the client's groups, so every permission is shown
+    // as granted; that is what the client effectively has until Client Rights are first saved.
+    public async Task<ClientRightsDto> GetRightsAsync(long clientId)
+    {
+        var granted = await db.ClientScreenPermissions
+            .Where(p => p.ClientId == clientId)
+            .ToDictionaryAsync(p => p.ScreenId);
+        var configured = granted.Count > 0;
+
+        var screens = await db.AppScreens
+            .Where(s => s.IsVisible)
+            .Include(s => s.Module)
+            .OrderBy(s => s.Module!.DisplayOrder)
+            .ThenBy(s => s.Module!.ModuleName)
+            .ThenBy(s => s.ScreenName)
+            .ToListAsync();
+
+        var rights = screens.Select(s =>
+        {
+            granted.TryGetValue(s.Id, out var p);
+            bool Has(Func<ClientScreenPermission, bool> flag) => configured ? p is not null && flag(p) : true;
+            var view = Has(x => x.IsViewPermission) || ClientRightsLimit.IsAlwaysViewModule(s.Module?.ModuleName);
+            return new ScreenPermissionDto(
+                s.Id, s.ScreenCode ?? "", s.ScreenName, s.ModuleId, s.Module?.ModuleName ?? "",
+                view, Has(x => x.IsCreatePermission), Has(x => x.IsEditPermission),
+                Has(x => x.IsDuplicatePermission), Has(x => x.IsUploadPermission), Has(x => x.IsDownloadPermission),
+                Has(x => x.IsViewSensitiveInfo), Has(x => x.IsAccessSensitiveDoc), Has(x => x.IsApproveReject));
+        }).ToList();
+
+        return new ClientRightsDto(configured, rights);
+    }
+
+    // Full replace, like GroupRepository / IntermediaryScreenPermissionService: delete the client's
+    // rows, then insert what was sent. Rows with no flag set are not stored (no row = no access), and
+    // ids that are not a visible screen are skipped, so a stale page cannot hit the FK.
+    // View on "Client Management" screens is always kept (see ClientRightsLimit).
+    // Then every User Group of the client is cut down to the new rights in the same transaction.
+    // Returns how many groups lost at least one permission.
+    public async Task<int> SaveRightsAsync(long clientId, List<ScreenPermissionSaveDto> permissions, long userId)
+    {
+        var visibleScreens = await db.AppScreens
+            .Where(s => s.IsVisible)
+            .Select(s => new { s.Id, ModuleName = s.Module != null ? s.Module.ModuleName : "" })
+            .ToListAsync();
+        var sent = permissions.ToDictionary(p => p.ScreenId);
+
+        var rights = visibleScreens
+            .Select(s =>
+            {
+                var p = sent.GetValueOrDefault(s.Id) ?? ClientRightsLimit.None(s.Id);
+                return ClientRightsLimit.IsAlwaysViewModule(s.ModuleName) ? p with { IsViewPermission = true } : p;
+            })
+            .Where(ClientRightsLimit.HasAny)
+            .ToList();
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        var existing = await db.ClientScreenPermissions.Where(p => p.ClientId == clientId).ToListAsync();
+        db.ClientScreenPermissions.RemoveRange(existing);
+        await db.SaveChangesAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        db.ClientScreenPermissions.AddRange(rights.Select(p => new ClientScreenPermission
+        {
+            ClientId = clientId,
+            ScreenId = p.ScreenId,
+            IsViewPermission = p.IsViewPermission,
+            IsCreatePermission = p.IsCreatePermission,
+            IsEditPermission = p.IsEditPermission,
+            IsDuplicatePermission = p.IsDuplicatePermission,
+            IsUploadPermission = p.IsUploadPermission,
+            IsDownloadPermission = p.IsDownloadPermission,
+            IsViewSensitiveInfo = p.IsViewSensitiveInfo,
+            IsAccessSensitiveDoc = p.IsAccessSensitiveDoc,
+            IsApproveReject = p.IsApproveReject,
+            UpdatedBy = userId > 0 ? userId : null,
+            UpdatedOn = now,
+        }));
+
+        var groupsUpdated = await TrimGroupPermissionsAsync(clientId, rights.ToDictionary(r => r.ScreenId));
+
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return groupsUpdated;
+    }
+
+    // Removes from the client's group grants everything the new Client Rights no longer allow.
+    private async Task<int> TrimGroupPermissionsAsync(long clientId, Dictionary<long, ScreenPermissionSaveDto> limit)
+    {
+        var groupRows = await db.ScreenPermissions.Where(sp => sp.ClientId == clientId).ToListAsync();
+        var changedGroups = new HashSet<long>();
+        foreach (var row in groupRows)
+        {
+            var current = new ScreenPermissionSaveDto(row.ScreenId,
+                row.IsViewPermission, row.IsCreatePermission, row.IsEditPermission, row.IsDuplicatePermission,
+                row.IsUploadPermission, row.IsDownloadPermission, row.IsViewSensitiveInfo, row.IsAccessSensitiveDoc,
+                row.IsApproveReject);
+            var allowed = ClientRightsLimit.Clamp(current, limit.GetValueOrDefault(row.ScreenId));
+            if (allowed == current) continue;
+
+            changedGroups.Add(row.GroupId);
+            if (!ClientRightsLimit.HasAny(allowed))
+            {
+                db.ScreenPermissions.Remove(row);
+                continue;
+            }
+            row.IsViewPermission = allowed.IsViewPermission;
+            row.IsCreatePermission = allowed.IsCreatePermission;
+            row.IsEditPermission = allowed.IsEditPermission;
+            row.IsDuplicatePermission = allowed.IsDuplicatePermission;
+            row.IsUploadPermission = allowed.IsUploadPermission;
+            row.IsDownloadPermission = allowed.IsDownloadPermission;
+            row.IsViewSensitiveInfo = allowed.IsViewSensitiveInfo;
+            row.IsAccessSensitiveDoc = allowed.IsAccessSensitiveDoc;
+            row.IsApproveReject = allowed.IsApproveReject;
+        }
+        return changedGroups.Count;
+    }
 
     public async Task<List<ProductAccessDto>> GetProductAccessAsync(long clientId, long companyId)
     {

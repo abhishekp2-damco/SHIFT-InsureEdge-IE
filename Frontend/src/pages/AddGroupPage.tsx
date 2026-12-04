@@ -49,6 +49,7 @@ export default function AddGroupPage() {
         screenName: s.screenName,
         moduleId: s.moduleId,
         moduleName: s.moduleName,
+        clientAllowed: s.clientAllowed,
         isViewPermission: false,
         isCreatePermission: false,
         isEditPermission: false,

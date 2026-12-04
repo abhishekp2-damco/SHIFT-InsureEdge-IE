@@ -105,6 +105,16 @@ public static partial class ClientValidator
         return null;
     }
 
+    // SOTP-146: Assign Client Rights. Screen existence is checked by the repository.
+    public static string? ValidateRights(SaveClientRightsRequest? r)
+    {
+        if (r?.Permissions is null) return "Provide Client Rights to continue";
+        if (r.Permissions.Any(p => p is null || p.ScreenId <= 0)) return Invalid("Client Rights");
+        if (r.Permissions.GroupBy(p => p.ScreenId).Any(g => g.Count() > 1))
+            return "Each module or sub-module can appear only once in Client Rights";
+        return null;
+    }
+
     public static string? ValidateCompany(SaveCompanyRequest r)
     {
         var name = r.CompanyName?.Trim() ?? "";

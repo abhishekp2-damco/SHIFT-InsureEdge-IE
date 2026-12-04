@@ -4,9 +4,11 @@
 // RSK-SEC-003 Corrective: Deleting GroupUser rows IS the synchronous revocation.
 using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Domain.Enums;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
 
@@ -134,6 +136,7 @@ public class GroupRepository : IGroupRepository
             _db.GroupUsers.AddRange(gu);
         }
 
+        permissions = await LimitToClientRightsAsync(permissions, group.ClientId);
         if (permissions.Any())
         {
             var sp = permissions.Select(p => new ScreenPermissions
@@ -189,6 +192,7 @@ public class GroupRepository : IGroupRepository
     // BR-011: Upsert — delete existing for group+client, insert new set
     public async Task SavePermissionsAsync(long groupId, List<ScreenPermissionSaveDto> permissions, long clientId)
     {
+        permissions = await LimitToClientRightsAsync(permissions, clientId);
         await using var tx = await _db.Database.BeginTransactionAsync();
         var existing = await _db.ScreenPermissions.Where(x => x.GroupId == groupId && x.ClientId == clientId).ToListAsync();
         _db.ScreenPermissions.RemoveRange(existing);
@@ -206,6 +210,16 @@ public class GroupRepository : IGroupRepository
         }
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
+    }
+
+    // SOTP-146: a group can only hold what the client's Client Rights grant. Anything beyond is
+    // dropped server-side (the Group Rights matrix already hides it). No Client Rights = no limit.
+    private async Task<List<ScreenPermissionSaveDto>> LimitToClientRightsAsync(
+        List<ScreenPermissionSaveDto> permissions, long clientId)
+    {
+        var limit = await _db.LoadClientRightsLimitAsync(clientId);
+        if (limit is null) return permissions;
+        return ClientRightsLimit.ClampAll(permissions, limit).Where(ClientRightsLimit.HasAny).ToList();
     }
 
     public async Task<bool> ExistsAsync(long id, long clientId)

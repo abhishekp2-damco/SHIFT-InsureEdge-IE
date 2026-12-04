@@ -86,6 +86,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<ProducerAddress> ProducerAddresses => Set<ProducerAddress>();
     public DbSet<ProducerNrState> ProducerNrStates => Set<ProducerNrState>();
     public DbSet<IntermediaryScreenPermission> IntermediaryScreenPermissions => Set<IntermediaryScreenPermission>();
+    public DbSet<ClientScreenPermission> ClientScreenPermissions => Set<ClientScreenPermission>();
     public DbSet<IntermediaryProducerAddress> IntermediaryProducerAddresses => Set<IntermediaryProducerAddress>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<PolicyAccount> PolicyAccounts => Set<PolicyAccount>();
@@ -1021,6 +1022,16 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.IntermediaryId, x.ScreenId, x.ClientId }).IsUnique();
             e.HasOne(x => x.Intermediary).WithMany().HasForeignKey(x => x.IntermediaryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Screen).WithMany().HasForeignKey(x => x.ScreenId);
+        });
+
+        // SOTP-146: Client Management "Assign Client Rights" (db/057_client_screen_permissions.sql).
+        modelBuilder.Entity<ClientScreenPermission>(e =>
+        {
+            e.ToTable("client_screen_permissions");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.ClientId, x.ScreenId }).IsUnique();
+            e.HasOne<Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Screen).WithMany().HasForeignKey(x => x.ScreenId);
         });
 

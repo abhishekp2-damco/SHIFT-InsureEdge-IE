@@ -3,9 +3,11 @@
 // ADR-003: Every mutating endpoint decorated with PermissionAttribute for the correct type.
 using InsureEdge.API.Filters;
 using InsureEdge.Application.DTOs.Group;
+using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
 using InsureEdge.Domain.Enums;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +21,12 @@ public class GroupsController : ControllerBase
 {
     private readonly GroupService _groups;
     private readonly InsureEdgeDbContext _db;
+    private readonly ICurrentTenantService _tenant;
 
-    public GroupsController(GroupService groups, InsureEdgeDbContext db) { _groups = groups; _db = db; }
+    public GroupsController(GroupService groups, InsureEdgeDbContext db, ICurrentTenantService tenant)
+    {
+        _groups = groups; _db = db; _tenant = tenant;
+    }
 
     // US-001: Paginated list with stat cards
     [HttpGet]
@@ -127,11 +133,14 @@ public class GroupsController : ControllerBase
         return File(bytes, contentType, $"groups.{format}");
     }
 
-    // Screens list for permission matrix — grouped by module
+    // Screens list for permission matrix — grouped by module.
+    // SOTP-146: once the client has saved Client Rights, only screens the client holds are listed,
+    // each with clientAllowed = the permission keys the client holds there (null = no limit).
     [HttpGet("screens")]
     [Permission("USERGROUPPAGE", PermissionType.View)]
     public async Task<IActionResult> GetScreens()
     {
+        var limit = await _db.LoadClientRightsLimitAsync(_tenant.ClientId);
         var screens = await _db.AppScreens
             .Where(s => s.IsVisible)
             .Include(s => s.Module)
@@ -146,7 +155,13 @@ public class GroupsController : ControllerBase
                 moduleName = s.Module != null ? s.Module.ModuleName : "",
             })
             .ToListAsync();
-        return Ok(screens);
+        if (limit is null)
+            return Ok(screens.Select(s => new { s.screenId, s.screenCode, s.screenName, s.moduleId, s.moduleName, clientAllowed = (List<string>?)null }));
+
+        return Ok(screens
+            .Select(s => new { s.screenId, s.screenCode, s.screenName, s.moduleId, s.moduleName,
+                               clientAllowed = (List<string>?)ClientRightsLimit.AllowedKeys(limit.GetValueOrDefault(s.screenId)) })
+            .Where(s => s.clientAllowed!.Count > 0));
     }
 
     // US-009: Export selected rows

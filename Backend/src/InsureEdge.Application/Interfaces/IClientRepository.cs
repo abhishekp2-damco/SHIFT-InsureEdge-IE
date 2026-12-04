@@ -1,5 +1,6 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
 using InsureEdge.Application.DTOs.Client;
+using InsureEdge.Application.DTOs.Group;
 
 namespace InsureEdge.Application.Interfaces;
 
@@ -21,4 +22,9 @@ public interface IClientRepository
     Task SaveProductAccessAsync(long clientId, long companyId, SaveProductAccessRequest req);
     Task DeleteProductAccessAsync(long clientId, long companyId, long productId);
     Task<List<ProductDto>> GetAllProductsAsync();
+
+    // SOTP-146: Assign Client Rights
+    Task<ClientRightsDto> GetRightsAsync(long clientId);
+    // Returns how many of the client's User Groups lost permissions to the new limit.
+    Task<int> SaveRightsAsync(long clientId, List<ScreenPermissionSaveDto> permissions, long userId);
 }

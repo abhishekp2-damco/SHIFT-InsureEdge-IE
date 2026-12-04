@@ -10,6 +10,8 @@ export interface ScreenListItem {
   screenName: string;
   moduleId: number;
   moduleName: string;
+  /** SOTP-146: permission keys the client's Client Rights allow here; null/absent = no limit. */
+  clientAllowed?: string[] | null;
 }
 
 export const groupsApi = {
