@@ -6,7 +6,6 @@ using InsureEdge.Application.Interfaces;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using System.Data.Common;
 
 namespace InsureEdge.Infrastructure.BackgroundJobs;
@@ -52,31 +51,40 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
             return false;
         }
 
-        var conn = (NpgsqlConnection)_db.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(cancellationToken);
+        var conn = await OpenAsync(cancellationToken);
         await conn.ExecuteAsync(
-            @"UPDATE commission_payment_transaction
-              SET transaction_status = 'CANCELED', response_code = 'CANCELED',
-                  response_json = @responseJson, cancelled_on = CURRENT_DATE,
-                  is_paid = false, updated_on = now()
-              WHERE customer_reference_id = @disbursementUuid AND payee_reference_id = @payeeUuid",
+            $@"UPDATE t SET TransactionStatus = N'CANCELED', ResponseCode = N'CANCELED',
+                  ResponseJSON = @responseJson, CancelledOn = CAST(GETDATE() AS date),
+                  IsPaid = 0, UpdatedOn = GETUTCDATE()
+              {ByReference}",
             new { disbursementUuid, payeeUuid, responseJson = TruncateResponse(rawJson) });
         return true;
     }
 
+    // SQL Server: CommissionPaymentTransaction is a legacy table; ClientId and PayeeReferenceId are in its
+    // CommissionPaymentTransaction_App companion, so statements join the two (t = legacy, a = companion).
+    private const string ByReference = @"
+        FROM [CommissionPaymentTransaction] t JOIN [CommissionPaymentTransaction_App] a ON a.Id = t.Id
+        WHERE t.CustomerReferenceId = @disbursementUuid AND a.PayeeReferenceId = @payeeUuid";
+
+    private async Task<DbConnection> OpenAsync(CancellationToken cancellationToken)
+    {
+        var conn = _db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(cancellationToken);
+        return conn;
+    }
+
     public async Task SynchronizeStatusesAsync(CancellationToken cancellationToken = default)
     {
-        var conn = (NpgsqlConnection)_db.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(cancellationToken);
+        var conn = await OpenAsync(cancellationToken);
 
         var references = (await conn.QueryAsync<StatusReference>(
-            @"SELECT DISTINCT customer_reference_id AS ""DisbursementUuid"",
-                              payee_reference_id AS ""PayeeUuid""
-              FROM commission_payment_transaction
-              WHERE customer_reference_id IS NOT NULL AND payee_reference_id IS NOT NULL
-                AND COALESCE(is_paid, false) = false
-                AND UPPER(COALESCE(transaction_status, '')) NOT IN
-                    ('SUCCESS', 'FAILED', 'CANCELED', 'CANCELLED', 'CREATE_FAILED')")).ToList();
+            @"SELECT DISTINCT t.CustomerReferenceId AS DisbursementUuid, a.PayeeReferenceId AS PayeeUuid
+              FROM [CommissionPaymentTransaction] t JOIN [CommissionPaymentTransaction_App] a ON a.Id = t.Id
+              WHERE t.CustomerReferenceId IS NOT NULL AND a.PayeeReferenceId IS NOT NULL
+                AND ISNULL(t.IsPaid, 0) = 0
+                AND UPPER(ISNULL(t.TransactionStatus, N'')) NOT IN
+                    (N'SUCCESS', N'FAILED', N'CANCELED', N'CANCELLED', N'CREATE_FAILED')")).ToList();
 
         foreach (var reference in references)
         {
@@ -92,15 +100,14 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
             var normalizedStatus = NormalizeStatus(payee.Status);
             var paid = normalizedStatus == "SUCCESS";
             await conn.ExecuteAsync(
-                @"UPDATE commission_payment_transaction
-                  SET transaction_status = @normalizedStatus,
-                      response_code = @normalizedStatus,
-                      response_json = @responseJson,
-                      is_paid = @paid,
-                      transaction_payment_date = CASE WHEN @paid THEN CURRENT_DATE ELSE transaction_payment_date END,
-                      cancelled_on = CASE WHEN @normalizedStatus IN ('CANCELED', 'CANCELLED') THEN CURRENT_DATE ELSE cancelled_on END,
-                      updated_on = now()
-                  WHERE customer_reference_id = @disbursementUuid AND payee_reference_id = @payeeUuid",
+                $@"UPDATE t SET TransactionStatus = @normalizedStatus,
+                      ResponseCode = @normalizedStatus,
+                      ResponseJSON = @responseJson,
+                      IsPaid = @paid,
+                      TransactionPaymentDate = CASE WHEN @paid = 1 THEN CAST(GETDATE() AS date) ELSE t.TransactionPaymentDate END,
+                      CancelledOn = CASE WHEN @normalizedStatus IN (N'CANCELED', N'CANCELLED') THEN CAST(GETDATE() AS date) ELSE t.CancelledOn END,
+                      UpdatedOn = GETUTCDATE()
+                  {ByReference}",
                 new
                 {
                     normalizedStatus,
@@ -119,51 +126,52 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
 
     public async Task ExecuteAsync(DateOnly commissionPeriod, CancellationToken cancellationToken = default)
     {
-        var conn = (NpgsqlConnection)_db.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(cancellationToken);
+        var conn = await OpenAsync(cancellationToken);
 
-        var periodStart = new DateOnly(commissionPeriod.Year, commissionPeriod.Month, 1);
+        // Dates are passed as DateTime: Dapper has no DateOnly parameter support.
+        var periodStart = new DateOnly(commissionPeriod.Year, commissionPeriod.Month, 1).ToDateTime(TimeOnly.MinValue);
         var periodEnd = periodStart.AddMonths(1);
 
         // GetIntermediariesByClientId: ACTIVE intermediaries with a primary contact, their
         // own address (ProducerId IS NULL), and a CommissionDisburseEmail set.
+        // Intermediary and IntermediaryContact are legacy tables; IntermediaryAddress is an app table.
         var intermediaries = (await conn.QueryAsync<IntermediaryRow>(
-            @"SELECT i.id AS ""Id"", i.client_id AS ""ClientId"", i.intermediary_name AS ""IntermediaryName"", i.federal_tax_id AS ""FederalTaxId"",
-                     ic.email AS ""ContactEmail"", ic.name AS ""ContactFirstLastName"", ic.telephone_number AS ""Phone"",
-                     ia.address_line1 AS ""AddressLine1"", ia.address_line2 AS ""AddressLine2"",
-                     ia.city AS ""City"", ia.state AS ""State"", ia.zip_code AS ""ZipCode"", ia.country AS ""Country"",
-                     i.commission_disburse_email AS ""CommissionDisburseEmail""
-              FROM intermediary i
-              INNER JOIN LATERAL (
-                  SELECT contact.email, contact.name, contact.telephone_number
-                  FROM intermediary_contact contact
-                  WHERE contact.intermediary_id = i.id
-                    AND contact.client_id = i.client_id
-                    AND contact.is_primary = true
-                  ORDER BY contact.id
-                  LIMIT 1
-              ) ic ON true
-              LEFT JOIN intermediary_address ia ON ia.intermediary_id = i.id AND ia.client_id = i.client_id
-              WHERE UPPER(i.status) = 'ACTIVE'
-                AND i.commission_disburse_email IS NOT NULL AND i.commission_disburse_email <> ''
-              ORDER BY i.client_id, i.intermediary_code")).ToList();
+            @"SELECT i.Id, i.ClientId, i.IntermediaryName, i.FedralTaxId AS FederalTaxId,
+                     ic.Email AS ContactEmail, ic.Name AS ContactFirstLastName, RTRIM(ic.TelephoneNumber) AS Phone,
+                     ia.AddressLine1, ia.AddressLine2, ia.City, ia.State, ia.ZipCode, ia.Country,
+                     i.CommissionDisburseEmail
+              FROM [Intermediary] i
+              CROSS APPLY (
+                  SELECT TOP 1 contact.Email, contact.Name, contact.TelephoneNumber
+                  FROM [IntermediaryContact] contact
+                  JOIN [IntermediaryContact_App] contactApp ON contactApp.Id = contact.Id
+                  WHERE contact.IntermediaryId = i.Id
+                    AND contactApp.ClientId = i.ClientId
+                    AND contact.IsPrimary = 1
+                  ORDER BY contact.Id
+              ) ic
+              LEFT JOIN [IntermediaryAddress] ia ON ia.IntermediaryId = i.Id AND ia.ClientId = i.ClientId
+              WHERE UPPER(i.Status) = N'ACTIVE'
+                AND NULLIF(i.CommissionDisburseEmail, N'') IS NOT NULL
+              ORDER BY i.ClientId, i.IntermediaryCode")).ToList();
 
         _log.LogInformation("IntermediaryCommissionDisburse: {Count} eligible intermediaries across all clients", intermediaries.Count);
 
         foreach (var i in intermediaries)
         {
             var commissions = (await conn.QueryAsync<CommissionRow>(
-                @"SELECT cpt.id AS ""CommissionPaymentTransactionId"", p.policy_number AS ""PolicyNumber"",
-                         cpt.commission_amount_due AS ""CommissionAmount""
-                  FROM commission_payment_transaction cpt
-                  INNER JOIN policy_commission pc ON cpt.policy_commission_id = pc.id AND pc.intermediary_id = @intermediaryId
-                  LEFT JOIN policy p ON p.id = pc.policy_id
-                  WHERE cpt.due_date >= @periodStart AND cpt.due_date < @periodEnd
-                    AND cpt.client_id = @clientId
-                    AND COALESCE(cpt.is_paid, false) = false
-                    AND cpt.transaction_status = 'PENDING'
-                    AND (UPPER(p.policy_status) = 'ACTIVE' OR p.id IS NULL)
-                  ORDER BY p.policy_number",
+                @"SELECT cpt.Id AS CommissionPaymentTransactionId, p.PolicyNumber,
+                         cpt.CommissionAmountDue AS CommissionAmount
+                  FROM [CommissionPaymentTransaction] cpt
+                  JOIN [CommissionPaymentTransaction_App] cpta ON cpta.Id = cpt.Id
+                  JOIN [PolicyCommission] pc ON pc.Id = cpt.PolicyCommissionId AND pc.IntermediaryId = @intermediaryId
+                  LEFT JOIN [Policy] p ON p.Id = pc.PolicyId
+                  WHERE cpt.DueDate >= @periodStart AND cpt.DueDate < @periodEnd
+                    AND cpta.ClientId = @clientId
+                    AND ISNULL(cpt.IsPaid, 0) = 0
+                    AND cpt.TransactionStatus = N'PENDING'
+                    AND (UPPER(p.PolicyStatus) = N'ACTIVE' OR p.Id IS NULL)
+                  ORDER BY p.PolicyNumber",
                 new { intermediaryId = i.Id, clientId = i.ClientId, periodStart, periodEnd })).ToList();
 
             if (commissions.Count == 0) continue; // Payees.Empty? True → skip, not an error.
@@ -179,14 +187,18 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
             await using (var claimTransaction = await conn.BeginTransactionAsync(cancellationToken))
             {
                 claimed = await conn.ExecuteAsync(new CommandDefinition(
-                    @"UPDATE commission_payment_transaction
-                      SET transaction_status = 'PROCESSING', customer_reference_id = @disbursementUuid,
-                          payee_reference_id = @payeeUuid, updated_on = now()
-                      WHERE id = ANY(@transactionIds) AND transaction_status = 'PENDING'
-                        AND COALESCE(is_paid, false) = false",
-                    new { transactionIds, disbursementUuid, payeeUuid },
+                    @"UPDATE [CommissionPaymentTransaction]
+                      SET TransactionStatus = N'PROCESSING', CustomerReferenceId = @disbursementUuid, UpdatedOn = GETUTCDATE()
+                      WHERE Id IN @transactionIds AND TransactionStatus = N'PENDING' AND ISNULL(IsPaid, 0) = 0",
+                    new { transactionIds, disbursementUuid },
                     transaction: claimTransaction,
                     cancellationToken: cancellationToken));
+                if (claimed == transactionIds.Length)
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        "UPDATE [CommissionPaymentTransaction_App] SET PayeeReferenceId = @payeeUuid WHERE Id IN @transactionIds",
+                        new { transactionIds, payeeUuid },
+                        transaction: claimTransaction,
+                        cancellationToken: cancellationToken));
                 batchClaimed = await FinalizeBatchClaimAsync(
                     claimTransaction, claimed, transactionIds.Length, cancellationToken);
             }
@@ -266,9 +278,9 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
                 // vendor may have accepted the stable UUID before the connection failed.
                 _log.LogError(ex, "DisburseCloud CreateDisbursement outcome is unknown for {DisbursementUuid}", disbursementUuid);
                 await conn.ExecuteAsync(
-                    @"UPDATE commission_payment_transaction
-                      SET transaction_status = 'REVIEW_REQUIRED', response_code = 'UNKNOWN', updated_on = now()
-                      WHERE id = ANY(@transactionIds) AND transaction_status = 'PROCESSING'",
+                    @"UPDATE [CommissionPaymentTransaction]
+                      SET TransactionStatus = N'REVIEW_REQUIRED', ResponseCode = N'UNKNOWN', UpdatedOn = GETUTCDATE()
+                      WHERE Id IN @transactionIds AND TransactionStatus = N'PROCESSING'",
                     new { transactionIds });
                 continue;
             }
@@ -277,27 +289,27 @@ public class IntermediaryCommissionDisburseTimerJob : IIntermediaryCommissionDis
                 _log.LogWarning("DisburseCloud API Response failed for Client ID {ClientId}, Intermediary {IntermediaryId}: {Json}",
                     i.ClientId, i.Id, rawJson);
                 await conn.ExecuteAsync(
-                    @"UPDATE commission_payment_transaction
-                      SET transaction_status = 'CREATE_FAILED', response_code = 'ERROR',
-                          response_json = @rawJson, updated_on = now()
-                      WHERE id = ANY(@transactionIds) AND transaction_status = 'PROCESSING'",
+                    @"UPDATE [CommissionPaymentTransaction]
+                      SET TransactionStatus = N'CREATE_FAILED', ResponseCode = N'ERROR',
+                          ResponseJSON = @rawJson, UpdatedOn = GETUTCDATE()
+                      WHERE Id IN @transactionIds AND TransactionStatus = N'PROCESSING'",
                     new { transactionIds, rawJson = TruncateResponse(rawJson) });
                 continue;
             }
 
             // Creation is not payment. Persist vendor references and await status polling.
             var vendorStatus = response?.Payees?.FirstOrDefault()?.Status ?? "CREATED";
+            // PayeeReferenceId (companion) was already set when the batch was claimed.
             await conn.ExecuteAsync(
-                @"UPDATE commission_payment_transaction
-                  SET transaction_status = @vendorStatus,
-                      transaction_id = @transactionId,
-                      customer_reference_id = @disbursementUuid,
-                      payee_reference_id = @payeeUuid,
-                      response_code = 'CREATED',
-                      response_json = @responseJson,
-                      is_paid = false,
-                      updated_on = now()
-                  WHERE id = ANY(@transactionIds) AND transaction_status = 'PROCESSING'",
+                @"UPDATE [CommissionPaymentTransaction]
+                  SET TransactionStatus = @vendorStatus,
+                      TransactionId = @transactionId,
+                      CustomerReferenceId = @disbursementUuid,
+                      ResponseCode = N'CREATED',
+                      ResponseJSON = @responseJson,
+                      IsPaid = 0,
+                      UpdatedOn = GETUTCDATE()
+                  WHERE Id IN @transactionIds AND TransactionStatus = N'PROCESSING'",
                 new
                 {
                     transactionIds,
