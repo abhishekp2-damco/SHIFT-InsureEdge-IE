@@ -153,41 +153,19 @@ public class AuthController : ControllerBase
     [Authorize]
     public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest req)
     {
-        var user = await _db.Users.FindAsync(_tenant.UserId);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == _tenant.UserId);
         if (user == null) return NotFound(new { error = "User not found." });
 
-        var conn = (Npgsql.NpgsqlConnection)_db.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
-
-        // The extended profile fields (middle_name, date_of_birth, gender, bio, ...) live
-        // on user_extended, a one-to-one table keyed by user_extended.user_id → "user".id.
-        // Group and permission membership continue to use the base user ID.
-        await conn.ExecuteAsync(
-            @"UPDATE user_extended SET
-                first_name    = @firstName,
-                middle_name   = @middleName,
-                last_name     = @lastName,
-                date_of_birth = @dateOfBirth,
-                gender        = @gender,
-                bio           = @bio,
-                updated_on    = now()
-            WHERE user_id = @id",
-            new
-            {
-                id = _tenant.UserId,
-                firstName = req.FirstName,
-                middleName = req.MiddleName,
-                lastName = req.LastName,
-                dateOfBirth = req.DateOfBirth,
-                gender = req.Gender,
-                bio = req.Bio,
-            });
-
-        // Keep the base "user" row's name in sync — it's what ClaimTypes.Name / the header
-        // "Hi, {name}" greeting is built from at login (see AuthController.Login).
-        await conn.ExecuteAsync(
-            @"UPDATE ""user"" SET first_name = @firstName, last_name = @lastName WHERE id = @id",
-            new { id = _tenant.UserId, firstName = req.FirstName, lastName = req.LastName });
+        // SQL Server: the profile fields are properties of User (legacy [User] table), so EF updates them
+        // directly. FirstName/LastName also feed ClaimTypes.Name at login (see Login).
+        user.FirstName = req.FirstName;
+        user.MiddleName = req.MiddleName;
+        user.LastName = req.LastName;
+        user.DateOfBirth = req.DateOfBirth;
+        user.Gender = req.Gender;
+        user.Bio = req.Bio;
+        user.UpdatedOn = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
 
         var profile = await LoadMyProfileAsync();
         return Ok(profile);
@@ -195,23 +173,23 @@ public class AuthController : ControllerBase
 
     private async Task<MyProfile?> LoadMyProfileAsync()
     {
-        var conn = (Npgsql.NpgsqlConnection)_db.Database.GetDbConnection();
+        var conn = _db.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
 
+        // SQL Server: legacy [User] + its [User_App] companion. Legacy Status is ACTIVE/INACTIVE.
         var row = await conn.QuerySingleOrDefaultAsync(
-            @"SELECT u.id, ue.user_code, ue.status,
-                     COALESCE(ue.first_name, u.first_name) AS first_name,
-                     ue.middle_name,
-                     COALESCE(ue.last_name, u.last_name) AS last_name,
-                     u.email, ue.date_of_birth, ue.gender, ue.bio,
-                     u.password_updated_on, u.last_login_on, u.producer_id,
-                     g.group_name AS role_name
-              FROM ""user"" u
-              LEFT JOIN user_extended ue ON ue.user_id = u.id
-              LEFT JOIN group_user gu ON gu.user_id = u.id
-              LEFT JOIN ""group""  g  ON gu.group_id = g.id
-              WHERE u.id = @id
-              LIMIT 1",
+            @"SELECT TOP 1 u.Id AS id, NULLIF(u.UserCode, N'') AS user_code,
+                     CASE WHEN UPPER(u.Status) = N'ACTIVE' THEN N'Active'
+                          WHEN UPPER(u.Status) = N'INACTIVE' THEN N'Inactive' ELSE NULLIF(u.Status, N'') END AS status,
+                     u.FirstName AS first_name, u.MiddleName AS middle_name, u.LastName AS last_name,
+                     u.Email AS email, CAST(u.DateofBirth AS datetime2) AS date_of_birth, u.Gender AS gender, u.Bio AS bio,
+                     ua.PasswordUpdatedOn AS password_updated_on, ua.LastLoginOn AS last_login_on, ua.ProducerId AS producer_id,
+                     g.GroupName AS role_name
+              FROM [User] u
+              LEFT JOIN [User_App] ua ON ua.Id = u.Id
+              LEFT JOIN [GroupUser] gu ON gu.UserId = u.Id
+              LEFT JOIN [Group] g ON g.Id = gu.GroupId
+              WHERE u.Id = @id",
             new { id = _tenant.UserId });
 
         if (row == null) return null;

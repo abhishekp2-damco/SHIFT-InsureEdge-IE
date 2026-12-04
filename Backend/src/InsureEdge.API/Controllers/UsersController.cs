@@ -1,77 +1,92 @@
+using System.Data.Common;
 using Dapper;
+using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.API.Models;
+using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace InsureEdge.API.Controllers;
 
+// SQL Server: users live in the legacy InsureEdge_System_DEV.dbo.[User] table (synonym [User]); the app-only
+// fields (password hash, active flag, address, ...) are in [User_App]. Writes go through EF, which handles the
+// split, the legacy Yes/No and int columns, and required legacy columns. Reads stay as SQL for paging/sorting.
 [ApiController]
 [Route("api/users")]
 [Authorize]
 public class UsersController(
     InsureEdgeDbContext dbContext,
+    ICurrentTenantService tenant,
     PasswordResetService passwordReset,
     ILogger<UsersController> logger) : ControllerBase
 {
-    private const string BaseSelect = @"
-        u.id,
-        ue.user_code,
-        COALESCE(ue.status, CASE WHEN u.is_active THEN 'Active' ELSE 'Inactive' END) AS status,
-        COALESCE(ue.status_toggle, u.is_active) AS status_toggle,
-        COALESCE(ue.first_name, u.first_name) AS first_name,
-        ue.middle_name,
-        COALESCE(ue.last_name, u.last_name) AS last_name,
-        ue.suffix,
-        u.email,
-        ue.date_of_birth,
-        ue.gender,
-        ue.is_remote_working,
-        ue.is_manager,
-        ue.office_location,
-        ue.department,
-        ue.address_line1,
-        ue.address_line2,
-        ue.country_code,
-        ue.state_code,
-        ue.city,
-        ue.county,
-        ue.zip_code,
-        ue.latitude,
-        ue.longitude,
-        ue.telephone_number,
-        ue.telephone_number_cc,
-        ue.alt_telephone_number,
-        ue.alt_telephone_number_cc,
-        ue.extension,
-        ue.bio,
-        COALESCE(ue.created_on, u.created_on) AS created_on,
-        ue.updated_on,
-        ue.reports_to,
-        TRIM(COALESCE(mue.first_name, mgr.first_name, '') || ' ' || COALESCE(mue.last_name, mgr.last_name, '')) AS manager_name,
-        c.name  AS country_name,
-        st.name AS state_name";
+    // Legacy User.Status holds ACTIVE/INACTIVE; the API keeps returning Active/Inactive.
+    private const string StatusExpr =
+        "CASE WHEN UPPER(COALESCE(NULLIF(u.Status, N''), CASE WHEN ua.IsActive = 1 THEN N'Active' ELSE N'Inactive' END)) = N'ACTIVE' THEN N'Active' ELSE N'Inactive' END";
+
+    private const string BaseSelect = $@"
+        u.Id                    AS id,
+        NULLIF(u.UserCode, N'') AS user_code,
+        {StatusExpr}            AS status,
+        COALESCE(u.StatusToggle, ua.IsActive, 0) AS status_toggle,
+        u.FirstName             AS first_name,
+        u.MiddleName            AS middle_name,
+        u.LastName              AS last_name,
+        u.Suffix                AS suffix,
+        u.Email                 AS email,
+        CAST(u.DateofBirth AS datetime2) AS date_of_birth,
+        u.Gender                AS gender,
+        CASE WHEN u.IsRemoteWorking = N'Yes' THEN 1 ELSE 0 END AS is_remote_working,
+        CASE WHEN u.IsManager = N'Yes' THEN 1 ELSE 0 END       AS is_manager,
+        ua.OfficeLocation       AS office_location,
+        u.Department            AS department,
+        ua.AddressLine1         AS address_line1,
+        ua.AddressLine2         AS address_line2,
+        ua.CountryCode          AS country_code,
+        ua.StateCode            AS state_code,
+        ua.City                 AS city,
+        ua.County               AS county,
+        ua.ZipCode              AS zip_code,
+        ua.Latitude             AS latitude,
+        ua.Longitude            AS longitude,
+        NULLIF(u.TelephoneNumber, N'')   AS telephone_number,
+        NULLIF(u.TelephoneNumberCC, N'') AS telephone_number_cc,
+        u.AltTelephoneNumber    AS alt_telephone_number,
+        u.AltTelephoneNumberCC  AS alt_telephone_number_cc,
+        CAST(u.Extension AS nvarchar(20)) AS extension,
+        u.Bio                   AS bio,
+        u.CreatedOn             AS created_on,
+        u.UpdatedOn             AS updated_on,
+        u.ReportsTo             AS reports_to,
+        LTRIM(RTRIM(COALESCE(mgr.FirstName, N'') + N' ' + COALESCE(mgr.LastName, N''))) AS manager_name,
+        c.Name                  AS country_name,
+        st.Name                 AS state_name";
 
     private const string BaseFrom = @"
-        FROM ""user"" u
-        LEFT JOIN user_extended ue  ON ue.user_id = u.id
-        LEFT JOIN ""user"" mgr      ON ue.reports_to = mgr.id
-        LEFT JOIN user_extended mue ON mue.user_id = mgr.id
-        LEFT JOIN country c         ON ue.country_code = c.code
-        LEFT JOIN state st          ON ue.state_code = st.code AND ue.country_code = st.country_code";
+        FROM [User] u
+        LEFT JOIN [User_App] ua ON ua.Id = u.Id
+        LEFT JOIN [User] mgr    ON mgr.Id = u.ReportsTo
+        LEFT JOIN [Country] c   ON c.Code = ua.CountryCode
+        LEFT JOIN [State] st    ON st.Code = ua.StateCode AND st.CountryCode = ua.CountryCode";
 
-    private static readonly HashSet<string> AllowedSortColumns =
-        ["created_on", "first_name", "last_name", "email", "status", "user_code"];
+    // Managed users only (not auth-only rows such as the seeded local admin before it gets a code).
+    private const string ManagedFilter = "NULLIF(u.UserCode, N'') IS NOT NULL";
 
-    private NpgsqlConnection GetConnection()
+    private static readonly Dictionary<string, string> SortColumns = new()
     {
-        var conn = (NpgsqlConnection)dbContext.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open)
-            conn.Open();
+        ["created_on"] = "u.CreatedOn", ["first_name"] = "u.FirstName", ["last_name"] = "u.LastName",
+        ["email"] = "u.Email", ["status"] = "u.Status", ["user_code"] = "u.UserCode",
+    };
+
+    private async Task<DbConnection> OpenConnectionAsync()
+    {
+        var conn = dbContext.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
         return conn;
     }
 
@@ -84,121 +99,90 @@ public class UsersController(
         [FromQuery] string sortBy = "created_on",
         [FromQuery] string sortDir = "desc")
     {
-        var orderCol = AllowedSortColumns.Contains(sortBy)
-            ? sortBy switch
-            {
-                "first_name" or "last_name" or "email" or "created_on" => $"u.{sortBy}",
-                _ => $"ue.{sortBy}",
-            }
-            : "u.created_on";
+        var orderCol = SortColumns.GetValueOrDefault(sortBy, "u.CreatedOn");
         var orderDir = sortDir == "asc" ? "ASC" : "DESC";
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 500);
 
-        var conditions = new List<string>();
+        var conditions = new List<string> { ManagedFilter };
         var parameters = new DynamicParameters();
-
         if (!string.IsNullOrWhiteSpace(search))
         {
+            // The database collation is case-insensitive, so LIKE matches PostgreSQL's ILIKE.
             parameters.Add("search", $"%{search}%");
-            conditions.Add(@"(u.first_name ILIKE @search OR u.last_name ILIKE @search OR
-                 u.email ILIKE @search OR ue.user_code ILIKE @search OR
-                 ue.department ILIKE @search)");
+            conditions.Add(@"(u.FirstName LIKE @search OR u.LastName LIKE @search OR
+                 u.Email LIKE @search OR u.UserCode LIKE @search OR u.Department LIKE @search)");
         }
         if (!string.IsNullOrWhiteSpace(status))
         {
             parameters.Add("status", status);
-            conditions.Add("COALESCE(ue.status, CASE WHEN u.is_active THEN 'Active' ELSE 'Inactive' END) = @status");
+            conditions.Add($"{StatusExpr} = @status");
         }
-
-        // Only show users that have a user_code (managed users, not just auth-only users)
-        conditions.Add("ue.user_code IS NOT NULL");
-
         var where = "WHERE " + string.Join(" AND ", conditions);
 
-        var conn = GetConnection();
-
+        var conn = await OpenConnectionAsync();
         var total = await conn.ExecuteScalarAsync<int>(
-            $@"SELECT COUNT(*) FROM ""user"" u
-                LEFT JOIN user_extended ue ON ue.user_id = u.id
-                {where}", parameters);
+            $"SELECT COUNT(*) FROM [User] u LEFT JOIN [User_App] ua ON ua.Id = u.Id {where}", parameters);
 
-        parameters.Add("limit", pageSize);
         parameters.Add("offset", (page - 1) * pageSize);
-
+        parameters.Add("limit", pageSize);
         var rows = (await conn.QueryAsync<UserListItem>(
             $@"SELECT {BaseSelect}
             {BaseFrom}
             {where}
-            ORDER BY {orderCol} {orderDir}
-            LIMIT @limit OFFSET @offset",
+            ORDER BY {orderCol} {orderDir}, u.Id {orderDir}
+            OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY",
             parameters)).ToList();
 
         if (rows.Count > 0)
         {
-            var userIds = rows.Select(r => r.Id).ToArray();
-            var groups = await conn.QueryAsync<(int UserId, int Id, string GroupName)>(
-                @"SELECT gu.user_id, gu.group_id AS id, g.group_name
-                FROM group_user gu
-                JOIN ""group"" g ON gu.group_id = g.id
-                WHERE gu.user_id = ANY(@ids)",
-                new { ids = userIds });
-
-            var groupMap = groups.GroupBy(g => g.UserId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Select(x => new UserGroupRef { Id = x.Id, GroupName = x.GroupName }).ToList());
-
+            var groups = await conn.QueryAsync<(long UserId, long Id, string GroupName)>(
+                @"SELECT gu.UserId, gu.GroupId AS Id, g.GroupName
+                FROM [GroupUser] gu JOIN [Group] g ON g.Id = gu.GroupId
+                WHERE gu.UserId IN @ids",
+                new { ids = rows.Select(r => (long)r.Id).ToArray() });
+            var groupMap = groups.GroupBy(g => g.UserId).ToDictionary(
+                g => g.Key, g => g.Select(x => new UserGroupRef { Id = (int)x.Id, GroupName = x.GroupName }).ToList());
             foreach (var row in rows)
                 row.Groups = groupMap.TryGetValue(row.Id, out var g) ? g : [];
         }
 
         var kpi = await conn.QuerySingleAsync<UserKpiResult>(
-            @"SELECT COUNT(*)                                    AS total,
-                   COUNT(*) FILTER (WHERE ue.status = 'Active')   AS active,
-                   COUNT(*) FILTER (WHERE ue.status = 'Inactive') AS inactive
-            FROM ""user"" u
-            JOIN user_extended ue ON ue.user_id = u.id
-            WHERE ue.user_code IS NOT NULL");
+            $@"SELECT COUNT(*) AS Total,
+                   SUM(CASE WHEN {StatusExpr} = N'Active'   THEN 1 ELSE 0 END) AS Active,
+                   SUM(CASE WHEN {StatusExpr} = N'Inactive' THEN 1 ELSE 0 END) AS Inactive
+            FROM [User] u LEFT JOIN [User_App] ua ON ua.Id = u.Id
+            WHERE {ManagedFilter}");
 
         return Ok(new UserListResponse
         {
-            Items      = rows,
-            Total      = total,
-            Page       = page,
-            PageSize   = pageSize,
-            TotalUsers = kpi.Total,
-            Active     = kpi.Active,
-            Inactive   = kpi.Inactive,
+            Items = rows, Total = total, Page = page, PageSize = pageSize,
+            TotalUsers = kpi.Total, Active = kpi.Active, Inactive = kpi.Inactive,
         });
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var conn = GetConnection();
-
+        var conn = await OpenConnectionAsync();
         var user = await conn.QuerySingleOrDefaultAsync<UserDetail>(
-            $@"SELECT {BaseSelect}
-            {BaseFrom}
-            WHERE u.id = @id", new { id });
-
+            $"SELECT {BaseSelect} {BaseFrom} WHERE u.Id = @id", new { id });
         if (user is null) return NotFound(new { error = "User not found" });
 
         user.Groups = (await conn.QueryAsync<UserGroupRef>(
-            @"SELECT g.id, g.group_name
-            FROM group_user gu
-            JOIN ""group"" g ON gu.group_id = g.id
-            WHERE gu.user_id = @id", new { id })).ToList();
+            @"SELECT g.Id, g.GroupName FROM [GroupUser] gu JOIN [Group] g ON g.Id = gu.GroupId
+              WHERE gu.UserId = @id", new { id })).ToList();
 
         user.Permissions = (await conn.QueryAsync<UserPermissionRow>(
-            @"SELECT us.screen_id, s.screen_code, s.screen_name, m.module_name,
-                   us.is_view_permission, us.is_create_permission, us.is_edit_permission,
-                   us.is_duplicate_permission, us.is_upload_permission, us.is_download_permission,
-                   us.is_view_sensitive_info, us.is_access_sensitive_doc, us.is_approve_reject,
-                   us.all_access
-            FROM user_screen us
-            JOIN app_screen s ON us.screen_id = s.id
-            JOIN module     m ON s.module_id  = m.id
-            WHERE us.user_id = @id", new { id })).ToList();
+            @"SELECT us.ScreenID AS ScreenId, s.ScreenCode, s.ScreenName, m.ModuleName,
+                   ISNULL(us.IsViewPermission, 0) AS IsViewPermission, ISNULL(us.IsCreatePermission, 0) AS IsCreatePermission,
+                   ISNULL(us.IsEditPermission, 0) AS IsEditPermission, ISNULL(us.IsDuplicatePermission, 0) AS IsDuplicatePermission,
+                   ISNULL(us.IsUploadPermission, 0) AS IsUploadPermission, ISNULL(us.IsDownloadPermission, 0) AS IsDownloadPermission,
+                   ISNULL(us.IsViewSensitiveInfo, 0) AS IsViewSensitiveInfo, ISNULL(us.IsAccessSensitiveDoc, 0) AS IsAccessSensitiveDoc,
+                   ISNULL(us.IsApproveReject, 0) AS IsApproveReject, ISNULL(us.AllAccess, 0) AS AllAccess
+            FROM [UserScreen] us
+            JOIN [AppScreen] s ON s.Id = us.ScreenID
+            JOIN [Module]    m ON m.Id = s.ModuleId
+            WHERE us.UserId = @id", new { id })).ToList();
 
         return Ok(user);
     }
@@ -211,81 +195,44 @@ public class UsersController(
             string.IsNullOrWhiteSpace(req.Email))
             return BadRequest(new { error = "firstName, lastName and email are required" });
         if (ValidateUser(req) is { } invalid) return invalid;
+        // The legacy User table has no unique index on Email, so uniqueness is enforced here.
+        if (await EmailTakenAsync(req.Email, exceptUserId: null))
+            return Conflict(new { error = "Email already exists" });
 
-        var conn = (NpgsqlConnection)dbContext.Database.GetDbConnection();
-        await conn.OpenAsync();
-        using var tx = await conn.BeginTransactionAsync();
-
+        await using var tx = await dbContext.Database.BeginTransactionAsync();
         try
         {
-            var userCode = await GenerateUserCode(conn, tx);
+            var user = new User
+            {
+                ClientId = tenant.ClientId,
+                UserCode = await GenerateUserCodeAsync(),
+                Status = "Active",
+                StatusToggle = true,
+                IsActive = true,
+                CreatedOn = DateTime.UtcNow,
+                // The random password is intentionally never exposed; the onboarding link sets a real one.
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N")),
+            };
+            Apply(req, user);
+            dbContext.Users.Add(user);
+            await dbContext.SaveChangesAsync();
 
-            var userId = await conn.QuerySingleAsync<long>(
-                @"INSERT INTO ""user"" (
-                    first_name, last_name, email, password_hash, is_active, client_id, created_on
-                ) VALUES (
-                    @firstName, @lastName, @email, @passwordHash, true, 1, now()
-                ) RETURNING id",
-                new
-                {
-                    firstName = req.FirstName,
-                    lastName = req.LastName,
-                    email = req.Email,
-                    passwordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N")),
-                },
-                transaction: tx);
-
-            await conn.ExecuteAsync(
-                @"INSERT INTO user_extended (
-                    id, user_id, user_code, status, status_toggle,
-                    first_name, middle_name, last_name, suffix,
-                    date_of_birth, gender, is_remote_working,
-                    office_location, department, is_manager, reports_to,
-                    address_line1, address_line2, country_code, state_code,
-                    city, county, zip_code, latitude, longitude,
-                    telephone_number, telephone_number_cc,
-                    alt_telephone_number, alt_telephone_number_cc,
-                    extension, bio, created_on
-                ) VALUES (
-                    @userId, @userId, @userCode, 'Active', true,
-                    @firstName, @middleName, @lastName, @suffix,
-                    @dateOfBirth, @gender, @isRemoteWorking,
-                    @officeLocation, @department, @isManager, @reportsTo,
-                    @addressLine1, @addressLine2, @countryCode, @stateCode,
-                    @city, @county, @zipCode, @latitude, @longitude,
-                    @telephoneNumber, @telephoneNumberCc,
-                    @altTelephoneNumber, @altTelephoneNumberCc,
-                    @extension, @bio, now()
-                )",
-                UserParameters(req, userId, userCode), transaction: tx);
-
-            foreach (var gid in req.GroupIds)
-                await conn.ExecuteAsync(
-                    @"INSERT INTO group_user (user_id, group_id, client_id) VALUES (@userId, @gid, 1) ON CONFLICT DO NOTHING",
-                    new { userId, gid }, tx);
-
-            await InsertPermissions(conn, tx, userId, req.Permissions, upsert: true);
+            await ReplaceGroupsAsync(user.Id, req.GroupIds);
+            await ReplacePermissionsAsync(user.Id, req.Permissions);
             await tx.CommitAsync();
 
-            // The random password is intentionally never exposed. The onboarding link is
-            // the supported way for the new user to choose a password. An SMTP failure
-            // does not undo the already-valid user record; password reset remains available.
+            // An SMTP failure does not undo the already-valid user record; password reset remains available.
             try
             {
                 await passwordReset.GenerateOnboardingTokenAsync(
-                    userId, req.Email, req.Email, $"{req.FirstName} {req.LastName}".Trim(), "");
+                    user.Id, req.Email, req.Email, $"{req.FirstName} {req.LastName}".Trim(), "");
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "User {UserId} was created, but the onboarding email could not be sent.", userId);
+                logger.LogWarning(ex, "User {UserId} was created, but the onboarding email could not be sent.", user.Id);
             }
 
-            return StatusCode(201, new { id = userId, userCode });
-        }
-        catch (PostgresException ex) when (ex.SqlState == "23505")
-        {
-            await tx.RollbackAsync();
-            return Conflict(new { error = "Email already exists" });
+            return StatusCode(201, new { id = user.Id, userCode = user.UserCode });
         }
         catch (Exception ex)
         {
@@ -298,72 +245,21 @@ public class UsersController(
     public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest req)
     {
         if (ValidateUser(req) is { } invalid) return invalid;
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null) return NotFound(new { error = "User not found" });
+        if (await EmailTakenAsync(req.Email, exceptUserId: id))
+            return Conflict(new { error = "Email already exists" });
 
-        var conn = (NpgsqlConnection)dbContext.Database.GetDbConnection();
-        await conn.OpenAsync();
-        using var tx = await conn.BeginTransactionAsync();
-
+        await using var tx = await dbContext.Database.BeginTransactionAsync();
         try
         {
-            var parameters = UserParameters(req, id);
-            var rows = await conn.ExecuteAsync(
-                @"UPDATE ""user"" SET
-                    first_name = @firstName,
-                    last_name  = @lastName,
-                    email      = @email
-                WHERE id = @id",
-                parameters, transaction: tx);
-
-            if (rows == 0) { await tx.RollbackAsync(); return NotFound(new { error = "User not found" }); }
-
-            await conn.ExecuteAsync(
-                @"UPDATE user_extended SET
-                    first_name               = @firstName,
-                    middle_name              = @middleName,
-                    last_name                = @lastName,
-                    suffix                   = @suffix,
-                    date_of_birth            = @dateOfBirth,
-                    gender                   = @gender,
-                    is_remote_working        = @isRemoteWorking,
-                    office_location          = @officeLocation,
-                    department               = @department,
-                    is_manager               = @isManager,
-                    reports_to               = @reportsTo,
-                    address_line1            = @addressLine1,
-                    address_line2            = @addressLine2,
-                    country_code             = @countryCode,
-                    state_code               = @stateCode,
-                    city                     = @city,
-                    county                   = @county,
-                    zip_code                 = @zipCode,
-                    latitude                 = @latitude,
-                    longitude                = @longitude,
-                    telephone_number         = @telephoneNumber,
-                    telephone_number_cc      = @telephoneNumberCc,
-                    alt_telephone_number     = @altTelephoneNumber,
-                    alt_telephone_number_cc  = @altTelephoneNumberCc,
-                    extension                = @extension,
-                    bio                      = @bio,
-                    updated_on               = now()
-                WHERE user_id = @id",
-                parameters, transaction: tx);
-
-            await conn.ExecuteAsync(@"DELETE FROM group_user WHERE user_id = @id", new { id }, tx);
-            foreach (var gid in req.GroupIds)
-                await conn.ExecuteAsync(
-                    @"INSERT INTO group_user (user_id, group_id, client_id) VALUES (@id, @gid, 1) ON CONFLICT DO NOTHING",
-                    new { id, gid }, tx);
-
-            await conn.ExecuteAsync("DELETE FROM user_screen WHERE user_id = @id", new { id }, tx);
-            await InsertPermissions(conn, tx, id, req.Permissions, upsert: false);
-
+            Apply(req, user);
+            user.UpdatedOn = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+            await ReplaceGroupsAsync(id, req.GroupIds);
+            await ReplacePermissionsAsync(id, req.Permissions);
             await tx.CommitAsync();
             return Ok(new { success = true });
-        }
-        catch (PostgresException ex) when (ex.SqlState == "23505")
-        {
-            await tx.RollbackAsync();
-            return Conflict(new { error = "Email already exists" });
         }
         catch (Exception ex)
         {
@@ -385,122 +281,111 @@ public class UsersController(
     {
         if (req.Status is not ("Active" or "Inactive"))
             return BadRequest(new { error = "status must be Active or Inactive" });
-
-        var conn = GetConnection();
-        await conn.ExecuteAsync(
-            @"UPDATE ""user"" SET is_active = @toggle WHERE id = @id;
-              UPDATE user_extended
-              SET status = @status, status_toggle = @toggle, updated_on = now()
-              WHERE user_id = @id",
-            new { id, status = req.Status, toggle = req.Status == "Active" });
-
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null) return NotFound(new { error = "User not found" });
+        SetActive(user, req.Status == "Active");
+        await dbContext.SaveChangesAsync();
         return Ok(new { success = true });
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var conn = GetConnection();
-        await conn.ExecuteAsync(
-            @"UPDATE ""user"" SET is_active = false WHERE id = @id;
-              UPDATE user_extended
-              SET status = 'Inactive', status_toggle = false, updated_on = now()
-              WHERE user_id = @id",
-            new { id });
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null) return Ok(new { success = true });
+        SetActive(user, false);
+        await dbContext.SaveChangesAsync();
         return Ok(new { success = true });
     }
 
-    private static async Task<string> GenerateUserCode(NpgsqlConnection conn, NpgsqlTransaction tx)
+    private static void SetActive(User user, bool active)
     {
+        user.IsActive = active;
+        user.Status = active ? "Active" : "Inactive";
+        user.StatusToggle = active;
+        user.UpdatedOn = DateTime.UtcNow;
+    }
+
+    private static void Apply(CreateUserRequest req, User user)
+    {
+        user.FirstName = req.FirstName;
+        user.LastName = req.LastName;
+        user.Email = req.Email;
+        user.MiddleName = req.MiddleName;
+        user.Suffix = req.Suffix;
+        user.DateOfBirth = req.DateOfBirth.HasValue ? DateOnly.FromDateTime(req.DateOfBirth.Value) : null;
+        user.Gender = req.Gender;
+        user.IsRemoteWorking = req.IsRemoteWorking;
+        user.OfficeLocation = req.OfficeLocation;
+        user.Department = req.Department;
+        user.IsManager = req.IsManager;
+        user.ReportsTo = req.ReportsTo;
+        user.AddressLine1 = req.AddressLine1;
+        user.AddressLine2 = req.AddressLine2;
+        user.CountryCode = req.CountryCode;
+        user.StateCode = req.StateCode;
+        user.City = req.City;
+        user.County = req.County;
+        user.ZipCode = req.ZipCode;
+        user.Latitude = req.Latitude;
+        user.Longitude = req.Longitude;
+        user.TelephoneNumber = req.TelephoneNumber;
+        user.TelephoneNumberCc = req.TelephoneNumberCc;
+        user.AltTelephoneNumber = req.AltTelephoneNumber;
+        user.AltTelephoneNumberCc = req.AltTelephoneNumberCc;
+        user.Extension = req.Extension;
+        user.Bio = req.Bio;
+    }
+
+    private Task<bool> EmailTakenAsync(string email, long? exceptUserId) =>
+        dbContext.Users.AnyAsync(u => u.Email == email && u.ClientId == tenant.ClientId
+                                      && (exceptUserId == null || u.Id != exceptUserId));
+
+    private async Task<string> GenerateUserCodeAsync()
+    {
+        var conn = await OpenConnectionAsync();
         var last = await conn.QuerySingleOrDefaultAsync<string>(
-            @"SELECT user_code FROM user_extended WHERE user_code LIKE 'IE%' AND LENGTH(user_code) = 6 ORDER BY user_code DESC LIMIT 1",
-            transaction: tx);
-        if (last is null) return "IE0001";
-        if (!int.TryParse(last[2..], out var num)) return "IE0001";
+            @"SELECT TOP 1 UserCode FROM [User] WHERE UserCode LIKE N'IE%' AND LEN(UserCode) = 6 ORDER BY UserCode DESC",
+            transaction: dbContext.Database.CurrentTransaction?.GetDbTransaction());
+        if (last is null || !int.TryParse(last[2..], out var num)) return "IE0001";
         return "IE" + (num + 1).ToString("D4");
     }
 
-    private static DynamicParameters UserParameters(CreateUserRequest req, long id, string? userCode = null)
+    private async Task ReplaceGroupsAsync(long userId, List<int> groupIds)
     {
-        var parameters = new DynamicParameters();
-        parameters.Add("id", id);
-        parameters.Add("userId", id);
-        parameters.Add("userCode", userCode);
-        parameters.Add("firstName", req.FirstName);
-        parameters.Add("middleName", req.MiddleName);
-        parameters.Add("lastName", req.LastName);
-        parameters.Add("suffix", req.Suffix);
-        parameters.Add("dateOfBirth", req.DateOfBirth);
-        parameters.Add("gender", req.Gender);
-        parameters.Add("isRemoteWorking", req.IsRemoteWorking);
-        parameters.Add("officeLocation", req.OfficeLocation);
-        parameters.Add("department", req.Department);
-        parameters.Add("isManager", req.IsManager);
-        parameters.Add("reportsTo", req.ReportsTo);
-        parameters.Add("addressLine1", req.AddressLine1);
-        parameters.Add("addressLine2", req.AddressLine2);
-        parameters.Add("countryCode", req.CountryCode);
-        parameters.Add("stateCode", req.StateCode);
-        parameters.Add("city", req.City);
-        parameters.Add("county", req.County);
-        parameters.Add("zipCode", req.ZipCode);
-        parameters.Add("latitude", req.Latitude);
-        parameters.Add("longitude", req.Longitude);
-        parameters.Add("telephoneNumber", req.TelephoneNumber);
-        parameters.Add("telephoneNumberCc", req.TelephoneNumberCc);
-        parameters.Add("altTelephoneNumber", req.AltTelephoneNumber);
-        parameters.Add("altTelephoneNumberCc", req.AltTelephoneNumberCc);
-        parameters.Add("email", req.Email);
-        parameters.Add("extension", req.Extension);
-        parameters.Add("bio", req.Bio);
-        return parameters;
+        var existing = await dbContext.GroupUsers.Where(g => g.UserId == userId).ToListAsync();
+        dbContext.GroupUsers.RemoveRange(existing);
+        foreach (var gid in groupIds.Distinct())
+            dbContext.GroupUsers.Add(new GroupUser { UserId = userId, GroupId = gid, ClientId = tenant.ClientId });
+        await dbContext.SaveChangesAsync();
     }
 
-    private static async Task InsertPermissions(
-        NpgsqlConnection conn, NpgsqlTransaction tx,
-        long userId, List<UserPermissionInput> permissions, bool upsert)
+    // Legacy UserScreen has no unique (UserId, ScreenID) key, so permissions are replaced wholesale.
+    private async Task ReplacePermissionsAsync(long userId, List<UserPermissionInput> permissions)
     {
-        var onConflict = upsert
-            ? @"ON CONFLICT (user_id, screen_id) DO UPDATE SET
-                  is_view_permission      = EXCLUDED.is_view_permission,
-                  is_create_permission    = EXCLUDED.is_create_permission,
-                  is_edit_permission      = EXCLUDED.is_edit_permission,
-                  is_duplicate_permission = EXCLUDED.is_duplicate_permission,
-                  is_upload_permission    = EXCLUDED.is_upload_permission,
-                  is_download_permission  = EXCLUDED.is_download_permission,
-                  is_view_sensitive_info  = EXCLUDED.is_view_sensitive_info,
-                  is_access_sensitive_doc = EXCLUDED.is_access_sensitive_doc,
-                  is_approve_reject       = EXCLUDED.is_approve_reject,
-                  all_access              = EXCLUDED.all_access"
-            : "";
-
-        foreach (var p in permissions)
+        var conn = await OpenConnectionAsync();
+        var tx = dbContext.Database.CurrentTransaction?.GetDbTransaction();
+        await conn.ExecuteAsync("DELETE FROM [UserScreen] WHERE UserId = @userId", new { userId }, tx);
+        foreach (var p in permissions.GroupBy(p => p.ScreenId).Select(g => g.Last()))
             await conn.ExecuteAsync(
-                $@"INSERT INTO user_screen (
-                    user_id, screen_id,
-                    is_view_permission, is_create_permission, is_edit_permission,
-                    is_duplicate_permission, is_upload_permission, is_download_permission,
-                    is_view_sensitive_info, is_access_sensitive_doc, is_approve_reject, all_access
+                @"INSERT INTO [UserScreen] (
+                    UserId, ScreenID, ClientID,
+                    IsViewPermission, IsCreatePermission, IsEditPermission,
+                    IsDuplicatePermission, IsUploadPermission, IsDownloadPermission,
+                    IsViewSensitiveInfo, IsAccessSensitiveDoc, IsApproveReject, AllAccess, Visibility
                 ) VALUES (
-                    @userId, @screenId,
+                    @userId, @screenId, @clientId,
                     @isView, @isCreate, @isEdit,
                     @isDuplicate, @isUpload, @isDownload,
-                    @isViewSensitive, @isAccessDoc, @isApprove, @allAccess
-                ) {onConflict}",
+                    @isViewSensitive, @isAccessDoc, @isApprove, @allAccess, 1
+                )",
                 new
                 {
-                    userId,
-                    screenId         = p.ScreenId,
-                    isView           = p.IsViewPermission,
-                    isCreate         = p.IsCreatePermission,
-                    isEdit           = p.IsEditPermission,
-                    isDuplicate      = p.IsDuplicatePermission,
-                    isUpload         = p.IsUploadPermission,
-                    isDownload       = p.IsDownloadPermission,
-                    isViewSensitive  = p.IsViewSensitiveInfo,
-                    isAccessDoc      = p.IsAccessSensitiveDoc,
-                    isApprove        = p.IsApproveReject,
-                    allAccess        = p.AllAccess,
-                }, transaction: tx);
+                    userId, screenId = p.ScreenId, clientId = tenant.ClientId,
+                    isView = p.IsViewPermission, isCreate = p.IsCreatePermission, isEdit = p.IsEditPermission,
+                    isDuplicate = p.IsDuplicatePermission, isUpload = p.IsUploadPermission, isDownload = p.IsDownloadPermission,
+                    isViewSensitive = p.IsViewSensitiveInfo, isAccessDoc = p.IsAccessSensitiveDoc,
+                    isApprove = p.IsApproveReject, allAccess = p.AllAccess,
+                }, tx);
     }
 }

@@ -47,9 +47,7 @@ public class UserRepository : IUserRepository
         var user = await _db.Users.FindAsync(userId)
             ?? throw new KeyNotFoundException($"User {userId} not found.");
         user.PasswordHash = passwordHash;
+        user.PasswordUpdatedOn = DateTime.UtcNow;   // My Profile "Password last changed"
         await _db.SaveChangesAsync();
-        // My Profile "Password last changed" (db/022_user_last_login.sql).
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $@"UPDATE ""user"" SET password_updated_on = now() WHERE id = {userId}");
     }
 }
