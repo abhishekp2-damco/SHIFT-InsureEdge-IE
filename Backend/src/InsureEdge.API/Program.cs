@@ -43,11 +43,14 @@ Dapper.SqlMapper.AddTypeHandler(new InsureEdge.API.NullableDateOnlyTypeHandler()
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 // --- Database ---
+// SQL Server: the app connects to InsureEdge_App_DEV, which holds the app-only and companion tables plus
+// synonyms for every table in the mirrored InsureEdge_DEV / InsureEdge_System_DEV databases
+// (see database/mssql-app and LegacyModelMapping.g.cs).
 builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
-    opts.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")
+    opts.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")
             ?? builder.Configuration["DATABASE_URL"]
             ?? throw new InvalidOperationException("No connection string configured."))
-        .UseSnakeCaseNamingConvention()); // ADR-005
+        .AddInterceptors(new LegacyRequiredDefaultsInterceptor()));
 
 // --- Auth (Cookie / ADR-002) ---
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

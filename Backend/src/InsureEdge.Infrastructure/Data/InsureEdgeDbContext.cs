@@ -10,6 +10,19 @@ public class InsureEdgeDbContext : DbContext
 {
     public InsureEdgeDbContext(DbContextOptions<InsureEdgeDbContext> options) : base(options) { }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        // Legacy-mapped entities keep extra properties (including some FK columns) in "<Table>_App"
+        // companion tables, and the mirrored legacy tables are reached through synonyms, so those
+        // relationships cannot be database constraints. EF still enforces them in the model.
+        // Likewise, unique indexes declared for PostgreSQL may now span a legacy table and its companion;
+        // the legacy tables' indexes are owned by the mirror, so these are model-only.
+        optionsBuilder.ConfigureWarnings(w => w.Log(
+            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.ForeignKeyPropertiesMappedToUnrelatedTables,
+            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.IndexPropertiesMappedToNonOverlappingTables,
+            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.AllIndexPropertiesNotToMappedToAnyTable));
+    }
+
     // â”€â”€ User Groups â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<ClientAddress> ClientAddresses => Set<ClientAddress>();
@@ -1447,7 +1460,15 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
             e.Property(x => x.Label).HasMaxLength(50);
             e.Property(x => x.TypeOfCompany).HasMaxLength(30);
         });
+
+        // SQL Server: map onto the mirrored legacy tables, companion tables and app tables.
+        // Must run last: it overrides the snake_case PostgreSQL table/column/type configuration above.
+        // database/tools/ModelDump sets the switch to read the un-mapped model when regenerating the mapping.
+        if (!AppContext.TryGetSwitch(SkipLegacyMappingSwitch, out var skip) || !skip)
+            LegacyModelMapping.Apply(modelBuilder);
     }
+
+    public const string SkipLegacyMappingSwitch = "InsureEdge.SkipLegacyModelMapping";
 }
 
 
