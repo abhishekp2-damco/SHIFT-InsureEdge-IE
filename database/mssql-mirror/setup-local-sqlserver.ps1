@@ -40,6 +40,8 @@ $app = Get-LocalConnectionString 'InsureEdge_App_DEV'
 Invoke-SqlFile $app "$root\mssql-app\001_synonyms.sql"
 Invoke-SqlFile $app "$root\mssql-app\002_app_schema.sql"
 Invoke-SqlFile $app "$root\mssql-app\004_raw_sql_tables.sql"
+# Report catalogue seed lives in the API project (embedded there and re-applied at API startup).
+Invoke-SqlFile $app "$(Split-Path $root)\Backend\src\InsureEdge.API\Database\005_report_catalog_seed.sql"
 
 if (-not $SkipSeed) {
     Write-Host '== 3. Reference data, companion rows, admin user'

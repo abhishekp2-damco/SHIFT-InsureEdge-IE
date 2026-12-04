@@ -21,7 +21,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Templates\E&amp;S Homeowners Insurance Products Upload Template.xlsx"
                       LogicalName="InsureEdge.API.Templates.BulkUploadTemplate.xlsx" />
-    <EmbeddedResource Include="..\..\db\050_report_management.sql"
-                      LogicalName="InsureEdge.API.Database.050_report_management.sql" />
+    <!-- SQL Server Report Management catalogue seed; also run by database/mssql-mirror/setup-local-sqlserver.ps1 -->
+    <EmbeddedResource Include="Database\005_report_catalog_seed.sql"
+                      LogicalName="InsureEdge.API.Database.005_report_catalog_seed.sql" />
   </ItemGroup>
 </Project>
