@@ -5,16 +5,29 @@ interface Props {
   activeCount: number;
   inactiveCount: number;
   variant?: 'default' | 'user-groups';
+  /** When provided, a fourth "Draft" tile is shown and network-style icons are used (Distribution Management). */
+  draftCount?: number;
 }
 
 const colors = {
   total: '#0B5AA0',
   active: '#009765',
   inactive: '#d82929',
+  draft: '#c9820a',
 };
 
-export default function StatCards({ total, activeCount, inactiveCount, variant = 'default' }: Props) {
+export default function StatCards({ total, activeCount, inactiveCount, variant = 'default', draftCount }: Props) {
   const userGroups = variant === 'user-groups';
+  if (draftCount !== undefined) {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14, marginBottom: 26 }}>
+        <Card label="Total" value={total} tone={colors.total} icon={<HubIcon color={colors.total} />} compact={false} />
+        <Card label="Active" value={activeCount} tone={colors.active} icon={<HubIcon color={colors.active} />} compact={false} />
+        <Card label="Inactive" value={inactiveCount} tone={colors.inactive} icon={<HubIcon color={colors.inactive} />} compact={false} />
+        <Card label="Draft" value={draftCount} tone={colors.draft} icon={<HubIcon color={colors.draft} />} compact={false} />
+      </div>
+    );
+  }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: userGroups ? 12 : 14, marginBottom: userGroups ? 14 : 26 }}>
       <Card label="Total" value={total} tone={colors.total} icon={<TotalIcon color={colors.total} compact={userGroups} />} compact={userGroups} />
@@ -46,6 +59,18 @@ function Card({ label, value, icon, tone, compact }: { label: string; value: num
         {icon}
       </div>
     </div>
+  );
+}
+
+function HubIcon({ color }: { color: string }) {
+  return (
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <circle cx="24" cy="7" r="4" stroke={color} strokeWidth="2.4" />
+      <circle cx="24" cy="22" r="5" stroke={color} strokeWidth="2.4" />
+      <circle cx="9" cy="39" r="4" stroke={color} strokeWidth="2.4" />
+      <circle cx="39" cy="39" r="4" stroke={color} strokeWidth="2.4" />
+      <path d="M24 11v6M20.5 26 12 35.5M27.5 26 36 35.5" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }
 

@@ -1,23 +1,24 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { distributionApi as api } from '../../api/distribution';
+import { NoMatchFound } from '../../components/ui/SearchBits';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type Perm = 'view' | 'add' | 'edit' | 'clone' | 'upload' | 'download' | 'sensitiveData' | 'sensitiveDocs' | 'approveReject';
+export type Perm = 'view' | 'add' | 'edit' | 'clone' | 'upload' | 'download' | 'sensitiveData' | 'sensitiveDocs' | 'approveReject';
 
-interface FeatureState {
+export interface FeatureState {
   id: string;
   name: string;
   perms: Record<Perm, boolean>;
 }
 
-interface SubGroupState {
+export interface SubGroupState {
   id: string;
   name: string;
   features: FeatureState[];
 }
 
-interface ModuleRow {
+export interface ModuleRow {
   id: string;
   name: string;
   expanded: boolean;
@@ -40,11 +41,11 @@ const PERM_COLS: { key: Perm; label: string }[] = [
   { key: 'approveReject', label: 'Approve / Reject'  },
 ];
 
-const MODIFICATION_PERMS: Perm[] = ['add', 'edit', 'clone', 'upload', 'download', 'approveReject'];
+export const MODIFICATION_PERMS: Perm[] = ['add', 'edit', 'clone', 'upload', 'download', 'approveReject'];
 
-const ALL_PERMS: Perm[] = ['view', 'add', 'edit', 'clone', 'upload', 'download', 'sensitiveData', 'sensitiveDocs', 'approveReject'];
+export const ALL_PERMS: Perm[] = ['view', 'add', 'edit', 'clone', 'upload', 'download', 'sensitiveData', 'sensitiveDocs', 'approveReject'];
 
-const DEFAULT_PERMS: Record<Perm, boolean> = {
+export const DEFAULT_PERMS: Record<Perm, boolean> = {
   view: false, add: false, edit: false, clone: false,
   upload: false, download: false, sensitiveData: false,
   sensitiveDocs: false, approveReject: false,
@@ -132,7 +133,22 @@ function makeFeature(id: string, name: string): FeatureState {
   return { id, name, perms: { ...DEFAULT_PERMS } };
 }
 
-function initModules(): ModuleRow[] {
+// Legacy rights list: feature id -> app_screen.screen_code, used to save / load per-screen permissions.
+export const FEATURE_SCREEN_CODE: Record<string, string> = {
+  'f-db': 'DASHBOARD',
+  'f-i-nbq': 'NEWBUSINESSINDIVIDUAL', 'f-i-eq': 'ENDORSEMENTINDIVIDUAL', 'f-i-rq': 'RENEWALINDIVIDUAL', 'f-i-pol': 'POLICIESINDIVIDUAL', 'f-i-ps': 'POLICYSUMMARY',
+  'f-b-nbq': 'NEWBUSINESS', 'f-b-naf': 'NEWAPPLICATIONFULLBUSINESS', 'f-b-eq': 'ENDORSEMENTBUSINESS', 'f-b-rq': 'RENEWALBUSINESS', 'f-b-pol': 'POLICIESBUSINESS', 'f-b-ps': 'POLICYSUMMARYBUSINESS',
+  'f-ci': 'CLAIMENQUIRYSCREEN', 'f-cd': 'CLAIMDASH', 'f-fnol': 'FNOLREGSCREEN', 'f-bcu': 'BULKCLAIMUPLOADSCREEN', 'f-ca': 'CLAIMAUTHORITYSCREEN',
+  'f-am': 'ADJUSTERMNGT', 'f-pl': 'PAYEELIST', 'f-ce': 'CATASTROPHICSCREEN', 'f-clt': 'LETTERSCREEN', 'f-cmc': 'CLAIMMASTERCONFIG',
+  'f-csum': 'CLAIMSUMMARY', 'f-li': 'LOSSINFO', 'f-crev': 'CLAIMREVIEW', 'f-docs': 'CLAIMDOCUMENT', 'f-fw': 'FINANCIALWORKSHEET', 'f-fcp': 'FINANCIALPAYEE',
+  'f-ip': 'INSUREDPOLICY', 'f-cesc': 'CLAIMESCALATION', 'f-rec': 'RECOVERY', 'f-cref': 'CLAIMREFERRED', 'f-ul': 'UNDERLITIGATION', 'f-task': 'TASK', 'f-tl': 'TIMELINE', 'f-cl': 'CLAIMLETTER',
+  'f-um-lp': 'USERMNGTPAGE', 'f-ugm-lp': 'USERGROUPPAGE', 'f-dm-lp': 'DISTRIBUTIONLANDINGPAGE',
+  'f-pp': 'POLICYPAYMENTS',
+  'f-mgai': 'MGATOISSUERREPORT', 'f-cmr': 'CLAIMMANAGEMENTREPORT', 'f-cfr': 'CLAIMFINANCIALREPORT', 'f-ler': 'LOSSEXPOSUREREPORT', 'f-crr': 'COMPLIANCEREPORT',
+  'f-rcr': 'CATASTROPHEREPORT', 'f-nbi': 'POLICYISSUANCE', 'f-nbp': 'NEWBUSINESSPREMIUM', 'f-nptt': 'TRANSACTIONTYPEREPORT', 'f-comrep': 'COMMISIONS',
+};
+
+export function initModules(): ModuleRow[] {
   return MODULE_DATA.map(m => ({
     id: m.id, name: m.name, expanded: false, readOnly: false, allAccess: false,
     subGroups: m.subGroups.map(sg => ({
@@ -165,7 +181,7 @@ function applyReadOnly(mod: ModuleRow, on: boolean): ModuleRow {
       return { ...f, perms: newPerms };
     }),
   }));
-  if (!on) return { ...mod, subGroups, readOnly: false };
+  if (!on) return { ...mod, subGroups, readOnly: false, expanded: false };
   return { ...mod, subGroups, readOnly: true, allAccess: false, expanded: true };
 }
 
@@ -175,22 +191,100 @@ function applyAllAccess(mod: ModuleRow, on: boolean): ModuleRow {
       ...f, perms: Object.fromEntries(ALL_PERMS.map(k => [k, on])) as Record<Perm, boolean>,
     })),
   }));
-  if (!on) return { ...mod, subGroups, allAccess: false, readOnly: false };
+  if (!on) return { ...mod, subGroups, allAccess: false, readOnly: false, expanded: false };
   return { ...mod, subGroups, allAccess: true, readOnly: false, expanded: true };
 }
 
 // ── Toggle ────────────────────────────────────────────────────────────────────
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+function Toggle({ checked, onChange, label, disabled = false, locked = false }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; locked?: boolean }) {
   return (
-    <button type="button" className={`rgt-toggle${checked ? ' rgt-toggle--on' : ''}`}
-      onClick={() => onChange(!checked)} aria-label={label} aria-pressed={checked}>
+    <button type="button" className={`rgt-toggle${checked ? ' rgt-toggle--on' : ''}${disabled ? ' rgt-toggle--disabled' : ''}${locked ? ' rgt-toggle--locked' : ''}`}
+      onClick={() => !disabled && onChange(!checked)} aria-label={label} aria-pressed={checked} aria-disabled={disabled}>
       <span className="rgt-toggle__thumb" />
     </button>
   );
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
+
+// Shared module accordion (wizard step 2 and the "Assigned Rights" tab): Read Only / All Access toggles per module,
+// expanding to the per-feature permission matrix. `disabled` shows it read-only.
+export function RightsAccordion({ modules, onChange, search = '', disabled = false }: {
+  modules: ModuleRow[]; onChange: (next: ModuleRow[]) => void; search?: string; disabled?: boolean;
+}) {
+  const q = search.trim().toLowerCase();
+  // Searching narrows each module to the matching features and opens it; a module-name match keeps all its features.
+  const filtered: ModuleRow[] = !q ? modules : modules.flatMap(m => {
+    if (m.name.toLowerCase().includes(q)) return [{ ...m, expanded: true }];
+    const subGroups = m.subGroups
+      .map(sg => sg.name.toLowerCase().includes(q) ? sg : { ...sg, features: sg.features.filter(f => f.name.toLowerCase().includes(q)) })
+      .filter(sg => sg.features.length > 0);
+    return subGroups.length ? [{ ...m, subGroups, expanded: true }] : [];
+  });
+  function update(id: string, fn: (r: ModuleRow) => ModuleRow) {
+    onChange(modules.map(m => m.id === id ? fn(m) : m));
+  }
+  return (
+    <div className="rgt-accordion">
+      {filtered.length === 0 ? (
+        <NoMatchFound />
+      ) : filtered.map(mod => (
+        <div key={mod.id} className="rgt-acc-item">
+          <div className="rgt-acc-hdr" onClick={() => update(mod.id, r => ({ ...r, expanded: !r.expanded }))}>
+            <div className="rgt-acc-left">
+              <button type="button" className="rgt-acc-icon-btn" aria-expanded={mod.expanded}>
+                {mod.expanded ? '⊖' : '⊕'}
+              </button>
+              <span className="rgt-acc-name">{mod.name}</span>
+            </div>
+            <div className="rgt-acc-right" onClick={e => e.stopPropagation()}>
+              <span className="rgt-acc-tlbl">Read Only</span>
+              <Toggle checked={mod.readOnly} disabled={disabled || mod.allAccess} locked={mod.allAccess} onChange={v => !disabled && update(mod.id, r => applyReadOnly(r, v))} label="Read Only" />
+              <span className="rgt-acc-tlbl">All Access</span>
+              <Toggle checked={mod.allAccess} disabled={disabled} onChange={v => !disabled && update(mod.id, r => applyAllAccess(r, v))} label="All Access" />
+            </div>
+          </div>
+
+          {mod.expanded && (
+            <div className="rgt-acc-body">
+              <table className="rgt-sub-table">
+                {mod.subGroups.map(sg => (
+                  <React.Fragment key={sg.id}>
+                    <thead>
+                      <tr className="rgt-sub-grp-hdr">
+                        <th className="rgt-sub-th rgt-sub-th--name">{sg.name}</th>
+                        {PERM_COLS.map(c => <th key={c.key} className="rgt-sub-th">{c.label}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sg.features.map(f => {
+                        const anyOther = ALL_PERMS.some(p => p !== 'view' && f.perms[p]);
+                        return (
+                          <tr key={f.id} className="rgt-sub-feat-row">
+                            <td className="rgt-sub-td rgt-sub-td--name">{f.name}</td>
+                            {PERM_COLS.map(c => (
+                              <td key={c.key} className={`rgt-sub-td${f.perms[c.key] ? ' rgt-sub-td--on' : ''}`}>
+                                <input type="checkbox" className="rgt-checkbox"
+                                  checked={f.perms[c.key]}
+                                  disabled={disabled || (c.key === 'view' && anyOther)}
+                                  onChange={e => update(mod.id, r => applyPermChange(r, sg.id, f.id, c.key, e.target.checked))} />
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </React.Fragment>
+                ))}
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function AssignRightsPage({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const [modules, setModules]         = useState<ModuleRow[]>(initModules);
@@ -219,16 +313,6 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
       })
       .catch(() => { /* keep initModules() fallback */ });
   }, []);
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return modules;
-    const q = search.toLowerCase();
-    return modules.filter(m => m.name.toLowerCase().includes(q));
-  }, [modules, search]);
-
-  function update(id: string, fn: (r: ModuleRow) => ModuleRow) {
-    setModules(prev => prev.map(m => m.id === id ? fn(m) : m));
-  }
 
   function handleSaveNext() {
     const hasRights = modules.some(m =>
@@ -295,59 +379,7 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
           </div>
         </div>
 
-        <div className="rgt-accordion">
-          {filtered.length === 0 ? (
-            <div className="rgt-empty">No modules match your search.</div>
-          ) : filtered.map(mod => (
-            <div key={mod.id} className="rgt-acc-item">
-              <div className="rgt-acc-hdr" onClick={() => update(mod.id, r => ({ ...r, expanded: !r.expanded }))}>
-                <div className="rgt-acc-left">
-                  <button type="button" className="rgt-acc-icon-btn" aria-expanded={mod.expanded}>
-                    {mod.expanded ? '⊖' : '⊕'}
-                  </button>
-                  <span className="rgt-acc-name">{mod.name}</span>
-                </div>
-                <div className="rgt-acc-right" onClick={e => e.stopPropagation()}>
-                  <span className="rgt-acc-tlbl">Read Only</span>
-                  <Toggle checked={mod.readOnly}  onChange={v => update(mod.id, r => applyReadOnly(r, v))}  label="Read Only"  />
-                  <span className="rgt-acc-tlbl">All Access</span>
-                  <Toggle checked={mod.allAccess} onChange={v => update(mod.id, r => applyAllAccess(r, v))} label="All Access" />
-                </div>
-              </div>
-
-              {mod.expanded && (
-                <div className="rgt-acc-body">
-                  <table className="rgt-sub-table">
-                    {mod.subGroups.map(sg => (
-                      <React.Fragment key={sg.id}>
-                        <thead>
-                          <tr className="rgt-sub-grp-hdr">
-                            <th className="rgt-sub-th rgt-sub-th--name">{sg.name}</th>
-                            {PERM_COLS.map(c => <th key={c.key} className="rgt-sub-th">{c.label}</th>)}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sg.features.map(f => (
-                            <tr key={f.id} className="rgt-sub-feat-row">
-                              <td className="rgt-sub-td rgt-sub-td--name">{f.name}</td>
-                              {PERM_COLS.map(c => (
-                                <td key={c.key} className="rgt-sub-td">
-                                  <input type="checkbox" className="rgt-checkbox"
-                                    checked={f.perms[c.key]}
-                                    onChange={e => update(mod.id, r => applyPermChange(r, sg.id, f.id, c.key, e.target.checked))} />
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </React.Fragment>
-                    ))}
-                  </table>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <RightsAccordion modules={modules} onChange={setModules} search={search} />
       </div>
 
       <div style={{ height: 80 }} />

@@ -19,7 +19,9 @@ import ProducerLicenseInput, { validateProducerLicense } from './ProducerLicense
 import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import * as fv from '../../utils/fieldValidation';
 
-import { NoMatchFound } from '../../components/ui/SearchBits';
+import { NoMatchFound, SearchClear } from '../../components/ui/SearchBits';
+import { RightsAccordion, ALL_PERMS, DEFAULT_PERMS, FEATURE_SCREEN_CODE, initModules } from './AssignRightsPage';
+import type { ModuleRow, Perm } from './AssignRightsPage';
 interface ViewIntermediaryPageProps {
   record: IntermediaryRecord;
   onBack: () => void;
@@ -46,6 +48,43 @@ function TrashIcon() {
       <path d="M10 11v6"/><path d="M14 11v6"/>
       <path d="M9 6V4h6v2"/>
     </svg>
+  );
+}
+
+// Legacy-size row action icons (edit pencil / delete bin) and the up-down sort arrows used in table headers.
+function LegacyPencilIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17 3.5a2.1 2.1 0 0 1 3 3L7.5 19 3 20.5 4.5 16z" /><path d="m15 5.5 3 3" />
+    </svg>
+  );
+}
+function LegacyTrashIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18M8 6V4h8v2" /><path d="M5.5 6l1 15h11l1-15" /><path d="M10 10v8M14 10v8M7.5 10v8M16.5 10v8" />
+    </svg>
+  );
+}
+function SortArrowsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg>
+  );
+}
+
+function FunnelIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5L3 4z" /></svg>
+  );
+}
+function MenuFoldIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h10M3 18h18M21 9l-3 3 3 3" /></svg>
+  );
+}
+function HamburgerIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
   );
 }
 
@@ -238,6 +277,7 @@ function DetailsTab({ record, onRecordChange }: {
 
   const [nrStates, setNrStates]     = useState<any[]>([]);
   const [nrSearch, setNrSearch]     = useState('');
+  const [nrDetSort, setNrDetSort] = useState<{ key: string; dir: 1 | -1 }>({ key: '', dir: 1 });
   const [nrEditing, setNrEditing]   = useState<any>(null);
   const [nrEditVal, setNrEditVal]   = useState({ state: '', license: '' });
   const [showNrAdd, setShowNrAdd]   = useState(false);
@@ -474,6 +514,9 @@ function DetailsTab({ record, onRecordChange }: {
   const filteredNr = nrSearch.trim()
     ? nrStates.filter(s => `${stateFullName(s.state)} ${s.license ?? ''}`.toLowerCase().includes(nrSearch.toLowerCase()))
     : nrStates;
+  const sortedNr = nrDetSort.key
+    ? [...filteredNr].sort((x, y) => String(nrDetSort.key === 'state' ? stateFullName(x.state) : x.license ?? '').localeCompare(String(nrDetSort.key === 'state' ? stateFullName(y.state) : y.license ?? ''), undefined, { numeric: true }) * nrDetSort.dir)
+    : filteredNr;
 
   const primary   = contacts[0] ?? {};
   const secondary = contacts[1] ?? null;
@@ -519,7 +562,7 @@ function DetailsTab({ record, onRecordChange }: {
             <div className="vi-card__body">
               {!editPrimary ? (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 20px' }}>
+                  <div className="vi-profile-box">
                     <div className="vi-profile-large">
                       <svg viewBox="0 0 80 90" fill="none" width="72" height="80">
                         <circle cx="40" cy="26" r="20" fill="#b0b8c4"/>
@@ -999,27 +1042,27 @@ function DetailsTab({ record, onRecordChange }: {
         )}
 
         <div className="vi-table-wrap">
-          <table className="vi-table">
+          <table className="vi-table vi-table--legacy">
             <thead>
               <tr>
-                <th className="vi-td-num">#</th>
-                <th className="vi-td-action">Actions</th>
-                <th>State Name</th>
-                <th>License Number</th>
+                <th className="vi-th-actions">Actions</th>
+                {([['state', 'State Name'], ['license', 'License Number']] as [string, string][]).map(([key, label]) =>
+                  <th key={key}><button type="button" className="vi-th-sort" onClick={() => setNrDetSort(prev => ({ key, dir: prev.key === key && prev.dir === 1 ? -1 : 1 }))}>
+                    <span>{label}</span><SortArrowsIcon />
+                  </button></th>)}
               </tr>
             </thead>
             <tbody>
               {filteredNr.length === 0
-                ? <tr><td colSpan={4} className="vi-empty">No non-resident states added.</td></tr>
-                : filteredNr.map((s, i) => (
+                ? <tr><td colSpan={3} className="vi-empty">No non-resident states added.</td></tr>
+                : sortedNr.map(s => (
                   <tr key={s.id}>
-                    <td className="vi-td-num">{i + 1}</td>
                     <td className="vi-td-action">
-                      <button className="vi-tbl-icon-btn" title="Edit" onClick={() => startEditNr(s)}><PencilIcon /></button>
-                      <button className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" onClick={() => deleteNrState(s.id)}><TrashIcon /></button>
+                      <button className="vi-tbl-icon-btn" title="Edit" onClick={() => startEditNr(s)}><LegacyPencilIcon /></button>
+                      <button className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" onClick={() => deleteNrState(s.id)}><LegacyTrashIcon /></button>
                     </td>
                     <td>{stateFullName(s.state)}</td>
-                    <td className="vi-td-mono">{s.license || '—'}</td>
+                    <td>{s.license || '—'}</td>
                   </tr>
                 ))
               }
@@ -1039,10 +1082,38 @@ type AccessLevel = 'none' | 'readonly' | 'allaccess';
 
 function accessFromPerms(p: any): AccessLevel {
   if (!p) return 'none';
-  if (p.is_create_permission || p.is_edit_permission || p.is_approve_reject ||
-      p.is_upload_permission || p.is_download_permission) return 'allaccess';
-  if (p.is_view_permission) return 'readonly';
+  if (p.isCreatePermission || p.isEditPermission || p.isApproveReject ||
+      p.isUploadPermission || p.isDownloadPermission) return 'allaccess';
+  if (p.isViewPermission) return 'readonly';
   return 'none';
+}
+
+const PERM_FIELD: Record<Perm, string> = {
+  view: 'isViewPermission', add: 'isCreatePermission', edit: 'isEditPermission', clone: 'isDuplicatePermission',
+  upload: 'isUploadPermission', download: 'isDownloadPermission', sensitiveData: 'isViewSensitiveInfo',
+  sensitiveDocs: 'isAccessSensitiveDoc', approveReject: 'isApproveReject',
+};
+
+// The legacy rights list (same modules / sub-groups / features as the Assign Rights wizard) filled with the saved
+// permissions. Each feature is tied to its app_screen through FEATURE_SCREEN_CODE.
+function buildRightsModules(screens: any[], permMap: Record<number, any>, expandedIds: Set<string>): ModuleRow[] {
+  const byCode = new Map<string, any>(screens.map(sc => [String(sc.screen_code ?? ''), sc]));
+  return initModules().map(m => {
+    const subGroups = m.subGroups.map(sg => ({
+      ...sg,
+      features: sg.features.map(f => {
+        const sc = byCode.get(FEATURE_SCREEN_CODE[f.id] ?? '');
+        const saved = sc ? permMap[sc.id] : undefined;
+        const perms = { ...DEFAULT_PERMS };
+        (Object.keys(PERM_FIELD) as Perm[]).forEach(k => { perms[k] = !!saved?.[PERM_FIELD[k]]; });
+        return { ...f, perms };
+      }),
+    }));
+    const feats = subGroups.flatMap(sg => sg.features);
+    const allAccess = feats.length > 0 && feats.every(f => ALL_PERMS.every(p => f.perms[p]));
+    const readOnly = feats.length > 0 && feats.every(f => f.perms.view && ALL_PERMS.every(p => p === 'view' || !f.perms[p]));
+    return { ...m, expanded: expandedIds.has(m.id), readOnly, allAccess, subGroups };
+  });
 }
 
 function RightsTab({ record, onRecordChange: _onRecordChange }: {
@@ -1053,51 +1124,43 @@ function RightsTab({ record, onRecordChange: _onRecordChange }: {
 
   const [screens,   setScreens]   = useState<any[]>([]);
   const [permMap,   setPermMap]   = useState<Record<number, any>>({});
-  const [accessMap, setAccessMap] = useState<Record<number, AccessLevel>>({});
+  const [modules,   setModules]   = useState<ModuleRow[]>([]);
   const [editing,   setEditing]   = useState(false);
   const [saving,    setSaving]    = useState(false);
+  const [search,    setSearch]    = useState('');
 
   useEffect(() => {
     if (!iid) return;
     Promise.all([
-      api.screens.listAll(),
+      api.screens.listAll(true),
       api.screenPermissions.listByIntermediary(iid),
     ]).then(([allScreens, existingPerms]) => {
-      setScreens(allScreens);
       const pm: Record<number, any> = {};
-      const am: Record<number, AccessLevel> = {};
-      existingPerms.forEach((p: any) => { pm[p.screen_id] = p; });
-      allScreens.forEach((s: any) => {
-        am[s.id] = accessFromPerms(pm[s.id]);
-      });
+      existingPerms.forEach((p: any) => { pm[p.screenId] = p; });
+      setScreens(allScreens);
       setPermMap(pm);
-      setAccessMap(am);
+      setModules(buildRightsModules(allScreens, pm, new Set()));
     }).catch(() => {});
   }, [iid]);
+
+  const openIds = () => new Set(modules.filter(m => m.expanded).map(m => m.id));
 
   async function saveRights() {
     setSaving(true);
     try {
-      const permissions = screens.map(s => {
-        const access = accessMap[s.id] ?? 'none';
-        const rw     = access === 'allaccess';
-        const ro     = access === 'readonly';
-        return {
-          screen_id:               s.id,
-          is_view_permission:      rw || ro,
-          is_create_permission:    rw,
-          is_edit_permission:      rw,
-          is_approve_reject:       rw,
-          is_upload_permission:    rw,
-          is_download_permission:  rw,
-          is_duplicate_permission: false,
-          is_view_sensitive_info:  false,
-          is_access_sensitive_doc: false,
-          visibility:              access !== 'none',
-          all_access:              rw,
-        };
+      const byCode = new Map<string, any>(screens.map(sc => [String(sc.screen_code ?? ''), sc]));
+      const permissions = modules.flatMap(m => m.subGroups.flatMap(sg => sg.features)).flatMap(f => {
+        const sc = byCode.get(FEATURE_SCREEN_CODE[f.id] ?? '');
+        if (!sc) return [];
+        const body: any = { screenId: Number(sc.id) };
+        (Object.keys(PERM_FIELD) as Perm[]).forEach(k => { body[PERM_FIELD[k]] = !!f.perms[k]; });
+        return Object.values(body).some(v => v === true) ? [body] : [];
       });
-      await api.screenPermissions.saveByIntermediary(iid, permissions);
+      const saved = await api.screenPermissions.saveByIntermediary(iid, permissions);
+      const pm: Record<number, any> = {};
+      (saved ?? []).forEach((p: any) => { pm[p.screenId] = p; });
+      setPermMap(pm);
+      setModules(buildRightsModules(screens, pm, openIds()));
       setEditing(false);
     } catch (e: any) {
       alert(e.message ?? 'Failed to save rights');
@@ -1107,84 +1170,36 @@ function RightsTab({ record, onRecordChange: _onRecordChange }: {
   }
 
   function cancelEdit() {
-    const am: Record<number, AccessLevel> = {};
-    screens.forEach(s => { am[s.id] = accessFromPerms(permMap[s.id]); });
-    setAccessMap(am);
+    setModules(buildRightsModules(screens, permMap, openIds()));
     setEditing(false);
   }
 
-  const moduleMap = new Map<string, any[]>();
-  screens.forEach(s => {
-    const mod = s.module_name ?? s.module_code ?? 'Other';
-    if (!moduleMap.has(mod)) moduleMap.set(mod, []);
-    moduleMap.get(mod)!.push(s);
-  });
-
-  const hasAny = screens.some(s => (accessMap[s.id] ?? 'none') !== 'none');
-
   return (
-    <div>
-      <div className="vi-rights-hdr">
-        {!editing && (
-          <button className="vi-icon-btn" title="Edit Rights" onClick={() => setEditing(true)}>
-            <PencilIcon />
-          </button>
-        )}
-      </div>
-
-      {!editing ? (
-        <div className="vi-module-list">
-          {!hasAny
-            ? <p className="vi-empty">No rights assigned.</p>
-            : Array.from(moduleMap.entries()).map(([modName, modScreens]) => (
-                modScreens.some(s => (accessMap[s.id] ?? 'none') !== 'none') ? (
-                  <div key={modName}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '8px 0 4px' }}>{modName}</div>
-                    {modScreens.filter(s => (accessMap[s.id] ?? 'none') !== 'none').map(s => (
-                      <div key={s.id} className="vi-module-row">
-                        <span className="vi-module-row__name">{s.screen_name}</span>
-                        <span className={`vi-access-badge${accessMap[s.id] === 'allaccess' ? ' vi-access-badge--all' : ''}`}>
-                          {accessMap[s.id] === 'allaccess' ? 'All Access' : 'Read Only'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null
-              ))
-          }
+    <div className="rgt-rights-card vi-rights-card">
+      <div className="rgt-rights-hdr">
+        <div className="rgt-rights-hdr-text">
+          <h2 className="rgt-rights-htitle">{record.name}-Rights</h2>
+          <p className="rgt-rights-hsub">You can grant access to the system's module and their sub-modules for the chosen intermediary</p>
         </div>
-      ) : (
-        <>
-          <div className="vi-module-list">
-            {Array.from(moduleMap.entries()).map(([modName, modScreens]) => (
-              <div key={modName}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '8px 0 4px' }}>{modName}</div>
-                {modScreens.map(s => (
-                  <div key={s.id} className="vi-module-row">
-                    <span className="vi-module-row__name">{s.screen_name}</span>
-                    <div className="vi-module-row__access">
-                      {(['none', 'readonly', 'allaccess'] as AccessLevel[]).map(level => (
-                        <label key={level} className="vi-access-option">
-                          <input type="radio" name={`screen_${s.id}`} value={level}
-                            checked={(accessMap[s.id] ?? 'none') === level}
-                            onChange={() => setAccessMap(p => ({ ...p, [s.id]: level }))} />
-                          {level === 'none' ? 'None' : level === 'readonly' ? 'Read Only' : 'All Access'}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
+        <div className="vi-rights-tools">
+          <div className="rgt-search-wrap vi-rights-search">
+            <span className="rgt-search-icon">⌕</span>
+            <input type="search" className={`rgt-search-input${search ? ' has-clear' : ''}`} placeholder="Enter module or feature name"
+              value={search} onChange={e => setSearch(e.target.value)} />
+            <SearchClear value={search} onClear={() => setSearch('')} />
           </div>
-          <div className="vi-edit-actions">
-            <button className="vi-btn-cancel" onClick={cancelEdit} disabled={saving}>Cancel</button>
-            <button className="vi-btn-save" onClick={saveRights} disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </>
-      )}
+          {!editing ? (
+            <button className="vi-icon-btn" title="Edit Rights" onClick={() => setEditing(true)}><PencilIcon /></button>
+          ) : (
+            <>
+              <button className="vi-btn-cancel" onClick={cancelEdit} disabled={saving}>Cancel</button>
+              <button className="vi-btn-save" onClick={saveRights} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+            </>
+          )}
+        </div>
+      </div>
+      {(editing || search.trim()) && <RightsAccordion modules={modules} onChange={setModules} search={search} disabled={!editing} />}
+      <ScrollTopButton />
     </div>
   );
 }
@@ -1197,6 +1212,33 @@ const EMPTY_PROD_FORM = {
   insuranceType: '', lineOfBusinessId: '' as string | number, subProductId: '' as string | number,
   state: '', newBusinessPct: '', renewalPct: '', effectiveDate: '',
 };
+
+const PROD_COLS = [
+  { key: 'effectiveDate', label: 'Effective Date' }, { key: 'lob', label: 'Line of Business' }, { key: 'sub', label: 'Sub-Product' },
+  { key: 'type', label: 'Insurance Type' }, { key: 'nb', label: 'New Business %' }, { key: 'rn', label: 'Renewal %' }, { key: 'state', label: 'State' },
+];
+const COND_OPS: { v: string; l: string }[] = [
+  { v: '', l: '(not set)' }, { v: 'eq', l: 'Equals' }, { v: 'ne', l: 'Does not equal' }, { v: 'gt', l: 'Greater than' }, { v: 'lt', l: 'Less than' },
+  { v: 'begins', l: 'Begins with' }, { v: 'ends', l: 'Ends with' }, { v: 'contains', l: 'Contains' }, { v: 'ncontains', l: 'Does not contain' },
+];
+interface ColFilter { op1: string; val1: string; join: 'and' | 'or'; op2: string; val2: string; values: string[] | null }
+const EMPTY_FILTER: ColFilter = { op1: '', val1: '', join: 'and', op2: '', val2: '', values: null };
+function condOk(v: string, op: string, arg: string): boolean {
+  if (!op) return true;
+  const a = arg.toLowerCase(), t = v.toLowerCase();
+  const nv = parseFloat(v), na = parseFloat(arg);
+  switch (op) {
+    case 'eq': return t === a;
+    case 'ne': return t !== a;
+    case 'gt': return !isNaN(nv) && !isNaN(na) ? nv > na : t > a;
+    case 'lt': return !isNaN(nv) && !isNaN(na) ? nv < na : t < a;
+    case 'begins': return t.startsWith(a);
+    case 'ends': return t.endsWith(a);
+    case 'contains': return t.includes(a);
+    case 'ncontains': return !t.includes(a);
+    default: return true;
+  }
+}
 
 function ProductsTab({ record, onRecordChange: _onRecordChange }: {
   record: IntermediaryRecord;
@@ -1227,6 +1269,14 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
   }, []);
   const [panelCollapsed,  setPanelCollapsed]  = useState(false);
   const [searchQuery,     setSearchQuery]     = useState('');
+  const [prodSort, setProdSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [colFilters, setColFilters] = useState<Record<string, ColFilter>>({});
+  const [filterOpen, setFilterOpen] = useState<string | null>(null);
+  const [filterTab, setFilterTab] = useState<'cond' | 'value'>('cond');
+  const [filterDraft, setFilterDraft] = useState<ColFilter>({ ...EMPTY_FILTER });
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const vis = (k: string) => !hiddenCols.has(k);
   const [showModal,       setShowModal]       = useState(false);
   const [editTarget,      setEditTarget]      = useState<any | null>(null);
   const [deleteTarget,    setDeleteTarget]    = useState<any | null>(null);
@@ -1276,6 +1326,107 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
         || lobName(r.subProductId).toLowerCase().includes(q)
         || (r.insuranceType ?? '').toLowerCase().includes(q);
   });
+
+  const sortVal = (r: any, k: string): string | number => {
+    switch (k) {
+      case 'effectiveDate': return r.effectiveDate ?? '';
+      case 'lob': return lobName(r.lineOfBusinessId).toLowerCase();
+      case 'sub': return lobName(r.subProductId).toLowerCase();
+      case 'type': return (r.insuranceType ?? '').toLowerCase();
+      case 'nb': return Number(r.newBusinessPct) || 0;
+      case 'rn': return Number(r.renewalPct) || 0;
+      case 'state': return (Array.isArray(r.states) ? r.states.join(', ') : '').toLowerCase();
+      default: return '';
+    }
+  };
+  const dispVal = (r: any, k: string): string => {
+    switch (k) {
+      case 'effectiveDate': return r.effectiveDate ?? '';
+      case 'lob': return lobName(r.lineOfBusinessId);
+      case 'sub': return lobName(r.subProductId);
+      case 'type': return r.insuranceType ?? '';
+      case 'nb': return r.newBusinessPct === '' || r.newBusinessPct == null ? '' : String(r.newBusinessPct);
+      case 'rn': return r.renewalPct === '' || r.renewalPct == null ? '' : String(r.renewalPct);
+      case 'state': return Array.isArray(r.states) ? r.states.join(', ') : '';
+      default: return '';
+    }
+  };
+  const rowPasses = (r: any) => Object.entries(colFilters).every(([k, f]) => {
+    const v = dispVal(r, k);
+    if (f.values && !f.values.includes(v)) return false;
+    const c1 = condOk(v, f.op1, f.val1), c2 = condOk(v, f.op2, f.val2);
+    if (f.op1 && f.op2) return f.join === 'and' ? c1 && c2 : c1 || c2;
+    return c1 && c2;
+  });
+  const filteredRows = displayedRows.filter(rowPasses);
+  const sortedRows = prodSort
+    ? [...filteredRows].sort((a, b) => {
+        const x = sortVal(a, prodSort.key), y = sortVal(b, prodSort.key);
+        return (x < y ? -1 : x > y ? 1 : 0) * prodSort.dir;
+      })
+    : filteredRows;
+  const toggleSort = (key: string) => setProdSort(prev => prev?.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 });
+  const filterActive = (k: string) => { const f = colFilters[k]; return !!f && (!!f.op1 || !!f.op2 || f.values !== null); };
+  const applyFilter = (k: string) => {
+    setColFilters(prev => ({ ...prev, [k]: filterDraft }));
+    setFilterOpen(null);
+  };
+  const sortTh = (key: string, label: string) => {
+    const distinct = Array.from(new Set(displayedRows.map(r => dispVal(r, key)))).sort();
+    const setD = (patch: Partial<ColFilter>) => setFilterDraft(d => ({ ...d, ...patch }));
+    return (
+    <th className="vi-prod-th--sort">
+      <span className="vi-prod-th__lbl" onClick={() => toggleSort(key)}>{label}{prodSort?.key === key ? (prodSort.dir === 1 ? ' ▲' : ' ▼') : ''}</span>
+      <button type="button" className={`vi-prod-th__filter${filterActive(key) ? ' is-active' : ''}`} title="Filter"
+        onClick={() => { setFilterDraft(colFilters[key] ?? { ...EMPTY_FILTER }); setFilterTab('cond'); setColMenuOpen(false); setFilterOpen(filterOpen === key ? null : key); }}><FunnelIcon /></button>
+      {filterOpen === key && (
+        <div className="vi-prod-filter" onClick={e => e.stopPropagation()}>
+          <div className="vi-prod-filter__tabs">
+            <button type="button" className={filterTab === 'cond' ? 'on' : ''} onClick={() => setFilterTab('cond')}>Filter by Condition</button>
+            <button type="button" className={filterTab === 'value' ? 'on' : ''} onClick={() => setFilterTab('value')}>Filter by Value</button>
+          </div>
+          {filterTab === 'cond' ? (
+            <div className="vi-prod-filter__pane">
+              <div className="vi-prod-filter__lbl">Show items where the value</div>
+              <select className="vi-select" value={filterDraft.op1} onChange={e => setD({ op1: e.target.value })}>
+                {COND_OPS.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+              <input className="vi-input" value={filterDraft.val1} onChange={e => setD({ val1: e.target.value })} />
+              <div className="vi-prod-filter__join">
+                <label><input type="radio" checked={filterDraft.join === 'and'} onChange={() => setD({ join: 'and' })} /> And</label>
+                <label><input type="radio" checked={filterDraft.join === 'or'} onChange={() => setD({ join: 'or' })} /> Or</label>
+              </div>
+              <select className="vi-select" value={filterDraft.op2} onChange={e => setD({ op2: e.target.value })}>
+                {COND_OPS.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+              <input className="vi-input" value={filterDraft.val2} onChange={e => setD({ val2: e.target.value })} />
+            </div>
+          ) : (
+            <div className="vi-prod-filter__pane vi-prod-filter__values">
+              {distinct.length === 0 && <div style={{ color: '#9ca3af', fontSize: 13 }}>No values</div>}
+              {distinct.map(v => {
+                const checked = filterDraft.values === null || filterDraft.values.includes(v);
+                return (
+                  <label key={v || '(blank)'}>
+                    <input type="checkbox" checked={checked} onChange={() => {
+                      const cur = filterDraft.values ?? distinct;
+                      setD({ values: checked ? cur.filter(x => x !== v) : [...cur, v] });
+                    }} /> {v || '(blank)'}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <div className="vi-prod-filter__btns">
+            <button type="button" className="vi-btn-save" onClick={() => applyFilter(key)}>Apply</button>
+            <button type="button" className="vi-btn-cancel" onClick={() => setFilterOpen(null)}>Cancel</button>
+            <button type="button" className="vi-btn-cancel" onClick={() => { setColFilters(f => { const n = { ...f }; delete n[key]; return n; }); setFilterOpen(null); }}>Clear</button>
+          </div>
+        </div>
+      )}
+    </th>
+    );
+  };
 
   function openAdd() {
     setEditTarget(null);
@@ -1384,7 +1535,7 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
   }
 
   return (
-    <div className="vi-products-layout" style={{ gridTemplateColumns: panelCollapsed ? '1fr' : '220px 1fr' }}>
+    <div className="vi-products-layout" style={{ gridTemplateColumns: panelCollapsed ? '48px 1fr' : '260px 1fr' }}>
 
       {/* Left: company list */}
       {!panelCollapsed && (
@@ -1392,7 +1543,7 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
           <div className="vi-company-panel__hdr">
             <span>List of Client Companies</span>
             <button className="vi-company-panel__collapse" title="Collapse"
-              onClick={() => setPanelCollapsed(true)}>≡</button>
+              onClick={() => setPanelCollapsed(true)}><MenuFoldIcon /></button>
           </div>
           <div className="vi-company-list">
             {companies.length === 0 && <div className="vi-company-item" style={{ color: '#9ca3af', cursor: 'default' }}>No Data Available</div>}
@@ -1408,24 +1559,26 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
         </div>
       )}
 
+      {panelCollapsed && (
+        <div className="vi-company-strip">
+          <button className="vi-company-panel__collapse" title="Expand" onClick={() => setPanelCollapsed(false)}><HamburgerIcon /></button>
+          <span className="vi-company-strip__label">List of Client Companies</span>
+        </div>
+      )}
+
       {/* Right: products panel */}
       <div className="vi-products-panel">
         <div className="vi-products-panel__hdr">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {panelCollapsed && (
-              <button className="vi-company-panel__collapse"
-                title="Expand" onClick={() => setPanelCollapsed(false)}>≡</button>
-            )}
             <div>
               <div className="vi-products-panel__title">{selectedCompany || 'Select a company'}</div>
               <div className="vi-products-panel__sub">Add Default Commission for LOB &amp; State</div>
             </div>
           </div>
           <div className="vi-products-panel__actions">
-            <input type="search" className="vi-search-input" placeholder="Search by Keyword" value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)} style={{ width: 200 }} />
-            <button className="vi-btn-primary" onClick={openAdd} disabled={selectedCompanyId === undefined}
-              title={selectedCompanyId === undefined ? 'Add a company in Client Management first' : undefined}>+ Add Product</button>
+            <div className="vi-prod-search"><Search size={18} /><input type="search" placeholder="Search by Keyword" value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)} /></div>
+            <button className="vi-btn-primary" onClick={() => selectedCompanyId === undefined ? alert('No client company is available. Add a company in Client Management first.') : openAdd()}><span style={{ fontSize: 20, lineHeight: 1, marginRight: 8 }}>+</span>Add Product</button>
           </div>
         </div>
 
@@ -1433,36 +1586,47 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
           <table className="vi-prod-table">
             <thead>
               <tr>
-                <th style={{ width: 36 }}>#</th>
-                <th style={{ width: 80 }}>Actions</th>
-                <th>Effective Date</th>
-                <th><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>Line of Business <span style={{ color:'#9ca3af', fontSize:10 }}>▽</span></span></th>
-                <th><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>Sub-Product <span style={{ color:'#9ca3af', fontSize:10 }}>▽</span></span></th>
-                <th><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>Insurance Type <span style={{ color:'#9ca3af', fontSize:10 }}>▽</span></span></th>
-                <th><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>New Business % <span style={{ color:'#9ca3af', fontSize:10 }}>▽</span></span></th>
-                <th>Renewal %</th>
-                <th><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>State <span style={{ color:'#9ca3af', fontSize:10 }}>▽</span></span></th>
+                <th style={{ width: 44, textAlign: 'center' }} className="vi-prod-th--menu">
+                  <button type="button" className="vi-prod-th__filter" title="Modify Columns Display"
+                    onClick={() => { setFilterOpen(null); setColMenuOpen(o => !o); }}><HamburgerIcon /></button>
+                  {colMenuOpen && (
+                    <div className="vi-prod-filter vi-prod-colmenu" onClick={e => e.stopPropagation()}>
+                      <div className="vi-prod-colmenu__title">Modify Columns Display</div>
+                      <label className="vi-prod-colmenu__row on locked"><input type="checkbox" checked disabled /> Actions</label>
+                      {PROD_COLS.map(c => (
+                        <label key={c.key} className={`vi-prod-colmenu__row${vis(c.key) ? ' on' : ''}`}>
+                          <input type="checkbox" checked={vis(c.key)} onChange={() => setHiddenCols(prev => {
+                            const n = new Set(prev); if (n.has(c.key)) n.delete(c.key); else n.add(c.key); return n;
+                          })} /> {c.label}
+                        </label>
+                      ))}
+                      <label className="vi-prod-colmenu__row locked"><input type="checkbox" checked={false} disabled /> Is PolicyExist</label>
+                    </div>
+                  )}
+                </th>
+                <th style={{ width: 90 }}>Actions</th>
+                {PROD_COLS.filter(c => vis(c.key)).map(c => sortTh(c.key, c.label))}
               </tr>
             </thead>
             <tbody>
               {displayedRows.length === 0
-                ? <tr><td colSpan={9} className="vi-empty">No products for this company.</td></tr>
-                : displayedRows.map((r: any, i: number) => (
+                ? <tr><td colSpan={2 + PROD_COLS.filter(c => vis(c.key)).length} className="vi-prod-empty">{selectedCompanyId === undefined ? 'Select a company to view its products.' : 'No Data Available'}</td></tr>
+                : sortedRows.map((r: any, i: number) => (
                   <tr key={r.id}>
                     <td className="vi-td-num">{i + 1}</td>
                     <td className="vi-td-action">
                       <button className="vi-tbl-icon-btn" title="Edit"
-                        onClick={() => openEdit(r)}><PencilIcon /></button>
+                        onClick={() => openEdit(r)}><LegacyPencilIcon /></button>
                       <button className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete"
-                        onClick={() => setDeleteTarget(r)}><TrashIcon /></button>
+                        onClick={() => setDeleteTarget(r)}><LegacyTrashIcon /></button>
                     </td>
-                    <td>{r.effectiveDate          || '—'}</td>
-                    <td>{lobName(r.lineOfBusinessId)}</td>
-                    <td>{lobName(r.subProductId)}</td>
-                    <td>{r.insuranceType         || '—'}</td>
-                    <td>{r.newBusinessPct ? `${r.newBusinessPct}%` : '—'}</td>
-                    <td>{r.renewalPct     ? `${r.renewalPct}%`    : '—'}</td>
-                    <td>{Array.isArray(r.states) ? r.states.join(', ') || '—' : '—'}</td>
+                    {vis('effectiveDate') && <td>{r.effectiveDate || '—'}</td>}
+                    {vis('lob') && <td>{lobName(r.lineOfBusinessId)}</td>}
+                    {vis('sub') && <td>{lobName(r.subProductId)}</td>}
+                    {vis('type') && <td>{r.insuranceType || '—'}</td>}
+                    {vis('nb') && <td>{r.newBusinessPct ? `${r.newBusinessPct}%` : '—'}</td>}
+                    {vis('rn') && <td>{r.renewalPct ? `${r.renewalPct}%` : '—'}</td>}
+                    {vis('state') && <td>{Array.isArray(r.states) ? r.states.join(', ') || '—' : '—'}</td>}
                   </tr>
                 ))
               }
@@ -1483,40 +1647,32 @@ function ProductsTab({ record, onRecordChange: _onRecordChange }: {
               <div className="vi-form-row">
                 <div className="vi-form-field">
                   <span className="vi-form-label"><span className="req">*</span> Insurance Type</span>
-                  <select className={`vi-select${productErrors.insuranceType ? ' vi-input--err' : ''}`} value={form.insuranceType}
-                    onChange={e => { ff('insuranceType')(e.target.value); setProductErrors(p => ({ ...p, insuranceType: '', lineOfBusinessId: '', subProductId: '' })); }}>
-                    <option value="">Select…</option>
-                    {insurTypes.map(t => <option key={t}>{t}</option>)}
-                  </select>
+                  <SearchableSelect appearance="user-reference" clearable placeholder="Select..." resetKey={String(showModal)}
+                    options={insurTypes.map(t => ({ value: t, label: t }))} value={String(form.insuranceType ?? '')}
+                    onChange={v => { ff('insuranceType')(v); setProductErrors(p => ({ ...p, insuranceType: '', lineOfBusinessId: '', subProductId: '' })); }} />
                   <FieldError message={productErrors.insuranceType} />
                 </div>
                 <div className="vi-form-field">
                   <span className="vi-form-label"><span className="req">*</span> Line of Business</span>
-                  <select className={`vi-select${productErrors.lineOfBusinessId ? ' vi-input--err' : ''}`} value={form.lineOfBusinessId}
-                    onChange={e => { ff('lineOfBusinessId')(e.target.value); setProductErrors(p => ({ ...p, lineOfBusinessId: '', subProductId: '' })); }}>
-                    <option value="">Select…</option>
-                    {availableLobs.map(l => <option key={l.id} value={l.id}>{l.product_name}</option>)}
-                  </select>
+                  <SearchableSelect appearance="user-reference" clearable placeholder="Select..." resetKey={String(showModal)}
+                    options={availableLobs.map(l => ({ value: String(l.id), label: l.product_name }))} value={String(form.lineOfBusinessId ?? '')}
+                    onChange={v => { ff('lineOfBusinessId')(v); setProductErrors(p => ({ ...p, lineOfBusinessId: '', subProductId: '' })); }} />
                   <FieldError message={productErrors.lineOfBusinessId} />
                 </div>
               </div>
               <div className="vi-form-row">
                 <div className="vi-form-field">
                   <span className="vi-form-label"><span className="req">*</span> Sub-Product</span>
-                  <select className={`vi-select${productErrors.subProductId ? ' vi-input--err' : ''}`} value={form.subProductId}
-                    onChange={e => { ff('subProductId')(e.target.value); setProductErrors(p => ({ ...p, subProductId: '' })); }}>
-                    <option value="">Select…</option>
-                    {availableSubProducts.map(s => <option key={s.id} value={s.id}>{s.product_name}</option>)}
-                  </select>
+                  <SearchableSelect appearance="user-reference" clearable placeholder="Select..." resetKey={String(showModal)}
+                    options={availableSubProducts.map(x => ({ value: String(x.id), label: x.product_name }))} value={String(form.subProductId ?? '')}
+                    onChange={v => { ff('subProductId')(v); setProductErrors(p => ({ ...p, subProductId: '' })); }} />
                   <FieldError message={productErrors.subProductId} />
                 </div>
                 <div className="vi-form-field">
                   <span className="vi-form-label"><span className="req">*</span> State</span>
-                  <select className={`vi-select${productErrors.state ? ' vi-input--err' : ''}`} value={form.state}
-                    onChange={e => { ff('state')(e.target.value); setProductErrors(p => ({ ...p, state: '' })); }}>
-                    <option value="">Select…</option>
-                    {US_STATES.map(s => <option key={s}>{s}</option>)}
-                  </select>
+                  <SearchableSelect appearance="user-reference" clearable placeholder="Select..." resetKey={String(showModal)}
+                    options={US_STATES.map(x => ({ value: x, label: x }))} value={String(form.state ?? '')}
+                    onChange={v => { ff('state')(v); setProductErrors(p => ({ ...p, state: '' })); }} />
                   <FieldError message={productErrors.state} />
                 </div>
               </div>
@@ -1597,7 +1753,7 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
 }) {
   const pcLicOpts = useDropdown('PCLICENSETYPE');
 
-  const [expanded,    setExpanded]    = useState(true);
+  const [expanded,    setExpanded]    = useState(false);
   const [editPrim,    setEditPrim]    = useState(false);
   const [editContact, setEditContact] = useState(false);
   const [editAddr,    setEditAddr]    = useState(false);
@@ -2014,13 +2170,13 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
                     {([['state', 'State Name'], ['pc_licensing_requirement', 'P&C Licensing Requirement'], ['plcl_combined_license', 'P&C Combined License'], ['pl_license', 'PL License'], ['cl_license', 'CL License']] as [string, string][]).map(([key, label]) =>
                       <th key={key}><button type="button" className="vi-th-sort" onClick={() => setNrSort(prev => ({ key, dir: prev.key === key && prev.dir === 1 ? -1 : 1 }))}>
                         <span>{label}</span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg>
+                        <SortArrowsIcon />
                       </button></th>)}
                   </tr></thead>
                   <tbody>{sortedStates.map((row, index) => <tr key={row.id ?? index}>
                     <td className="vi-td-action">
-                      <button type="button" className="vi-tbl-icon-btn" title="Edit" aria-label={'Edit ' + stateFullName(row.state)} onClick={() => openEditState(row)}><PencilIcon /></button>
-                      <button type="button" className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" aria-label={'Delete ' + stateFullName(row.state)} onClick={() => deleteState(row)}><TrashIcon /></button>
+                      <button type="button" className="vi-tbl-icon-btn" title="Edit" aria-label={'Edit ' + stateFullName(row.state)} onClick={() => openEditState(row)}><LegacyPencilIcon /></button>
+                      <button type="button" className="vi-tbl-icon-btn vi-tbl-icon-btn--del" title="Delete" aria-label={'Delete ' + stateFullName(row.state)} onClick={() => deleteState(row)}><LegacyTrashIcon /></button>
                     </td>
                     <td>{stateFullName(row.state)}</td><td>{row.pc_licensing_requirement || '-'}</td><td>{row.plcl_combined_license || row.license_number || '-'}</td>
                     <td>{row.pl_license || '-'}</td><td>{row.cl_license || '-'}</td>
@@ -2208,7 +2364,7 @@ export default function ViewIntermediaryPage({ record: initialRecord, onBack }: 
       {producerAddRequests > 0 && <div style={{ display: creatingProducer ? undefined : 'none' }}>
         <AddProducersPage key={record.id} intermediaryId={Number(record.id)} addRequests={producerAddRequests} onBack={() => setCreatingProducer(false)} />
       </div>}
-      {!creatingProducer && <main className={`app-page distribution-detail-page${activeTab === 'producers' ? ' vi-producers-page' : ''}`}>
+      {!creatingProducer && <main className={`app-page distribution-detail-page${activeTab === 'producers' ? ' vi-producers-page' : ' vi-fixed-layout'}`}>
         <div className="distribution-detail-header">
           <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>
             <span style={{ cursor: 'pointer', color: '#0B5AA0' }} onClick={onBack}>Distribution Management</span>
@@ -2219,7 +2375,7 @@ export default function ViewIntermediaryPage({ record: initialRecord, onBack }: 
               <h1 className="distribution-detail-title">{record.name}</h1>
               <span className={STATUS_CLS[record.status] ?? 'badge badge--draft'}>• {record.status}</span>
             </div>
-            <button className="btn-secondary" type="button" style={{ fontSize: 13, padding: '7px 16px' }} onClick={onBack}>Back</button>
+            {activeTab === 'producers' && <button className="btn-secondary" type="button" style={{ fontSize: 13, padding: '7px 16px' }} onClick={onBack}>Back</button>}
           </div>
         </div>
 
@@ -2233,6 +2389,7 @@ export default function ViewIntermediaryPage({ record: initialRecord, onBack }: 
           ))}
         </div>
 
+        {activeTab !== 'producers' && <div className="vi-scroll-body">
         {activeTab === 'details' && (
           <DetailsTab record={record} onRecordChange={setRecord} />
         )}
@@ -2245,19 +2402,21 @@ export default function ViewIntermediaryPage({ record: initialRecord, onBack }: 
           <ProductsTab record={record} onRecordChange={setRecord} />
         )}
 
-        {activeTab === 'producers' && (
-          <>
-            <ProducersTab record={record} onAddProducer={() => { setProducerAddRequests(value => value + 1); setCreatingProducer(true); }} />
-            <footer className="vi-producer-footer"><button className="vi-btn-outline" onClick={onBack}>Back</button></footer>
-          </>
-        )}
-
         {activeTab === 'timeline' && (
           <div className="vi-coming-soon">
             <div className="vi-coming-soon__icon">🕐</div>
             <p className="vi-coming-soon__text">Coming Soon</p>
             <p className="vi-coming-soon__sub">Timeline view is under development.</p>
           </div>
+        )}
+        </div>}
+        {activeTab !== 'producers' && <footer className="vi-fixed-footer"><button className="vi-btn-outline" type="button" onClick={onBack}>Back</button></footer>}
+
+        {activeTab === 'producers' && (
+          <>
+            <ProducersTab record={record} onAddProducer={() => { setProducerAddRequests(value => value + 1); setCreatingProducer(true); }} />
+            <footer className="vi-producer-footer"><button className="vi-btn-outline" onClick={onBack}>Back</button></footer>
+          </>
         )}
       </main>}
     </>

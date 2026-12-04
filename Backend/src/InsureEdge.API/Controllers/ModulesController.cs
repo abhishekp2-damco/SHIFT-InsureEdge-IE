@@ -26,6 +26,6 @@ public class ModulesController(IntermediaryScreenPermissionService screenPermiss
     }
 
     [HttpGet("screens/all")]
-    public async Task<IActionResult> GetAllScreens()
-        => Ok(await screenPermissions.GetAllScreensAsync());
+    public async Task<IActionResult> GetAllScreens([FromQuery] bool includeHidden = false)
+        => Ok(await screenPermissions.GetAllScreensAsync(includeHidden));
 }

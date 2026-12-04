@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { finalizeDraft } from './draftUtils';
 import { distributionApi as api } from '../../api/distribution';
+import { FEATURE_SCREEN_CODE } from './AssignRightsPage';
 
 interface ReviewSubmitPageProps {
   onBack: () => void;
@@ -104,6 +105,41 @@ export default function ReviewSubmitPage({
         });
 
         const iid = created.id;
+
+        // Assigned Rights (step 2): persist the per-screen permissions chosen in the wizard.
+        if (s2) {
+          try {
+            const modules: any[] = JSON.parse(s2);
+            const screens: any[] = await api.screens.listAll(true);
+            const byCode = new Map<string, any>(screens.map(sc => [String(sc.screen_code ?? ''), sc]));
+            const byScreen = new Map<number, any>();
+            for (const m of Array.isArray(modules) ? modules : []) {
+              for (const sg of m.subGroups ?? []) {
+                for (const feat of sg.features ?? []) {
+                  const p = feat.perms ?? {};
+                  if (!Object.values(p).some(Boolean)) continue;
+                  const sc = byCode.get(FEATURE_SCREEN_CODE[feat.id] ?? '');
+                  if (sc) {
+                    const prev = byScreen.get(sc.id) ?? {};
+                    byScreen.set(sc.id, {
+                      screenId: sc.id,
+                      isViewPermission: !!(prev.isViewPermission || p.view),
+                      isCreatePermission: !!(prev.isCreatePermission || p.add),
+                      isEditPermission: !!(prev.isEditPermission || p.edit),
+                      isDuplicatePermission: !!(prev.isDuplicatePermission || p.clone),
+                      isUploadPermission: !!(prev.isUploadPermission || p.upload),
+                      isDownloadPermission: !!(prev.isDownloadPermission || p.download),
+                      isViewSensitiveInfo: !!(prev.isViewSensitiveInfo || p.sensitiveData),
+                      isAccessSensitiveDoc: !!(prev.isAccessSensitiveDoc || p.sensitiveDocs),
+                      isApproveReject: !!(prev.isApproveReject || p.approveReject),
+                    });
+                  }
+                }
+              }
+            }
+            if (byScreen.size > 0) await api.screenPermissions.saveByIntermediary(iid, [...byScreen.values()]);
+          } catch (e) { console.error('Unable to save assigned rights', e); }
+        }
 
         if (s3) {
           const step3 = JSON.parse(s3);

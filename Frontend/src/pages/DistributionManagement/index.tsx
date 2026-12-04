@@ -142,7 +142,7 @@ function FilterIcon({ active }: { active: boolean }) {
 }
 
 function UploadIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v13" /><path d="m7 8 5-5 5 5" /><path d="M5 21h14" /></svg>;
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21V8" /><path d="m7 13 5-5 5 5" /><path d="M5 3h14" /></svg>;
 }
 
 function ViewIcon() {
@@ -508,7 +508,7 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
         <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Distribution Management</h1>
       </div>
 
-      <StatCards total={kpi.total} activeCount={kpi.active} inactiveCount={kpi.inactive} />
+      <StatCards total={kpi.total} activeCount={kpi.active} inactiveCount={kpi.inactive} draftCount={kpi.draft} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
         <div style={{ position: 'relative', width: 290 }}>
@@ -520,13 +520,13 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
             placeholder="Search by Keyword"
             value={keyword}
             onChange={e => setKeyword(e.target.value)}
-            style={{ paddingLeft: 36, fontSize: 13, width: 290, height: 34, borderRadius: 3, borderColor: '#aeb7c2' }}
+            style={{ paddingLeft: 36, fontSize: 13, width: 290, height: 34, borderRadius: 3, borderColor: '#aeb7c2', background: '#f3f6fc' }}
           />
         </div>
 
         <div style={{ flex: 1 }} />
 
-        <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '7px 14px' }} onClick={() => setShowBulkUpload(true)}>
+        <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '7px 14px', background: '#fff', color: '#0B5AA0', border: '1px solid #0B5AA0', borderRadius: 3, fontWeight: 500 }} onClick={() => setShowBulkUpload(true)}>
           <UploadIcon />
           Bulk Upload
         </button>
@@ -589,8 +589,13 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
             <tbody>
               {result.items.length === 0 ? (
                 <tr>
-                  <td colSpan={3 + displayCols.length} style={{ padding: 48, textAlign: 'center', color: '#9ca3af' }}>
-                    No intermediaries found.
+                  <td colSpan={3 + displayCols.length} style={{ padding: ALL_ITEMS.length > 0 && (committed.trim() || Object.keys(appliedFilters).length > 0) ? '90px 12px 110px' : 48, textAlign: 'center', color: '#9ca3af' }}>
+                    {ALL_ITEMS.length > 0 && (committed.trim() || Object.keys(appliedFilters).length > 0) ? (
+                      <div role="status">
+                        <div style={{ fontSize: 22, fontWeight: 600, color: '#111827', marginBottom: 8 }}>No match found !</div>
+                        <div style={{ fontSize: 22, fontWeight: 500, color: '#6b7280' }}>Try adjusting your parameters to view updated results.</div>
+                      </div>
+                    ) : 'No intermediaries found.'}
                   </td>
                 </tr>
               ) : result.items.map((item, idx) => (
