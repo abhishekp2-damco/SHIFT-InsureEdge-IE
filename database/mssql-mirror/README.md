@@ -46,10 +46,24 @@ legacy misspellings, converters, columns with a different meaning) live at the t
 
 ## Conversion status (module by module)
 
-| Module | Status |
+All code builds and the 274 unit tests pass; **nothing has been run against a SQL Server database yet**.
+
+| Area | Status |
 |---|---|
-| Infrastructure (provider, mapping, converters, scripts) | Done, builds; **not yet run against a database** |
-| Auth / Users (`AuthController`, `UsersController`, `ReferenceController`, `UserRepository`) | Converted, untested |
-| Permissions, Clients, Distribution, Quotes & Policies, Claims, Letters/Reports, background jobs | To do — raw SQL still PostgreSQL |
+| Infrastructure (provider, generated mapping, converters, interceptor, sequences, scripts) | Converted |
+| Auth / Users (`AuthController`, `UsersController`, `ReferenceController`, `UserRepository`) | Converted |
+| Helpers: advisory locks, `nextval`, unique/undefined-table errors, producer ID reservation, `State` lookups | Converted (`SqlServerDb.cs`) |
+| Claims (`ClaimsDashboardController`, `ClaimRepository` loss exposures → `ClaimLossExposure`) | Converted |
+| Commission disbursement timer job | Converted |
+| Report Management catalogue (startup seed) | Converted (`Backend/src/InsureEdge.API/Database/005_report_catalog_seed.sql`) |
+| Everything else | Uses EF LINQ only, so it follows the generated mapping |
 | PostGIS rater lookup (`RaterFunctions`, `RpsRaster`) | Stays on PostgreSQL by design |
-| Opt-in PostgreSQL integration tests | To be pointed at SQL Server |
+| Opt-in integration tests (`DashboardPostgresIntegrationTests`, `ProducerReservationApiTests`, `ClaimRegistrationIntegrationTests`) | Still PostgreSQL; point at SQL Server once a server exists |
+
+### Known decisions to revisit
+- Four entities stay as app tables instead of sharing a legacy table already used by another entity:
+  `IntermediaryAddress`, `ProducerAddress` (legacy `IntermediaryProducerAddress`), `ClientOfficeContact` (legacy `Contact`),
+  `IntermediaryScreenPermission` (legacy `ScreenPermissions`).
+- `ClaimAuthority.DateOfAuthorityAssignment` is read as UTC text converted to UTC+05:30 (`LegacyConverters.LegacyTimeZone`) — confirm.
+- Claim lookups (`CauseOfLoss`, `ConsequenceOfLoss`) are app tables seeded from PostgreSQL; the legacy system keeps them in
+  `Configuration`/`ConfigurationValue` (`CAUSEOFLOSS`, `CONSEQUENCEOFLOSS`).
