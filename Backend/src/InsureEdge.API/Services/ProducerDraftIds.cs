@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InsureEdge.API.Services;
 
-// Reservations consume the producer table's existing BIGSERIAL sequence, never a
-// count/max-derived number. Cancelled drafts intentionally leave sequence gaps.
+// Reservations consume a SQL Server sequence (SqlServerDb.ProducerDraftIdSequence), never a
+// count/max-derived number. Cancelled drafts intentionally leave sequence gaps. The legacy Producer.Id
+// is an identity column, so values it has already used are skipped below, and the reserved ID is
+// inserted with IDENTITY_INSERT (DistributionController.CreateProducer).
 public sealed class ProducerDraftIds(InsureEdgeDbContext db, IDataProtectionProvider protection)
 {
     private readonly IDataProtector _protector = protection.CreateProtector("Distribution.ProducerDraftId.v1");
@@ -17,8 +19,7 @@ public sealed class ProducerDraftIds(InsureEdgeDbContext db, IDataProtectionProv
     {
         while (true)
         {
-            var id = await db.Database.SqlQuery<long>(
-                $"SELECT nextval(pg_get_serial_sequence('producer', 'id')) AS \"Value\"").SingleAsync();
+            var id = await db.Database.NextSequenceValueAsync(SqlServerDb.ProducerDraftIdSequence);
             var code = FormatCode(id);
             // Also respect legacy/imported values if they predate the sequence.
             if (await db.Producers.AnyAsync(p => p.Id == id || p.ProducerCode == code)) continue;

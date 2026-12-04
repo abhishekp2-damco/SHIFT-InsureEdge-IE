@@ -961,8 +961,7 @@ public class SubmissionRepository : ISubmissionRepository
 
         // Issuance already runs inside a transaction. A per-client advisory lock prevents two
         // simultaneous issues from allocating the same next sequence.
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock({7_300_000_000L + clientId})");
+        await _db.Database.AcquireTransactionLockAsync($"policy-number:{clientId}");
 
         var existingNumbers = await _db.Policies
             .Where(p => p.ClientId == clientId)

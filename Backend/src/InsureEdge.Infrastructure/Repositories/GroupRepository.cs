@@ -119,8 +119,7 @@ public class GroupRepository : IGroupRepository
 
         // Serialize code allocation per tenant without consuming a value when the
         // Add page is merely opened. The unique index remains the final safeguard.
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtext('insuredge.group_code'), hashtext(CAST({group.ClientId} AS text)))");
+        await _db.Database.AcquireTransactionLockAsync($"group-code:{group.ClientId}");
         var sequence = await GetNextGroupSequenceAsync(group.ClientId);
         group.AssignGeneratedCode(sequence.ToString("D4"));
 

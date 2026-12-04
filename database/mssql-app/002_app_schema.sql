@@ -3,6 +3,14 @@
 -- Run against InsureEdge_App_DEV after InsureEdge_System_DEV and InsureEdge_DEV exist.
 SET NOCOUNT ON;
 GO
+IF OBJECT_ID(N'dbo.[ProducerDraftIdSeq]', N'SO') IS NULL
+    CREATE SEQUENCE [ProducerDraftIdSeq] START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE NO CYCLE;
+GO
+
+IF OBJECT_ID(N'dbo.[WsNumberSeq]', N'SO') IS NULL
+    CREATE SEQUENCE [WsNumberSeq] START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE NO CYCLE;
+GO
+
 IF OBJECT_ID(N'dbo.[CauseOfLoss]', N'U') IS NULL
 BEGIN
 CREATE TABLE [CauseOfLoss] (

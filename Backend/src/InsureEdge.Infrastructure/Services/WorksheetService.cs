@@ -97,7 +97,7 @@ public class WorksheetService(InsureEdgeDbContext db)
         }
         else
         {
-            var seq = await db.Database.SqlQueryRaw<long>("SELECT nextval('ws_number_seq') AS \"Value\"").FirstAsync();
+            var seq = await db.Database.NextSequenceValueAsync(SqlServerDb.WorksheetNumberSequence);
             ws = new ClaimWorksheet
             {
                 ClaimId = claimId,

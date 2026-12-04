@@ -157,6 +157,10 @@ public class InsureEdgeDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // SQL Server sequences in InsureEdge_App_DEV (replace PostgreSQL ws_number_seq and producer_id_seq).
+        modelBuilder.HasSequence<long>(SqlServerDb.WorksheetNumberSequence).StartsAt(1);
+        modelBuilder.HasSequence<long>(SqlServerDb.ProducerDraftIdSequence).StartsAt(1);
+
         modelBuilder.Entity<ReportGroup>(e =>
         {
             e.ToTable("report_group"); e.HasKey(x => x.Id); e.Property(x => x.Name).HasMaxLength(80).IsRequired();

@@ -54,6 +54,9 @@ foreach ($s in $stmts) {
     if (& $isLegacy $t) { $skipped['index'] += 1; continue }
     [void]$sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'$ix' AND object_id = OBJECT_ID(N'dbo.[$t]'))`n    $s`nGO`n")
   }
+  elseif ($s -match '^CREATE SEQUENCE \[([^\]]+)\]') {
+    [void]$sb.AppendLine("IF OBJECT_ID(N'dbo.[$($Matches[1])]', N'SO') IS NULL`n    $s`nGO`n")
+  }
   elseif ($s -match '^ALTER TABLE \[([^\]]+)\]') {
     if (& $isLegacy $Matches[1]) { $skipped['alter'] += 1; continue }
     if ($s -match 'REFERENCES \[([^\]]+)\]' -and (& $isLegacy $Matches[1])) { $skipped['fk'] += 1; continue }

@@ -320,7 +320,7 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
         else
         {
             // Serialize per-client numbering so two concurrent creates cannot receive the same code.
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({clientId})");
+            await db.Database.AcquireTransactionLockAsync($"client-company-code:{clientId}");
             var existingCodes = await db.ClientCompanies
                 .Where(c => c.ClientId == clientId)
                 .Select(c => c.CompanyCode)
@@ -535,7 +535,7 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
         if (requestedCodes.Count > 0)
         {
             var knownCodes = (await db.Database
-                .SqlQueryRaw<string>("SELECT code AS \"Value\" FROM state WHERE country_code = 'US'")
+                .SqlQueryRaw<string>("SELECT Code AS [Value] FROM [State] WHERE CountryCode = N'US'")
                 .ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!requestedCodes.IsSubsetOf(knownCodes))

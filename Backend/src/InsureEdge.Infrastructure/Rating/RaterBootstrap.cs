@@ -135,7 +135,7 @@ public class RaterBootstrap
         var rows = ReadSheet("Statetaxmatrix_v2.xlsx", "Sheet1");
         // GetCountryStates: State entity filtered to CountryCode = "US", Name ASC.
         var usStates = await _db.Database
-            .SqlQuery<StateRow>($"SELECT name AS name, abbreviation AS abbreviation FROM state WHERE country_code = 'US' ORDER BY name ASC")
+            .SqlQuery<StateRow>($"SELECT Name AS name, Abbreviation AS abbreviation FROM [State] WHERE CountryCode = N'US' ORDER BY Name ASC")
             .ToListAsync();
 
         var now = DateTime.UtcNow; // CurrDateTime()

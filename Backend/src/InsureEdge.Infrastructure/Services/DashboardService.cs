@@ -5,7 +5,6 @@ using InsureEdge.Application.Interfaces;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace InsureEdge.Infrastructure.Services;
 
@@ -339,7 +338,7 @@ public sealed class DashboardService(
                 .Select(x => x.ConfigurationJson)
                 .SingleOrDefaultAsync(cancellationToken);
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+        catch (Exception ex) when (ex.IsMissingTable())
         {
             // Widget preferences are optional for viewing. Existing databases may not
             // have the Dashboard migration yet, so return the normal default layout.
@@ -367,7 +366,7 @@ public sealed class DashboardService(
             await db.SaveChangesAsync(cancellationToken);
             return normalized;
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+        catch (Exception ex) when (ex.IsMissingTable())
         {
             throw new InvalidOperationException("Dashboard widget preferences require the Dashboard database migration.", ex);
         }

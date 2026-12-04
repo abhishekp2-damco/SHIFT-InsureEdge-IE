@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace InsureEdge.Infrastructure.Services;
 
@@ -125,7 +124,7 @@ public sealed class ReportManagementService(
                 payees = await db.Payees.AsNoTracking().Where(x => x.ClientId == tenant.ClientId).OrderBy(x => x.BusinessName).ThenBy(x => x.FirstName)
                     .Select(x => new LookupDto(x.Id.ToString(), x.BusinessName ?? ((x.FirstName ?? "") + " " + (x.LastName ?? "")).Trim())).ToListAsync(ct);
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+            catch (Exception ex) when (ex.IsMissingTable())
             {
                 log.LogWarning("Payee lookup is empty because the optional payee table has not been installed.");
             }
@@ -317,7 +316,7 @@ public sealed class ReportManagementService(
             worksheets = await db.Worksheets.AsNoTracking().Include(x => x.Payments).Include(x => x.Reserves).Include(x => x.ApprovedByUser)
                 .Where(x => x.ClientId == tenant.ClientId && claimIds.Contains(x.ClaimId)).ToListAsync(ct);
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+        catch (Exception ex) when (ex.IsMissingTable())
         {
             log.LogWarning("Worksheet financials are omitted because the optional worksheet tables have not been installed.");
         }
@@ -327,7 +326,7 @@ public sealed class ReportManagementService(
             {
                 payees = await db.Payees.AsNoTracking().Include(x => x.BankDetails).Where(x => x.ClientId == tenant.ClientId && x.ClaimId != null && claimIds.Contains(x.ClaimId.Value)).ToListAsync(ct);
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+            catch (Exception ex) when (ex.IsMissingTable())
             {
                 log.LogWarning("Payee rows are omitted because the optional payee tables have not been installed.");
             }

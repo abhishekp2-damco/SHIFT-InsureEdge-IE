@@ -85,7 +85,7 @@ public class DocumentGenerationService : IDocumentGenerationService
             var intermediaryId = policy.IntermediaryId ?? ReadDraftBrokerageFirmId(draft);
             var broker = intermediaryId.HasValue
                 ? await _db.Database.SqlQuery<BrokerRow>(
-                        $"SELECT intermediary_name AS name, intermediary_code AS code FROM intermediary WHERE id = {intermediaryId.Value} AND client_id = {clientId}")
+                        $"SELECT IntermediaryName AS name, IntermediaryCode AS code FROM [Intermediary] WHERE Id = {intermediaryId.Value} AND ClientId = {clientId}")
                     .FirstOrDefaultAsync()
                 : null;
 

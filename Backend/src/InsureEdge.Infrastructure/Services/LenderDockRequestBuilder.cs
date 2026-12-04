@@ -105,7 +105,7 @@ public class LenderDockRequestBuilder
     {
         if (string.IsNullOrWhiteSpace(stateName)) return null;
         var row = (await _db.Database.SqlQuery<StateRow>(
-            $"SELECT name AS \"Name\", abbreviation AS \"Abbreviation\" FROM state WHERE country_code = 'US' AND name = {stateName}")
+            $"SELECT Name AS [Name], Abbreviation AS [Abbreviation] FROM [State] WHERE CountryCode = N'US' AND Name = {stateName}")
             .ToListAsync()).FirstOrDefault();
         return row?.Abbreviation;
     }
