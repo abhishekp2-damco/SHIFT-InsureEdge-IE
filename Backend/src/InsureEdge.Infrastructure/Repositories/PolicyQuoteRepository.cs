@@ -285,48 +285,69 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
         var type = insuredType.ToLower();
         // QA IP-16: one row per policy number, chosen by the same rule as Policy Summary.
         var currentIds = await CurrentRegisterPolicyIdsAsync(clientId, type);
-        var joined = RegisterPolicyAccountQuery(clientId, type)
+        var pairs = await RegisterPolicyAccountQuery(clientId, type)
             .Where(x => currentIds.Contains(x.Policy.Id))
-            .Select(x => new
+            .Select(x => new { x.Policy, x.Account })
+            .ToListAsync();
+
+        // Product and coverage are read for the listed policies in two set-based queries. Per-row subqueries were
+        // very slow on server data: the legacy tables have no index on PolicyId (and the mirror must not add one).
+        // "First" row = lowest Id, as before (the old per-row FirstOrDefault had no order).
+        var products = (await _db.PolicyProducts
+                .Where(pp => currentIds.Contains(pp.PolicyId))
+                .Select(pp => new { pp.Id, pp.PolicyId, ProductName = pp.Product!.ProductName, SubProductName = pp.SubProduct!.SubProductName, pp.State })
+                .ToListAsync())
+            .GroupBy(pp => pp.PolicyId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(pp => pp.Id).First());
+        var coverages = (await _db.PolicyLimitCoverages
+                .Where(c => currentIds.Contains(c.PolicyId))
+                .ToListAsync())
+            .GroupBy(c => c.PolicyId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Id).First());
+
+        var rows = pairs.Select(x =>
+        {
+            var product = products.GetValueOrDefault(x.Policy.Id);
+            return new
             {
                 x.Policy,
                 x.Account,
-                Lob = x.Policy.Products.Select(p => p.Product!.ProductName).FirstOrDefault(),
-                SubProductName = x.Policy.Products.Select(p => p.SubProduct!.SubProductName).FirstOrDefault(),
+                Lob = product?.ProductName,
+                SubProductName = product?.SubProductName,
                 // QP-03: quotes without a product row (e.g. bulk uploads) fall back to the policy's state.
-                ProductState = x.Policy.Products.Select(p => p.State).FirstOrDefault() ?? x.Policy.StateProvince,
-                Coverage = x.Policy.LimitCoverages.FirstOrDefault(),
-            });
+                ProductState = product?.State ?? x.Policy.StateProvince,
+                Coverage = coverages.GetValueOrDefault(x.Policy.Id),
+            };
+        });
 
+        // Filtered and sorted in memory: the listing is not paged, and the insured name is built in C#.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.ToLower();
-            joined = joined.Where(x =>
-                x.Policy.PolicyNumber.ToLower().Contains(s) ||
+            rows = rows.Where(x =>
+                (x.Policy.PolicyNumber ?? "").ToLower().Contains(s) ||
                 InsuredNameLower(x.Account).Contains(s));
         }
         if (!string.IsNullOrWhiteSpace(status))
-            joined = joined.Where(x => x.Policy.PolicyStatus == status);
+            rows = rows.Where(x => string.Equals(x.Policy.PolicyStatus, status, StringComparison.OrdinalIgnoreCase));
 
-        joined = (sortCol, sortDir?.ToLower()) switch
+        rows = (sortCol, sortDir?.ToLower()) switch
         {
-            ("insuredName", "asc") => joined.OrderBy(x => InsuredNameLower(x.Account)),
-            ("insuredName", _) => joined.OrderByDescending(x => InsuredNameLower(x.Account)),
-            ("lob", "asc") => joined.OrderBy(x => x.Lob ?? ""),
-            ("lob", _) => joined.OrderByDescending(x => x.Lob ?? ""),
-            ("premiumAmount", "asc") => joined.OrderBy(x => x.Coverage != null ? x.Coverage.TotalPremiumWithFee : null),
-            ("premiumAmount", _) => joined.OrderByDescending(x => x.Coverage != null ? x.Coverage.TotalPremiumWithFee : null),
-            ("lastUpdated", "asc") => joined.OrderBy(x => x.Policy.UpdatedOn),
-            ("lastUpdated", _) => joined.OrderByDescending(x => x.Policy.UpdatedOn),
-            ("status", "asc") => joined.OrderBy(x => x.Policy.PolicyStatus),
-            ("status", _) => joined.OrderByDescending(x => x.Policy.PolicyStatus),
-            ("id", "asc") => joined.OrderBy(x => x.Policy.PolicyNumber),
-            ("id", _) => joined.OrderByDescending(x => x.Policy.PolicyNumber),
-            (_, "asc") => joined.OrderBy(x => x.Policy.PolicyNumber),
-            _ => joined.OrderByDescending(x => x.Policy.PolicyNumber),
+            ("insuredName", "asc") => rows.OrderBy(x => InsuredNameLower(x.Account)),
+            ("insuredName", _) => rows.OrderByDescending(x => InsuredNameLower(x.Account)),
+            ("lob", "asc") => rows.OrderBy(x => x.Lob ?? ""),
+            ("lob", _) => rows.OrderByDescending(x => x.Lob ?? ""),
+            ("premiumAmount", "asc") => rows.OrderBy(x => x.Coverage?.TotalPremiumWithFee),
+            ("premiumAmount", _) => rows.OrderByDescending(x => x.Coverage?.TotalPremiumWithFee),
+            ("lastUpdated", "asc") => rows.OrderBy(x => x.Policy.UpdatedOn),
+            ("lastUpdated", _) => rows.OrderByDescending(x => x.Policy.UpdatedOn),
+            ("status", "asc") => rows.OrderBy(x => x.Policy.PolicyStatus),
+            ("status", _) => rows.OrderByDescending(x => x.Policy.PolicyStatus),
+            ("id", "asc") => rows.OrderBy(x => x.Policy.PolicyNumber, StringComparer.Ordinal),
+            ("id", _) => rows.OrderByDescending(x => x.Policy.PolicyNumber, StringComparer.Ordinal),
+            (_, "asc") => rows.OrderBy(x => x.Policy.PolicyNumber, StringComparer.Ordinal),
+            _ => rows.OrderByDescending(x => x.Policy.PolicyNumber, StringComparer.Ordinal),
         };
-
-        var rows = await joined.ToListAsync();
 
         return rows.Select(x => new PolicyListItemDto(
             x.Policy.PolicyNumber,
