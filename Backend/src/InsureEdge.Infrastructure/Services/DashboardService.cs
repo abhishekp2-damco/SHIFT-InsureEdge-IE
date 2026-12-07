@@ -41,11 +41,18 @@ public sealed class DashboardService(
     // register (PolicyQuoteRepository.CurrentRegisterPolicyIdsAsync, QA IP-07/IP-16). Endorsements and
     // rewrites add rows with the same policy number and turn the replaced row Inactive, so counting raw
     // rows double-counted policies. The filter spells out PolicyRules.IsCurrentCandidate for SQL.
+    // Same insured type as the Policies page too: the UI only has an Individual Policies register (the business
+    // routes redirect to it), so business policies are not shown anywhere and must not be counted here.
+    private const string RegisterInsuredType = "individual";
+
     private async Task<List<long>> CurrentPolicyIdsAsync(CancellationToken cancellationToken)
     {
         var rows = await ScopedPolicies()
             .Where(p => (p.PolicyType == "POLICY" || p.PolicyStatus == "Bound")
                         && p.PolicyStatus != "Draft" && p.PolicyStatus != "Inactive")
+            .Join(db.Accounts.AsNoTracking().Where(a => a.ClientId == tenant.ClientId
+                      && a.AccountType != null && a.AccountType.ToLower() == RegisterInsuredType),
+                  p => p.AccountId, a => a.Id, (p, a) => p)
             .Select(p => new { p.Id, p.PolicyNumber, p.PolicyStatus })
             .ToListAsync(cancellationToken);
         return rows
