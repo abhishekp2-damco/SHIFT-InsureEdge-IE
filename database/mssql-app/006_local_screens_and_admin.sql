@@ -197,7 +197,10 @@ INSERT INTO [dbo].[ScreenPermissions] (GroupId, ScreenID, ClientID, IsViewPermis
 SELECT @prodGroupId, s.Id, @clientId, g.v, g.c, g.e, 0, g.u, g.d, 0, 0, 0, 1, 0
 FROM (VALUES (N'NEWBUSINESSINDIVIDUAL', 1, 1, 1, 1, 1),   -- 034 (was NBQUOTESSCREEN)
              (N'DIST_VIEWINTERMEDIARY', 1, 0, 0, 0, 0),   -- 035
-             (N'FNOLREGSCREEN',         1, 1, 1, 0, 0))   -- 037
+             (N'FNOLREGSCREEN',         1, 1, 1, 0, 0),   -- 037
+             -- The dashboard's producer widgets (renewal radar, pending cancellations) need DASHBOARD view,
+             -- which the PostgreSQL migrations never granted, so producers got 403 on the whole dashboard.
+             (N'DASHBOARD',             1, 0, 0, 0, 0))
      AS g(code, v, c, e, u, d)
 JOIN [dbo].[AppScreen] s ON s.ScreenCode = g.code AND s.Id >= 1000
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[ScreenPermissions] p WHERE p.GroupId = @prodGroupId AND p.ScreenID = s.Id);

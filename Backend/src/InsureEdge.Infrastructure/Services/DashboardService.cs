@@ -21,8 +21,6 @@ public sealed class DashboardService(
         "RENEWAL", "RENEWALINDIVIDUAL", "RENEWALBUSINESS"
     ];
 
-    private static readonly string[] PolicyTypes = ["POLICY", "POLICIESINDIVIDUAL", "POLICIESBUSINESS"];
-    private static readonly string[] RenewalRadarPolicyTypes = ["POLICIESINDIVIDUAL", "POLICIESBUSINESS"];
     private static readonly string[] WidgetKeys =
     [
         "quoteKpis", "producerKpis", "policyKpis", "coverageKpis", "writtenPremium",
@@ -39,6 +37,23 @@ public sealed class DashboardService(
             : query.Where(p => p.ProducerId == tenant.ProducerId.Value);
     }
 
+    // One row per policy: the current version of every policy number, chosen exactly like the Policies
+    // register (PolicyQuoteRepository.CurrentRegisterPolicyIdsAsync, QA IP-07/IP-16). Endorsements and
+    // rewrites add rows with the same policy number and turn the replaced row Inactive, so counting raw
+    // rows double-counted policies. The filter spells out PolicyRules.IsCurrentCandidate for SQL.
+    private async Task<List<long>> CurrentPolicyIdsAsync(CancellationToken cancellationToken)
+    {
+        var rows = await ScopedPolicies()
+            .Where(p => (p.PolicyType == "POLICY" || p.PolicyStatus == "Bound")
+                        && p.PolicyStatus != "Draft" && p.PolicyStatus != "Inactive")
+            .Select(p => new { p.Id, p.PolicyNumber, p.PolicyStatus })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.PolicyNumber)
+            .Select(g => InsureEdge.Application.Services.PolicyRules.PickCurrent(g, r => r.PolicyStatus, r => r.Id)!.Id)
+            .ToList();
+    }
+
     public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -46,7 +61,10 @@ public sealed class DashboardService(
         var policies = ScopedPolicies();
         var quotes = policies.Where(p => p.PolicyType != null &&
             (p.PolicyType.ToUpper() == "NEWBUSINESS" || p.PolicyType.ToUpper() == "NEWBUSINESSINDIVIDUAL" || p.PolicyType.ToUpper() == "NEWBUSINESSBUSINESS"));
-        var issuedPolicies = policies.Where(p => p.PolicyType != null && PolicyTypes.Contains(p.PolicyType.ToUpper()));
+        // Same set the Policies register shows (issued policies and bound quotes, current version only),
+        // so the dashboard tiles match the Policies page.
+        var currentIds = await CurrentPolicyIdsAsync(cancellationToken);
+        var issuedPolicies = policies.Where(p => currentIds.Contains(p.Id));
 
         var quoteKpis = await quotes.GroupBy(_ => 1).Select(g => new DashboardKpisDto(
                 g.Count(),
@@ -243,10 +261,13 @@ public sealed class DashboardService(
         var end = today.AddDays(60);
         var page = Math.Max(1, input.Page);
         var pageSize = NormalizePageSize(input.PageSize);
+        // Issued policies carry PolicyType "POLICY"; the old POLICIESINDIVIDUAL/POLICIESBUSINESS filter never
+        // matched them, so the radar was always empty. Use the current version of each policy instead.
+        var currentIds = await CurrentPolicyIdsAsync(cancellationToken);
         var query =
             from policy in ScopedPolicies()
-            where policy.PolicyType != null && RenewalRadarPolicyTypes.Contains(policy.PolicyType.ToUpper()) &&
-                  policy.PolicyStatus != null && policy.PolicyStatus.ToUpper() == "ACTIVE" && policy.DoNotRenew == false &&
+            where currentIds.Contains(policy.Id) &&
+                  policy.PolicyStatus != null && policy.PolicyStatus.ToUpper() == "ACTIVE" && policy.DoNotRenew != true && // NULL = not marked Do Not Renew
                   policy.ExpiryDate.HasValue && policy.ExpiryDate.Value >= today && policy.ExpiryDate.Value <= end
             join accountRow in db.Accounts.AsNoTracking().Where(a => a.ClientId == tenant.ClientId) on policy.AccountId equals accountRow.Id into accounts
             from account in accounts.DefaultIfEmpty()
@@ -293,8 +314,12 @@ public sealed class DashboardService(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var page = Math.Max(1, input.Page);
         var pageSize = NormalizePageSize(input.PageSize);
+        // Only the current version of each policy: a version replaced by an endorsement keeps its old unpaid
+        // instalments, which are not failed payments.
+        var currentIds = await CurrentPolicyIdsAsync(cancellationToken);
         var query =
             from policy in ScopedPolicies()
+            where currentIds.Contains(policy.Id)
             join premium in db.PolicyPremiums.AsNoTracking().Where(p => p.ClientId == tenant.ClientId) on policy.Id equals premium.PolicyId
             join payment in db.PolicyPaymentTransactions.AsNoTracking().Where(p => p.ClientId == tenant.ClientId) on premium.Id equals payment.PolicyPremiumId
             where payment.DueDate <= today && payment.IsPaid != true && (payment.TransactionStatus == null || payment.TransactionStatus.ToUpper() != "SUCCESS")
