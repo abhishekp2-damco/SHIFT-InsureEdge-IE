@@ -636,7 +636,7 @@ CREATE TABLE [GeneratedReport] (
     [StoredFileId] bigint NOT NULL,
     [RowCount] int NOT NULL,
     CONSTRAINT [PK_GeneratedReport] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_GeneratedReport_ReportCard_CardId] FOREIGN KEY ([CardId]) REFERENCES [ReportCard] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_GeneratedReport_ReportCard_CardId] FOREIGN KEY ([CardId]) REFERENCES [ReportCard] ([Id]),
     CONSTRAINT [FK_GeneratedReport_ReportDefinition_DefinitionId] FOREIGN KEY ([DefinitionId]) REFERENCES [ReportDefinition] ([Id]) ON DELETE SET NULL,
     CONSTRAINT [FK_GeneratedReport_StoredReportFile_StoredFileId] FOREIGN KEY ([StoredFileId]) REFERENCES [StoredReportFile] ([Id]) ON DELETE CASCADE
 );
@@ -1644,25 +1644,32 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_User_App_ProducerId' 
     CREATE INDEX [IX_User_App_ProducerId] ON [User_App] ([ProducerId]);
 GO
 
-ALTER TABLE [ClaimTaskAuditLog] ADD CONSTRAINT [FK_ClaimTaskAuditLog_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE SET NULL;
+IF OBJECT_ID(N'dbo.[FK_ClaimTaskAuditLog_User_App_UserId]') IS NULL
+    ALTER TABLE [ClaimTaskAuditLog] ADD CONSTRAINT [FK_ClaimTaskAuditLog_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE SET NULL;
 GO
 
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [User_App] ([Id]);
+IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_ApprovedBy]') IS NULL
+    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [User_App] ([Id]);
 GO
 
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [User_App] ([Id]);
+IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_CreatedBy]') IS NULL
+    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [User_App] ([Id]);
 GO
 
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_EscalatedTo] FOREIGN KEY ([EscalatedTo]) REFERENCES [User_App] ([Id]);
+IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_EscalatedTo]') IS NULL
+    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_EscalatedTo] FOREIGN KEY ([EscalatedTo]) REFERENCES [User_App] ([Id]);
 GO
 
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [User_App] ([Id]);
+IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_UpdatedBy]') IS NULL
+    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [User_App] ([Id]);
 GO
 
-ALTER TABLE [DashboardPreference] ADD CONSTRAINT [FK_DashboardPreference_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE CASCADE;
+IF OBJECT_ID(N'dbo.[FK_DashboardPreference_User_App_UserId]') IS NULL
+    ALTER TABLE [DashboardPreference] ADD CONSTRAINT [FK_DashboardPreference_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE CASCADE;
 GO
 
-ALTER TABLE [Insured] ADD CONSTRAINT [FK_Insured_Policy_App_PolicyId] FOREIGN KEY ([PolicyId]) REFERENCES [Policy_App] ([Id]);
+IF OBJECT_ID(N'dbo.[FK_Insured_Policy_App_PolicyId]') IS NULL
+    ALTER TABLE [Insured] ADD CONSTRAINT [FK_Insured_Policy_App_PolicyId] FOREIGN KEY ([PolicyId]) REFERENCES [Policy_App] ([Id]);
 GO
 
 

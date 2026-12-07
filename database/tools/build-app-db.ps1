@@ -60,7 +60,10 @@ foreach ($s in $stmts) {
   elseif ($s -match '^ALTER TABLE \[([^\]]+)\]') {
     if (& $isLegacy $Matches[1]) { $skipped['alter'] += 1; continue }
     if ($s -match 'REFERENCES \[([^\]]+)\]' -and (& $isLegacy $Matches[1])) { $skipped['fk'] += 1; continue }
-    [void]$sb.AppendLine("$s`nGO`n")
+    # idempotent: skip constraints that already exist (the setup script is re-runnable)
+    if ($s -match 'ADD CONSTRAINT \[([^\]]+)\]') {
+      [void]$sb.AppendLine("IF OBJECT_ID(N'dbo.[$($Matches[1])]') IS NULL`n    $s`nGO`n")
+    } else { [void]$sb.AppendLine("$s`nGO`n") }
   }
   else { throw "Unhandled statement in ef-create.sql:`n$($s.Substring(0, [math]::Min(200, $s.Length)))" }
 }
@@ -77,8 +80,8 @@ foreach ($s in $stmts | Where-Object { $_ -match '^CREATE TABLE \[([^\]]+_App)\]
   $t = [regex]::Match($s, '^CREATE TABLE \[([^\]]+)\]').Groups[1].Value
   $base = $t -replace '_App$', ''; if (-not (& $isLegacy $base)) { continue }
   $pk = [regex]::Match($s, 'PRIMARY KEY \(\[([^\]]+)\]\)').Groups[1].Value
-  $fk = [regex]::Match($s, "FOREIGN KEY \(\[$([regex]::Escape($pk))\]\) REFERENCES \[[^\]]+\] \(\[([^\]]+)\]\)")
-  $legacyKey = if ($fk.Success) { $fk.Groups[1].Value } else { $pk }
+  # EF table splitting gives the companion's key the same column name as the legacy table's key.
+  $legacyKey = $pk
   $cols = @($pk); $vals = @("l.[$legacyKey]")
   foreach ($m in [regex]::Matches($s, '(?m)^\s+\[([^\]]+)\] ([a-z0-9]+(?:\([^)]*\))?) NOT NULL')) {
     $c = $m.Groups[1].Value; $type = $m.Groups[2].Value

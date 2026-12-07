@@ -1,5 +1,5 @@
 ﻿# Proves the local InsureEdge_DEV / InsureEdge_System_DEV are structurally identical to the legacy server.
-# Compares catalogue metadata (read-only on both sides): tables, columns (type, length, precision, scale,
+# Compares catalogue metadata (read-only on both sides): tables, columns (position in column order, type, length, precision, scale,
 # nullability, identity, collation, computed), primary/unique keys, foreign keys, indexes, default and check
 # constraints, and the text of views, procedures and functions. Exit code 0 = identical.
 . "$PSScriptRoot\db-common.ps1"
@@ -7,7 +7,7 @@
 $metadataSql = @'
 SELECT 'TABLE' k, (s.name COLLATE DATABASE_DEFAULT) + '.' + (t.name COLLATE DATABASE_DEFAULT) v FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE t.is_ms_shipped = 0
 UNION ALL
-SELECT 'COLUMN', (s.name COLLATE DATABASE_DEFAULT) + '.' + (t.name COLLATE DATABASE_DEFAULT) + '.' + (c.name COLLATE DATABASE_DEFAULT) + ' #' + CAST(c.column_id AS varchar) + ' ' + (ty.name COLLATE DATABASE_DEFAULT)
+SELECT 'COLUMN', (s.name COLLATE DATABASE_DEFAULT) + '.' + (t.name COLLATE DATABASE_DEFAULT) + '.' + (c.name COLLATE DATABASE_DEFAULT) + ' #' + CAST(ROW_NUMBER() OVER (PARTITION BY c.object_id ORDER BY c.column_id) AS varchar) + ' ' + (ty.name COLLATE DATABASE_DEFAULT)
      + '(' + CAST(c.max_length AS varchar) + ',' + CAST(c.precision AS varchar) + ',' + CAST(c.scale AS varchar) + ')'
      + CASE WHEN c.is_nullable = 1 THEN ' NULL' ELSE ' NOT NULL' END + CASE WHEN c.is_identity = 1 THEN ' IDENTITY' ELSE '' END
      + CASE WHEN c.is_computed = 1 THEN ' COMPUTED' ELSE '' END + ' ' + ISNULL((c.collation_name COLLATE DATABASE_DEFAULT), '')

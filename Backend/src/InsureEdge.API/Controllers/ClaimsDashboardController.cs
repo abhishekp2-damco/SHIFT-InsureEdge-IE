@@ -156,10 +156,10 @@ public class ClaimsDashboardController(InsureEdgeDbContext dbContext, ICurrentTe
     {
         var row = await GetConnection().QueryFirstAsync(
             @"SELECT COUNT(*) AS total,
-                     SUM(CASE WHEN AssignedTo IS NULL     THEN 1 ELSE 0 END) AS unassigned,
-                     SUM(CASE WHEN Status = N'OPEN'       THEN 1 ELSE 0 END) AS [open],
-                     SUM(CASE WHEN Status = N'PENDING'    THEN 1 ELSE 0 END) AS pending,
-                     SUM(CASE WHEN Status = N'REFERRED'   THEN 1 ELSE 0 END) AS referred
+                     ISNULL(SUM(CASE WHEN AssignedTo IS NULL     THEN 1 ELSE 0 END), 0) AS unassigned,
+                     ISNULL(SUM(CASE WHEN Status = N'OPEN'       THEN 1 ELSE 0 END), 0) AS [open],
+                     ISNULL(SUM(CASE WHEN Status = N'PENDING'    THEN 1 ELSE 0 END), 0) AS pending,
+                     ISNULL(SUM(CASE WHEN Status = N'REFERRED'   THEN 1 ELSE 0 END), 0) AS referred
               FROM [Claim]
               WHERE ClientId = @clientId AND Status <> N'DRAFT'",
             new { clientId = tenant.ClientId });

@@ -159,8 +159,8 @@ WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Policy_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
 INSERT INTO [dbo].[Policy_Extended_App] ([PolicyId], [ClientId], [CreatedOn])
-SELECT l.[Id], 0, SYSUTCDATETIME() FROM [dbo].[Policy_Extended] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Policy_Extended_App] AS a WHERE a.[PolicyId] = l.[Id]);
+SELECT l.[PolicyId], 0, SYSUTCDATETIME() FROM [dbo].[Policy_Extended] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Policy_Extended_App] AS a WHERE a.[PolicyId] = l.[PolicyId]);
 GO
 
 INSERT INTO [dbo].[PolicyAccounts_App] ([Id], [ClientId])
@@ -204,8 +204,8 @@ WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PolicyPaymentTransaction_App] AS a WHERE 
 GO
 
 INSERT INTO [dbo].[PolicyPaymentTransaction_Extended_App] ([PolicyPaymentTransactionId], [ClientId])
-SELECT l.[Id], 0 FROM [dbo].[PolicyPaymentTransaction_Extended] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PolicyPaymentTransaction_Extended_App] AS a WHERE a.[PolicyPaymentTransactionId] = l.[Id]);
+SELECT l.[PolicyPaymentTransactionId], 0 FROM [dbo].[PolicyPaymentTransaction_Extended] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PolicyPaymentTransaction_Extended_App] AS a WHERE a.[PolicyPaymentTransactionId] = l.[PolicyPaymentTransactionId]);
 GO
 
 INSERT INTO [dbo].[PolicyCommission_App] ([Id], [ClientId])

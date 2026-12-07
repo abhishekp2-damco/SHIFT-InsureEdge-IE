@@ -25,12 +25,16 @@ foreach ($db in 'InsureEdge_System_DEV', 'InsureEdge_DEV') {
     if ($db -eq 'InsureEdge_DEV') {
         [void](Invoke-Sql (Get-LocalConnectionString $db) "IF USER_ID(N'jitendrak@damcogroup') IS NULL CREATE USER [jitendrak@damcogroup] WITHOUT LOGIN;")
     }
-    & $SqlPackage /Action:Publish /SourceFile:"$PSScriptRoot\dacpac\$db.dacpac" /TargetConnectionString:(Get-LocalConnectionString $db) `
+    $target = Get-LocalConnectionString $db
+    & $SqlPackage /Action:Publish /SourceFile:"$PSScriptRoot\dacpac\$db.dacpac" "/TargetConnectionString:$target" `
         /p:ExcludeObjectTypes="Users;Logins;RoleMembership;Permissions;ServerRoleMembership;ServerRoles;Credentials;DatabaseScopedCredentials" `
         /p:BlockOnPossibleDataLoss=true /p:DropObjectsNotInSource=false /p:VerifyDeployment=false /p:ScriptDatabaseOptions=true `
         /p:IgnorePermissions=true /p:IgnoreUserSettingsObjects=true 2>&1 | Select-Object -Last 3 | ForEach-Object { "  $_" }
     if ($LASTEXITCODE -ne 0) { throw "Publishing $db failed." }
 }
+
+Write-Host '== 1b. Align view text and generated constraint names with the server'
+& "$PSScriptRoot\align-mirror.ps1"
 
 Write-Host '== 2. InsureEdge_App_DEV'
 if ((Invoke-Sql $master "SELECT COUNT(*) FROM sys.databases WHERE name = N'InsureEdge_App_DEV'" -Scalar) -eq 0) {

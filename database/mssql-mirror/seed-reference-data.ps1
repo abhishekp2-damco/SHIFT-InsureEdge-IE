@@ -11,7 +11,7 @@ param(
 # Parents before children. Tables whose foreign keys point at data we do not copy are reported and skipped.
 $legacyReference = [ordered]@{
     InsureEdge_System_DEV = @('Country', 'State', 'Module', 'AppScreen', 'Product', 'InsuranceProduct')
-    InsureEdge_DEV        = @('CauseOfLossGroup', 'CauseOfLossDescription', 'CauseOfLossGroupDescription',
+    InsureEdge_DEV        = @('ClaimCoverage', 'CauseOfLossGroup', 'CauseOfLossDescription', 'CauseOfLossGroupDescription',
                               'Configuration', 'ConfigurationValue', 'PolicyDropdownConfiguration',
                               'HBRater_ExcessFloodCoverage', 'HBRater_HRHexzone', 'HBRater_LRHexzones',
                               'HBRater_RatingWildfire', 'HBRater_StateTaxSheet',
@@ -69,6 +69,6 @@ else {
         }
         if ($hasIdentity) { [void]$sb.AppendLine("SET IDENTITY_INSERT [dbo].[$t] OFF;") }
         [void](Invoke-Sql $app $sb.ToString())
-        Write-Host "  $t: $($rows.Count) rows from $pg"
+        Write-Host "  ${t}: $($rows.Count) rows from $pg"
     }
 }

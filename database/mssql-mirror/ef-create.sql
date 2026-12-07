@@ -1149,7 +1149,7 @@ CREATE TABLE [GeneratedReport] (
     [StoredFileId] bigint NOT NULL,
     [RowCount] int NOT NULL,
     CONSTRAINT [PK_GeneratedReport] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_GeneratedReport_ReportCard_CardId] FOREIGN KEY ([CardId]) REFERENCES [ReportCard] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_GeneratedReport_ReportCard_CardId] FOREIGN KEY ([CardId]) REFERENCES [ReportCard] ([Id]),
     CONSTRAINT [FK_GeneratedReport_ReportDefinition_DefinitionId] FOREIGN KEY ([DefinitionId]) REFERENCES [ReportDefinition] ([Id]) ON DELETE SET NULL,
     CONSTRAINT [FK_GeneratedReport_StoredReportFile_StoredFileId] FOREIGN KEY ([StoredFileId]) REFERENCES [StoredReportFile] ([Id]) ON DELETE CASCADE
 );

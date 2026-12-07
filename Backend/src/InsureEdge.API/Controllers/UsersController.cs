@@ -148,8 +148,8 @@ public class UsersController(
 
         var kpi = await conn.QuerySingleAsync<UserKpiResult>(
             $@"SELECT COUNT(*) AS Total,
-                   SUM(CASE WHEN {StatusExpr} = N'Active'   THEN 1 ELSE 0 END) AS Active,
-                   SUM(CASE WHEN {StatusExpr} = N'Inactive' THEN 1 ELSE 0 END) AS Inactive
+                   ISNULL(SUM(CASE WHEN {StatusExpr} = N'Active'   THEN 1 ELSE 0 END), 0) AS Active,
+                   ISNULL(SUM(CASE WHEN {StatusExpr} = N'Inactive' THEN 1 ELSE 0 END), 0) AS Inactive
             FROM [User] u LEFT JOIN [User_App] ua ON ua.Id = u.Id
             WHERE {ManagedFilter}");
 

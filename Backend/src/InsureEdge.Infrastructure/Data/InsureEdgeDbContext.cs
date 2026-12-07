@@ -17,10 +17,11 @@ public class InsureEdgeDbContext : DbContext
         // relationships cannot be database constraints. EF still enforces them in the model.
         // Likewise, unique indexes declared for PostgreSQL may now span a legacy table and its companion;
         // the legacy tables' indexes are owned by the mirror, so these are model-only.
+        // Logged at Debug: these are expected by design, not failures.
         optionsBuilder.ConfigureWarnings(w => w.Log(
-            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.ForeignKeyPropertiesMappedToUnrelatedTables,
-            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.IndexPropertiesMappedToNonOverlappingTables,
-            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.AllIndexPropertiesNotToMappedToAnyTable));
+            (Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.ForeignKeyPropertiesMappedToUnrelatedTables, Microsoft.Extensions.Logging.LogLevel.Debug),
+            (Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.IndexPropertiesMappedToNonOverlappingTables, Microsoft.Extensions.Logging.LogLevel.Debug),
+            (Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.AllIndexPropertiesNotToMappedToAnyTable, Microsoft.Extensions.Logging.LogLevel.Debug)));
     }
 
     // â”€â”€ User Groups â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -207,7 +208,10 @@ public class InsureEdgeDbContext : DbContext
         {
             e.ToTable("generated_report"); e.HasKey(x => x.Id); e.HasIndex(x => new { x.ClientId, x.CardId, x.CreatedOn });
             e.HasOne(x => x.Definition).WithMany().HasForeignKey(x => x.DefinitionId).OnDelete(DeleteBehavior.SetNull);
-            e.HasOne(x => x.Card).WithMany().HasForeignKey(x => x.CardId); e.HasOne(x => x.StoredFile).WithMany().HasForeignKey(x => x.StoredFileId);
+            // NoAction: SQL Server rejects two cascade paths from ReportCard (directly, and via ReportDefinition).
+            // Cards are seeded catalogue rows and are never deleted by the app.
+            e.HasOne(x => x.Card).WithMany().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.StoredFile).WithMany().HasForeignKey(x => x.StoredFileId);
         });
         modelBuilder.Entity<ReportRecentActivity>(e =>
         {
