@@ -9,15 +9,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 //   ModelDump mssql-script <out.sql> builds the SQL Server model and writes EF's full CREATE script
 //   ModelDump seed-admin             creates a local client + admin user through the app's DbContext
 //                                    (connects; reads APP_DB_CONNECTION, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)
-//   ModelDump hash-password          prints a BCrypt hash of HASH_PASSWORD (the app's login hash format)
 var mode = args.ElementAtOrDefault(0) ?? "json";
-
-if (mode == "hash-password")
-{
-    var plain = Environment.GetEnvironmentVariable("HASH_PASSWORD") ?? throw new InvalidOperationException("Set HASH_PASSWORD.");
-    Console.WriteLine(BCrypt.Net.BCrypt.HashPassword(plain));
-    return;
-}
 
 if (mode == "seed-admin")
 {

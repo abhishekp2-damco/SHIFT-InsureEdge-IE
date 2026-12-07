@@ -46,28 +46,11 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 // SQL Server: the app connects to InsureEdge_App_DEV, which holds the app-only and companion tables plus
 // synonyms for every table in the mirrored InsureEdge_DEV / InsureEdge_System_DEV databases
 // (see database/mssql-app and LegacyModelMapping.g.cs).
-// LEGACY_READ_ONLY=true: connected to InsureEdge_App_LIVE, whose legacy tables point at the OutSystems server
-// (database/mssql-live). Saves that would change legacy data are refused, jobs and startup steps that write
-// legacy data are skipped, and companion rows are kept in step with the server (LEGACY_SYNC_MINUTES, default 5).
-var legacyReadOnly = string.Equals(builder.Configuration["LEGACY_READ_ONLY"], "true", StringComparison.OrdinalIgnoreCase);
-var legacyReadOnlyGuard = legacyReadOnly ? new LegacyReadOnlyInterceptor() : null;
 builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
-{
     opts.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")
             ?? builder.Configuration["DATABASE_URL"]
-            ?? throw new InvalidOperationException("No connection string configured."));
-    if (legacyReadOnlyGuard != null) opts.AddInterceptors(legacyReadOnlyGuard);
-    opts.AddInterceptors(new LegacyRequiredDefaultsInterceptor(), new LegacyLengthGuardInterceptor());
-});
-if (legacyReadOnly)
-{
-    var syncMinutes = int.TryParse(builder.Configuration["LEGACY_SYNC_MINUTES"], out var m) ? m : 5;
-    if (syncMinutes > 0)
-        builder.Services.AddHostedService(sp => new LegacyCompanionSyncHostedService(
-            sp.GetRequiredService<IServiceScopeFactory>(),
-            sp.GetRequiredService<ILogger<LegacyCompanionSyncHostedService>>(),
-            TimeSpan.FromMinutes(syncMinutes)));
-}
+            ?? throw new InvalidOperationException("No connection string configured."))
+        .AddInterceptors(new LegacyRequiredDefaultsInterceptor(), new LegacyLengthGuardInterceptor()));
 
 // --- Auth (Cookie / ADR-002) ---
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -121,8 +104,7 @@ builder.Services.AddScoped<IReportManagementService, ReportManagementService>();
 
 // --- Background Jobs (Timer equivalent to OutSystems BPT) ---
 builder.Services.AddScoped<AutoRenewalTimerJob>();
-// Read-only mode: the renewal and commission payout jobs write legacy policy/commission rows, so they don't run.
-if (!legacyReadOnly) builder.Services.AddHostedService<AutoRenewalHostedService>();
+builder.Services.AddHostedService<AutoRenewalHostedService>();
 
 // DisburseCloud: monthly intermediary commission payout (ported from OutSystems
 // IntermediaryCommissionDisburseCloud). See Backend/db/042_intermediary_disbursement.sql.
@@ -131,8 +113,7 @@ builder.Services.AddScoped<InsureEdge.Application.Interfaces.IDisburseCloudClien
 builder.Services.AddScoped<InsureEdge.Infrastructure.BackgroundJobs.IntermediaryCommissionDisburseTimerJob>();
 builder.Services.AddScoped<InsureEdge.Infrastructure.BackgroundJobs.IIntermediaryCommissionDisburseTimerJob>(
     services => services.GetRequiredService<InsureEdge.Infrastructure.BackgroundJobs.IntermediaryCommissionDisburseTimerJob>());
-if (!legacyReadOnly)
-    builder.Services.AddHostedService<InsureEdge.Infrastructure.BackgroundJobs.IntermediaryCommissionDisburseHostedService>();
+builder.Services.AddHostedService<InsureEdge.Infrastructure.BackgroundJobs.IntermediaryCommissionDisburseHostedService>();
 builder.Services.AddHostedService<InsureEdge.Infrastructure.BackgroundJobs.ReportScheduleHostedService>();
 
 // LenderDock: mortgagee bill/coverage notifications for Endorsement, Cancellation, and
@@ -206,20 +187,6 @@ app.UseExceptionHandler(errApp => errApp.Run(async ctx =>
 {
     var ex = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
     var log = ctx.RequestServices.GetRequiredService<ILogger<Program>>();
-    // Read-only mode: a refused change (by the save guard, or SQL Server's permission check on a legacy object,
-    // error 229/230) is reported as 403 with a clear message instead of a 500.
-    for (var e = ex; e != null; e = e.InnerException)
-    {
-        if (e is LegacyReadOnlyException
-            || (legacyReadOnly && e is Microsoft.Data.SqlClient.SqlException sqlEx && sqlEx.Number is 229 or 230))
-        {
-            log.LogWarning("Read-only mode refused {Method} {Path}: {Message}", ctx.Request.Method, ctx.Request.Path, e.Message);
-            ctx.Response.StatusCode = 403;
-            ctx.Response.ContentType = "application/json";
-            await ctx.Response.WriteAsJsonAsync(new { error = LegacyReadOnlyException.UserMessage, message = LegacyReadOnlyException.UserMessage });
-            return;
-        }
-    }
     log.LogError(ex, "Unhandled exception on {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
     ctx.Response.StatusCode  = 500;
     ctx.Response.ContentType = "application/json";
@@ -238,7 +205,7 @@ app.MapControllers();
 // set directly in the DB (e.g. for a real deployment) is left alone.
 var plumsailProcessId = app.Configuration["PLUMSAIL_PROCESS_ID"];
 var plumsailUserId = app.Configuration["PLUMSAIL_USER_ID"];
-if (!legacyReadOnly && !string.IsNullOrWhiteSpace(plumsailProcessId) && !string.IsNullOrWhiteSpace(plumsailUserId))
+if (!string.IsNullOrWhiteSpace(plumsailProcessId) && !string.IsNullOrWhiteSpace(plumsailUserId))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<InsureEdgeDbContext>();
@@ -262,8 +229,6 @@ if (Directory.Exists(templateSrc))
         File.Copy(file, Path.Combine(templateDst, Path.GetFileName(file)), overwrite: true);
 }
 
-// The rater bootstrap seeds legacy HBRater_* tables; in read-only mode they are the server's and are left alone.
-if (!legacyReadOnly)
 using (var scope = app.Services.CreateScope())
 {
     var raterBootstrap = scope.ServiceProvider.GetRequiredService<InsureEdge.Infrastructure.Rating.RaterBootstrap>();
