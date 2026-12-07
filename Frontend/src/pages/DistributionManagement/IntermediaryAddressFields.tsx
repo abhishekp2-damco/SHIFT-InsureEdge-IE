@@ -14,11 +14,12 @@ const fieldMap: Record<AddressFieldName, keyof IntermediaryAddressValue> = {
 };
 
 // Distribution adapter: persistence and field names remain owned by the caller.
-export function IntermediaryAddressFields({ value, errors = {}, onChange, disabled = false }: {
+export function IntermediaryAddressFields({ value, errors = {}, onChange, disabled = false, coordinatesReadOnly = true }: {
   value: IntermediaryAddressValue;
   errors?: Record<string, string>;
   onChange: <K extends keyof IntermediaryAddressValue>(field: K, nextValue: IntermediaryAddressValue[K]) => void;
   disabled?: boolean;
+  coordinatesReadOnly?: boolean;
 }) {
   const sharedValue: AddressFieldsValue = {
     googleSearch: value.googleSearch, enterManually: value.enterManually,
@@ -31,6 +32,7 @@ export function IntermediaryAddressFields({ value, errors = {}, onChange, disabl
     countryOptions={toSelectOptions(INTERMEDIARY_COUNTRIES, value.addrCountry)}
     stateOptions={includeLegacyValue(jurisdictionOptions(value.addrCountry), value.addrState).map(option => ({ value: option, label: option }))}
     disabled={disabled}
+    coordinatesReadOnly={coordinatesReadOnly}
     googlePlaceholder=""
     // QA §2 country-dependent rules: Canada → Province / Postal Code, County hidden.
     showCounty={value.addrCountry !== CANADA}

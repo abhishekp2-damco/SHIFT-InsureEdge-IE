@@ -983,7 +983,7 @@ export function GoogleAddressAutocomplete({ onSelect, disabled = false, clearTok
         onChange={e => handleChange(e.target.value)}
         placeholder={apiStatus === 'ready' ? (placeholder ?? '') : ''}
         autoComplete="off"
-        disabled={disabled || apiStatus === 'error'}
+        disabled={disabled}
         style={{ width: '100%', boxSizing: 'border-box' }}
       />
       {open && suggestions.length > 0 && (

@@ -15,10 +15,11 @@ interface Props {
   disabled?: boolean
   clearable?: boolean
   appearance?: 'default' | 'user-reference'
+  emptyText?: string
 }
 
 export default function SearchableSelect({
-  options, value, onChange, resetKey, placeholder = 'Select...', disabled, clearable = false, appearance = 'default',
+  options, value, onChange, resetKey, placeholder = 'Select...', disabled, clearable = false, appearance = 'default', emptyText,
 }: Props) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -109,7 +110,7 @@ export default function SearchableSelect({
             style={{ display: 'flex', flexDirection: 'column', maxHeight: 192, overflowY: 'auto' }}
           >
             {filtered.length === 0 && (
-              <p className="px-3 py-3 text-xs text-gray-400 text-center">{search.trim() && options.length > 0 ? 'No match found !' : 'No Data Available'}</p>
+              <p className="px-3 py-3 text-xs text-gray-400 text-center">{search.trim() && options.length > 0 ? 'No match found !' : (emptyText ?? 'No Data Available')}</p>
             )}
             {filtered.map(o => (
               <button

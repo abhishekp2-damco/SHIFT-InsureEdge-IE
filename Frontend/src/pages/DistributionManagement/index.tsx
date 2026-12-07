@@ -453,8 +453,9 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
   }
 
   function clearColFilter() {
-    if (filterTab === 'condition') setCond(EMPTY_COND);
-    else setVPending([]);
+    if (filterCol) { const n = { ...appliedFilters }; delete n[filterCol]; setAppliedFilters(n); setCurPage(1); }
+    setCond(EMPTY_COND);
+    closeColFilter();
   }
 
 

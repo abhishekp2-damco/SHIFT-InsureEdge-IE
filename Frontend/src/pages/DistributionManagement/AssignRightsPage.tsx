@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { distributionApi as api } from '../../api/distribution';
 import { NoMatchFound } from '../../components/ui/SearchBits';
+import WizardShell from './WizardShell';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -159,9 +160,11 @@ export function initModules(): ModuleRow[] {
 
 function applyFeaturePerm(f: FeatureState, perm: Perm, checked: boolean): FeatureState {
   const newPerms = { ...f.perms, [perm]: checked };
-  if (checked && MODIFICATION_PERMS.includes(perm)) newPerms.view = true;
+  if (checked && perm !== 'view') newPerms.view = true;
   return { ...f, perms: newPerms };
 }
+
+const modHasOther = (m: ModuleRow) => m.subGroups.some(sg => sg.features.some(f => ALL_PERMS.some(p => p !== 'view' && f.perms[p])));
 
 function applyPermChange(mod: ModuleRow, sgId: string, fId: string, perm: Perm, checked: boolean): ModuleRow {
   const subGroups = mod.subGroups.map(sg =>
@@ -169,8 +172,9 @@ function applyPermChange(mod: ModuleRow, sgId: string, fId: string, perm: Perm, 
   );
   const allFeatures = subGroups.flatMap(sg => sg.features);
   const allOn = allFeatures.every(f => ALL_PERMS.every(p => f.perms[p]));
-  const anyModPerm = allFeatures.some(f => MODIFICATION_PERMS.some(p => f.perms[p]));
-  return { ...mod, subGroups, allAccess: allOn, readOnly: mod.readOnly && !anyModPerm };
+  const anyModPerm = allFeatures.some(f => ALL_PERMS.some(p => p !== 'view' && f.perms[p]));
+  const viewOnly = allFeatures.length > 0 && !anyModPerm && allFeatures.every(f => f.perms.view);
+  return { ...mod, subGroups, allAccess: allOn, readOnly: viewOnly };
 }
 
 function applyReadOnly(mod: ModuleRow, on: boolean): ModuleRow {
@@ -240,7 +244,7 @@ export function RightsAccordion({ modules, onChange, search = '', disabled = fal
             </div>
             <div className="rgt-acc-right" onClick={e => e.stopPropagation()}>
               <span className="rgt-acc-tlbl">Read Only</span>
-              <Toggle checked={mod.readOnly} disabled={disabled || mod.allAccess} locked={mod.allAccess} onChange={v => !disabled && update(mod.id, r => applyReadOnly(r, v))} label="Read Only" />
+              <Toggle checked={mod.readOnly} disabled={disabled || mod.allAccess || modHasOther(mod)} locked={mod.allAccess || modHasOther(mod)} onChange={v => !disabled && update(mod.id, r => applyReadOnly(r, v))} label="Read Only" />
               <span className="rgt-acc-tlbl">All Access</span>
               <Toggle checked={mod.allAccess} disabled={disabled} onChange={v => !disabled && update(mod.id, r => applyAllAccess(r, v))} label="All Access" />
             </div>
@@ -324,36 +328,10 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
   }
 
   return (
-    <>
-      {/* Wizard bar */}
-      <div className="rgt-wiz-bar">
-        {WIZARD_STEPS.map((s, i) => (
-          <React.Fragment key={s.n}>
-            <div className="rgt-wiz-step">
-              <div className={`rgt-wiz-circle${s.active ? ' rgt-wiz-circle--active' : s.done ? ' rgt-wiz-circle--done' : ''}`}>
-                {s.done ? '✓' : s.n}
-              </div>
-              <div className={`rgt-wiz-lbl${s.active ? ' rgt-wiz-lbl--active' : ''}`}>
-                <span>{s.l1}</span><span>{s.l2}</span>
-              </div>
-            </div>
-            {i < WIZARD_STEPS.length - 1 && (
-              <div className={`rgt-wiz-connector${s.done ? ' rgt-wiz-connector--done' : ''}`} />
-            )}
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* Page heading */}
-      <div className="rgt-head">
-        <h1 className="rgt-title">Add Intermediary / Pragya Jha</h1>
-        <p className="rgt-breadcrumb">
-          <span className="rgt-breadcrumb__link" onClick={onBack}>Distribution Management</span>
-          {' / '}
-          <span className="rgt-breadcrumb__cur">Add Intermediary</span>
-        </p>
-      </div>
-
+    <WizardShell activeStep={2} onBack={onBack} footer={<>
+      <button type="button" className="btn-secondary" onClick={onBack}>‹ Previous</button>
+      <button type="button" className="btn-primary" onClick={handleSaveNext}>Save &amp; Next ›</button>
+    </>}>
       {/* No-rights advisory warning */}
       {noRightsWarning && (
         <div className="rgt-warning" role="alert">
@@ -382,13 +360,6 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
         <RightsAccordion modules={modules} onChange={setModules} search={search} />
       </div>
 
-      <div style={{ height: 80 }} />
-
-      {/* Fixed footer */}
-      <div className="rgt-footer">
-        <button type="button" className="btn btn--outline" onClick={onBack}>‹ Previous</button>
-        <button type="button" className="btn btn--primary" onClick={handleSaveNext}>Save &amp; Next ›</button>
-      </div>
-    </>
+    </WizardShell>
   );
 }

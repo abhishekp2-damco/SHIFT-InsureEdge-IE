@@ -3,6 +3,9 @@ import { distributionApi as _api } from '../../api/distribution';
 import BulkUploadModal from './BulkUploadModal';
 import { includeLegacyValue, jurisdictionOptions } from './IntermediaryReferenceData';
 import './ProducerCreation.css';
+import WizardShell from './WizardShell';
+import PhoneCountrySelect, { PHONE_COUNTRY_US } from '../../components/ui/PhoneCountrySelect';
+import SearchableSelect from '../../components/ui/SearchableSelect';
 import ProducerLicenseInput, { LICENSE_PATTERN, toLicense, validateProducerLicense } from './ProducerLicenseInput';
 import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import * as fv from '../../utils/fieldValidation';
@@ -16,7 +19,7 @@ const WIZARD_STEPS = [
   { n: 5, l1: 'Review', l2: 'and Submit'           },
 ];
 
-const COUNTRY_OPTS = ['United States', 'Canada', 'United Kingdom'];
+const COUNTRY_OPTS = ['United States', 'Canada'];
 
 const US_STATES = [
   'Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware',
@@ -98,9 +101,10 @@ function blockNonDigit(e: React.KeyboardEvent<HTMLInputElement>) {
 }
 
 function PhoneField({ value, onChange, hasError }: { value: string; onChange: (v: string) => void; hasError?: boolean }) {
+  const [country, setCountry] = useState(PHONE_COUNTRY_US);
   return (
     <div className={`ph-wrap${hasError ? ' ph-wrap--err' : ''}`}>
-      <button className="ph-flag" type="button">🇺🇸 <span className="ph-flag__arrow">▼</span></button>
+      <PhoneCountrySelect value={country} onChange={setCountry} />
       <input className="ph-input" type="tel" value={value}
         onChange={e => onChange(formatUSPhone(e.target.value))}
         onKeyDown={blockNonDigit} placeholder="(###) ###-####" maxLength={14} />
@@ -200,11 +204,12 @@ interface ProducerCardProps {
   onDelete: (id: string) => void;
   onOpenAddNR: (id: string) => void;
   onRemoveNR: (producerId: string, nrId: string) => void;
+  onEditNR: (producerId: string, row: NRRow) => void;
 }
 
 function ProducerCard({
   producer, index, savedNames, countryOpts, standalone = false, intermediaryId, managers = [], saving = false,
-  onUpdate, onValidateSave, onToggleExpand, onDelete, onOpenAddNR, onRemoveNR, onRetryReservation,
+  onUpdate, onValidateSave, onToggleExpand, onDelete, onOpenAddNR, onRemoveNR, onEditNR, onRetryReservation,
 }: ProducerCardProps) {
   const { id, expanded, saved, form, errors } = producer;
   const sf = (k: keyof ProducerForm, v: unknown) => onUpdate(id, { [k]: v } as Partial<ProducerForm>);
@@ -212,15 +217,17 @@ function ProducerCard({
   const displayName = [form.firstName, form.middleName, form.lastName].filter(Boolean).join(' ') || `Producer ${index + 1}`;
 
   const [stateSearch, setStateSearch] = useState('');
+  const [nrSort, setNrSort] = useState<{ key: 'state' | 'license'; dir: 1 | -1 } | null>(null);
+  const toggleNrSort = (key: 'state' | 'license') => setNrSort(p => (p && p.key === key ? { key, dir: p.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
   const [pictureUrl, setPictureUrl] = useState('');
   const [detailError, setDetailError] = useState('');
   const [copyingAddress, setCopyingAddress] = useState(false);
   useEffect(() => {
-    if (!standalone || !form.profilePic) { setPictureUrl(''); return; }
+    if (!form.profilePic) { setPictureUrl(''); return; }
     const url = URL.createObjectURL(form.profilePic);
     setPictureUrl(url);
     return () => URL.revokeObjectURL(url);
-  }, [standalone, form.profilePic]);
+  }, [form.profilePic]);
 
   function selectPicture(file?: File) {
     if (!file) return;
@@ -232,10 +239,15 @@ function ProducerCard({
 
   async function copyIntermediaryAddress(checked: boolean) {
     if (!checked) { sf('sameAsIntermediary', false); return; }
-    if (!intermediaryId) return;
     setCopyingAddress(true); setDetailError('');
     try {
-      const row = await _api.address.get(intermediaryId);
+      let row: any;
+      if (intermediaryId) row = await _api.address.get(intermediaryId);
+      else {
+        const f = JSON.parse(sessionStorage.getItem('shift_step1') || '{}')?.form ?? {};
+        row = f.addrLine1 ? { address_line1: f.addrLine1, address_line2: f.addrLine2, country: f.addrCountry, state: f.addrState, city: f.city,
+          county: f.county, zip_code: f.zipCode, latitude: f.latitude, longitude: f.longitude } : null;
+      }
       if (!row) throw new Error('No intermediary address is available.');
       onUpdate(id, { sameAsIntermediary: true, enterManually: false,
         addrLine1: row.address_line1 ?? '', addrLine2: row.address_line2 ?? '',
@@ -253,18 +265,19 @@ function ProducerCard({
     </label>;
   }
   const manualDisabled = !form.enterManually || !!form.sameAsIntermediary;
-  const visibleStates = form.nrRows.filter(row => (row.state + ' ' + row.license).toLowerCase().includes(stateSearch.trim().toLowerCase()));
+  const filteredStates = form.nrRows.filter(row => (row.state + ' ' + row.license).toLowerCase().includes(stateSearch.trim().toLowerCase()));
+  const visibleStates = nrSort ? [...filteredStates].sort((a, b) => a[nrSort.key].localeCompare(b[nrSort.key]) * nrSort.dir) : filteredStates;
 
-  if (standalone) return <section className="pc-card" id={id} aria-label={displayName}>
+  return <section className="pc-card" id={id} aria-label={displayName}>
     <header className="pc-card-header">
       <button type="button" className="pc-expand" aria-expanded={expanded} onClick={() => onToggleExpand(id)}><span aria-hidden="true">{expanded ? '\u2296' : '\u2295'}</span> {displayName}</button>
-      {!producer.dbId && <button type="button" aria-label="Remove unsaved producer" onClick={() => onDelete(id)}><TrashIcon /></button>}
+      {!producer.dbId && index > 0 && <button type="button" aria-label="Remove unsaved producer" onClick={() => onDelete(id)}><TrashIcon /></button>}
     </header>
     {expanded && <>
       <fieldset className="pc-details" disabled={saving || saved}>
         <section className="pc-primary">
           <h2>Producer Primary Information</h2>
-          <div className="pc-generated"><span>Producer ID - {producer.producerCode || (producer.reserving ? 'Generating...' : 'Unavailable')}</span><small>Auto Generated</small></div>
+          <div className="pc-generated"><span>Producer ID - {producer.producerCode || (producer.reserving ? 'Generating...' : standalone ? 'Unavailable' : 'Auto Generated')}</span><small>Auto Generated</small></div>
           {producer.reservationError && <p role="alert" className="ferr">{producer.reservationError} <button type="button" disabled={producer.reserving} onClick={() => onRetryReservation?.(id)}>Retry ID</button></p>}
           <div className="pc-status">Status: <Toggle checked={form.status} onChange={value => sf('status', value)} /></div>
           <p className="pc-picture-label">Upload Producer Profile Picture</p>
@@ -278,16 +291,17 @@ function ProducerCard({
           <div className="pc-grid">
             {inputField('firstName', 'First Name', true)}{inputField('middleName', 'Middle / Initial Name')}
             {inputField('lastName', 'Last Name', true)}{inputField('suffix', 'Suffix')}
-            <label className="pc-field"><span><span className="req">* </span>Country</span><ClearSelect value={form.country} options={countryOpts}
+            <label className="pc-field"><span><span className="req">* </span>Country</span><SearchableSelect appearance="user-reference" clearable options={countryOpts.map(o => ({ value: o, label: o }))} value={form.country}
               onChange={country => onUpdate(id, { country, residentState: '' })} /><Err msg={errors.country} /></label>
-            <label className="pc-field"><span><span className="req">* </span>Resident State</span><ClearSelect value={form.residentState}
-              options={includeLegacyValue(jurisdictionOptions(form.country), form.residentState)} onChange={value => sf('residentState', value)} /><Err msg={errors.residentState} /></label>
+            <label className="pc-field"><span><span className="req">* </span>Resident State</span><SearchableSelect appearance="user-reference" clearable options={includeLegacyValue(jurisdictionOptions(form.country), form.residentState).map(o => ({ value: o, label: o }))}
+              value={form.residentState} onChange={value => sf('residentState', value)} /><Err msg={errors.residentState} /></label>
             <label className="pc-field"><span><span className="req">* </span>P&amp;C Licensing Requirement</span><select value={form.licReq} onChange={event => sf('licReq', event.target.value)}>
-              <option>Combined</option><option>Separate</option></select></label><span />
+              <option value="">Select...</option><option>Separate</option><option>Combined</option></select></label><span />
             {form.licReq === 'Combined' ? <><label className="pc-field"><span>P&amp;C Combined License</span><ProducerLicenseInput className="fi" value={form.combinedLicense} onChange={value => sf('combinedLicense', value)} /><Err msg={errors.combinedLicense} /></label><span /></>
               : <>{(['plLicense', 'clLicense'] as const).map(key => <label className="pc-field" key={key}><span>{key === 'plLicense' ? 'PL License' : 'CL License'}</span><ProducerLicenseInput className="fi" value={form[key]} onChange={value => sf(key, value)} /><Err msg={errors[key]} /></label>)}</>}
-            <div className="pc-field"><span>Is a Manager</span><div className="pc-radio">{[true, false].map(value => <label key={String(value)}><input type="radio" name={`manager-${id}`} checked={!!form.isManager === value} onChange={() => onUpdate(id, { isManager: value, reportsTo: '' })} />{value ? 'Yes' : 'No'}</label>)}</div></div>
-            <label className="pc-field"><span>Reports To</span><select value={form.reportsTo || ''} disabled={form.isManager} onChange={event => sf('reportsTo', event.target.value)}><option value="">Select...</option>{managers.map(manager => <option key={manager.id} value={manager.id}>{manager.name}</option>)}</select></label>
+            <div className="pc-field"><span><span className="req">* </span>Is a Manager</span><div className="pc-radio">{[true, false].map(value => <label key={String(value)}><input type="radio" name={`manager-${id}`} checked={!!form.isManager === value} onChange={() => onUpdate(id, { isManager: value, reportsTo: '' })} />{value ? 'Yes' : 'No'}</label>)}</div></div>
+            <div className="pc-field"><span><span className="req">* </span>Reports To</span><SearchableSelect appearance="user-reference" emptyText="There are no options to show." disabled={!!form.isManager}
+              options={managers.map(manager => ({ value: String(manager.id), label: manager.name }))} value={String(form.reportsTo || '')} onChange={value => sf('reportsTo', value)} /></div>
           </div>
         </section>
         <section className="pc-contact">
@@ -303,239 +317,20 @@ function ProducerCard({
             value={{ googleSearch: form.googleSearch || '', enterManually: !!form.enterManually, addrLine1: form.addrLine1 || '', addrLine2: form.addrLine2 || '', addrCountry: form.addrCountry || 'United States', addrState: form.addrState || '', city: form.city || '', county: form.county || '', zipCode: form.zipCode || '', latitude: form.latitude || '', longitude: form.longitude || '' }}
             errors={errors}
             disabled={!!form.sameAsIntermediary}
+            coordinatesReadOnly={false}
             onChange={(field, value) => onUpdate(id, { [field]: value })}
           />
           {detailError && <p className="ferr" role="alert">{detailError}</p>}
         </section>
       </fieldset>
       <section className="pc-nr"><h2>Non-Resident State(s)</h2><div className="pc-nr-controls"><input type="search" aria-label="Search by state or License" placeholder="Search by state or License" value={stateSearch} onChange={event => setStateSearch(event.target.value)} /><button disabled={saving || saved} type="button" onClick={() => onOpenAddNR(id)}>+ Add State</button></div>
-        {visibleStates.length === 0 ? <p className="pc-empty">{stateSearch.trim() && form.nrRows.length > 0 ? <NoMatchFound /> : 'No Data Available'}</p> : <table className="nr-table"><thead><tr><th>State</th><th>License</th><th /></tr></thead><tbody>{visibleStates.map(row => <tr key={row.id}><td>{row.state}</td><td>{row.license}</td><td><button disabled={saving || saved} aria-label={`Remove ${row.state}`} onClick={() => onRemoveNR(id, row.id)}><TrashIcon /></button></td></tr>)}</tbody></table>}
+        {visibleStates.length === 0 ? <p className="pc-empty">{stateSearch.trim() && form.nrRows.length > 0 ? <NoMatchFound /> : 'No Data Available'}</p> : <table className="nr-table pc-nr-table"><thead><tr><th className="nr-th-act">Actions</th><th><span className="nr-th-sort">State Name<button type="button" className="nr-sortbtn" aria-label="Sort by state" onClick={() => toggleNrSort('state')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg></button></span></th><th><span className="nr-th-sort">License Number<button type="button" className="nr-sortbtn" aria-label="Sort by license" onClick={() => toggleNrSort('license')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg></button></span></th></tr></thead><tbody>{visibleStates.map(row => <tr key={row.id}><td className="nr-act"><button type="button" className="nr-ibtn" disabled={saving || saved} aria-label={`Edit ${row.state}`} onClick={() => onEditNR(id, row)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM14 7l3 3" /></svg></button><button type="button" className="nr-ibtn" disabled={saving || saved} aria-label={`Remove ${row.state}`} onClick={() => onRemoveNR(id, row.id)}><TrashIcon size={16} /></button></td><td>{row.state}</td><td>{row.license}</td></tr>)}</tbody></table>}
       </section>
       {producer.saveMessage && <p className="pc-save-message" role="status">{producer.saveMessage}</p>}
-      <footer className="pc-save"><button type="button" disabled={saving || saved || !producer.draftToken} onClick={() => onValidateSave(id)}>{saving ? 'Saving...' : saved ? 'Saved' : 'Save'}</button></footer>
+      <footer className="pc-save"><button type="button" disabled={saving || saved || (standalone && !producer.draftToken)} onClick={() => onValidateSave(id)}>{saving ? 'Saving...' : saved ? 'Saved' : 'Save'}</button></footer>
     </>}
   </section>;
 
-  return (
-    <div className={`prod-card${saved ? ' prod-card--saved' : ''}`}>
-      <div className="prod-card__hdr">
-        <div className="prod-card__hdr-left">
-          {saved ? (
-            <>
-              {form.profilePic && (
-                <img src={URL.createObjectURL(form.profilePic)} alt="pic"
-                  className="prod-card__avatar" />
-              )}
-              <div>
-                <div className="prod-card__name">{displayName}</div>
-                <div className="prod-card__meta">{form.residentState || '—'} &bull; {form.email || '—'}</div>
-              </div>
-            </>
-          ) : (
-            <div className="prod-card__name">{displayName}</div>
-          )}
-        </div>
-        <div className="prod-card__hdr-right">
-          <span className={`prod-card__status${form.status ? ' prod-card__status--active' : ' prod-card__status--inactive'}`}>
-            {form.status ? 'Active' : 'Inactive'}
-          </span>
-          {saved && (
-            <button type="button" className="prod-card__edit-btn"
-              onClick={() => onToggleExpand(id)} title="Edit">
-              <EditIcon size={14} />
-            </button>
-          )}
-          <button type="button" className="prod-card__del-btn"
-            onClick={() => onDelete(id)} title="Delete">
-            <TrashIcon size={14} />
-          </button>
-          <button type="button" className="prod-card__expand-btn"
-            onClick={() => onToggleExpand(id)}>
-            {expanded ? '⊖' : '⊕'}
-          </button>
-        </div>
-      </div>
-
-      {expanded && (
-        <div className="prod-card__body">
-          <div className="prod-card__section-hdr">
-            <h3 className="prod-card__section-title">Producer Details</h3>
-            <div className="prod-card__status-row">
-              <span className="prod-card__status-lbl">Status</span>
-              <Toggle checked={form.status} onChange={v => sf('status', v)} />
-            </div>
-          </div>
-
-          {/* Profile pic */}
-          <div className="prod-pic-sec">
-            <div className="prod-pic-wrap" onClick={() => picRef.current?.click()}>
-              {form.profilePic
-                ? <img src={URL.createObjectURL(form.profilePic)} alt="Profile" className="prod-pic-img" />
-                : <span className="prod-pic-ph">👤</span>
-              }
-            </div>
-            <div className="prod-pic-info">
-              <p className="prod-pic-lbl">Profile Picture</p>
-              <p className="prod-pic-hint">PNG, JPEG, GIF up to 10MB</p>
-              <button type="button" className="prod-btn-pic" onClick={() => picRef.current?.click()}>
-                {form.profilePic ? 'Replace' : 'Upload'}
-              </button>
-            </div>
-            <input ref={picRef} type="file" accept=".png,.jpg,.jpeg,.gif" style={{ display: 'none' }}
-              onChange={e => { const f = e.target.files?.[0]; if (f) sf('profilePic', f); }} />
-          </div>
-
-          {/* Name row */}
-          <div className="fg3 fg-mb">
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> First Name</label>
-              <input className={`fi${errors.firstName ? ' fi--err' : ''}`}
-                value={form.firstName} onChange={e => sf('firstName', e.target.value)} />
-              <Err msg={errors.firstName} />
-            </div>
-            <div className="fc">
-              <label className="fl-plain">Middle Name</label>
-              <input className="fi" value={form.middleName} onChange={e => sf('middleName', e.target.value)} />
-            </div>
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> Last Name</label>
-              <input className={`fi${errors.lastName ? ' fi--err' : ''}`}
-                value={form.lastName} onChange={e => sf('lastName', e.target.value)} />
-              <Err msg={errors.lastName} />
-            </div>
-          </div>
-
-          {/* Country + State */}
-          <div className="fg2 fg-mb">
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> Country</label>
-              <ClearSelect value={form.country} onChange={v => sf('country', v)} options={countryOpts} />
-              <Err msg={errors.country} />
-            </div>
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> Resident State</label>
-              <div className="sw">
-                <select className={`fs${errors.residentState ? ' fi--err' : ''}`}
-                  value={form.residentState} onChange={e => sf('residentState', e.target.value)}>
-                  <option value="">Select...</option>
-                  {US_STATES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <span className="sw__arr">▼</span>
-              </div>
-              <Err msg={errors.residentState} />
-            </div>
-          </div>
-
-          {/* License requirement */}
-          <div className="fg-mb">
-            <label className="fl"><span className="req">*</span> PC License Requirement</label>
-            <div className="prod-radio-row">
-              {['Combined', 'Separate'].map(opt => (
-                <label key={opt} className="prod-radio">
-                  <input type="radio" name={`licReq-${id}`} value={opt}
-                    checked={form.licReq === opt} onChange={() => sf('licReq', opt)} />
-                  {opt}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {form.licReq === 'Combined' ? (
-            <div className="fg-mb">
-              <div className="fc">
-                <label className="fl-plain">License Number</label>
-                <ProducerLicenseInput className={`fi${errors.combinedLicense ? ' fi--err' : ''}`}
-                  value={form.combinedLicense} onChange={value => sf('combinedLicense', value)} />
-                <Err msg={errors.combinedLicense} />
-              </div>
-            </div>
-          ) : (
-            <div className="fg2 fg-mb">
-              <div className="fc">
-                <label className="fl-plain">P&amp;C License (Personal)</label>
-                <ProducerLicenseInput className={`fi${errors.plLicense ? ' fi--err' : ''}`}
-                  value={form.plLicense} onChange={value => sf('plLicense', value)} />
-                <Err msg={errors.plLicense} />
-              </div>
-              <div className="fc">
-                <label className="fl-plain">P&amp;C License (Commercial)</label>
-                <ProducerLicenseInput className={`fi${errors.clLicense ? ' fi--err' : ''}`}
-                  value={form.clLicense} onChange={value => sf('clLicense', value)} />
-                <Err msg={errors.clLicense} />
-              </div>
-            </div>
-          )}
-
-          {/* Phone */}
-          <div className="fg3 fg-mb">
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> Telephone Number</label>
-              <PhoneField value={form.phone} onChange={v => sf('phone', v)} hasError={!!errors.phone} />
-              <Err msg={errors.phone} />
-            </div>
-            <div className="fc">
-              <label className="fl-plain">Extension</label>
-              <input className={`fi${errors.ext ? ' fi--err' : ''}`} value={form.ext} placeholder="######" maxLength={6} onChange={e => sf('ext', e.target.value)} />
-              <Err msg={errors.ext} />
-            </div>
-            <div className="fc">
-              <label className="fl-plain">Alt. Telephone</label>
-              <PhoneField value={form.altPhone} onChange={v => sf('altPhone', v)} hasError={!!errors.altPhone} />
-              <Err msg={errors.altPhone} />
-            </div>
-          </div>
-
-          {/* Email */}
-          <div className="fg-mb">
-            <div className="fc">
-              <label className="fl"><span className="req">*</span> Email</label>
-              <input className={`fi${errors.email ? ' fi--err' : ''}`} type="email"
-                value={form.email} onChange={e => sf('email', e.target.value)} />
-              <Err msg={errors.email} />
-            </div>
-          </div>
-
-          {/* Non-Resident States */}
-          <div className="prod-nr-section">
-            <div className="prod-nr-hdr">
-              <span className="prod-nr-title">Non-Resident State(s)</span>
-              {savedNames.length > 0 && (
-                <div className="prod-nr-tags">
-                  {savedNames.map(name => (
-                    <span key={name} className="prod-nr-tag">{name}</span>
-                  ))}
-                </div>
-              )}
-              <button type="button" className="prod-btn-nr" onClick={() => onOpenAddNR(id)}>+ Add NR State</button>
-            </div>
-            {form.nrRows.length > 0 && (
-              <table className="nr-table" style={{ marginTop: 8 }}>
-                <thead><tr><th>State</th><th>License</th><th /></tr></thead>
-                <tbody>
-                  {form.nrRows.map(r => (
-                    <tr key={r.id}>
-                      <td>{r.state}</td>
-                      <td>{r.license}</td>
-                      <td>
-                        <button type="button" className="nr-del"
-                          onClick={() => onRemoveNR(id, r.id)}>🗑</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          <div className="prod-card__footer">
-            <button type="button" className="btn btn--primary" onClick={() => onValidateSave(id)}>
-              Save Producer
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 // Reuses the same create endpoint and field contract as View Intermediary.
@@ -582,6 +377,7 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
   const [countryOpts] = useState(COUNTRY_OPTS);
   const [toast, setToast] = useState<{ msg: string; type: 'info' | 'error' } | null>(null);
   const [addNRFor, setAddNRFor] = useState<string | null>(null);
+  const [editNRId, setEditNRId] = useState<string | null>(null);
   const [modalNR, setModalNR] = useState({ state: '', license: '' });
   const [modalNRErr, setModalNRErr] = useState<{ state?: string; license?: string }>({});
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -709,13 +505,21 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
     }
   }, [standalone, addRequests]);
 
+  function openEditNR(producerId: string, row: NRRow) {
+    setEditNRId(row.id);
+    setAddNRFor(producerId);
+    setModalNR({ state: row.state, license: row.license });
+    setModalNRErr({});
+  }
+
   function openAddNR(producerId: string) {
+    setEditNRId(null);
     setAddNRFor(producerId);
     setModalNR({ state: '', license: '' });
     setModalNRErr({});
   }
 
-  function closeAddNR() { setAddNRFor(null); }
+  function closeAddNR() { setAddNRFor(null); setEditNRId(null); }
 
   function saveNR() {
     const errs: { state?: string; license?: string } = {};
@@ -725,16 +529,16 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
     if (standalone) { const licenseError = validateProducerLicense(modalNR.license); if (licenseError) errs.license = licenseError; }
     if (addNRFor) {
       const entry = producers.find(e => e.id === addNRFor);
-      if (entry && entry.form.nrRows.some(r => r.state === modalNR.state)) {
+      if (entry && entry.form.nrRows.some(r => r.state === modalNR.state && r.id !== editNRId)) {
         errs.state = 'This state is already added.';
       }
     }
     setModalNRErr(errs);
     if (Object.keys(errs).length) return;
     if (!addNRFor) return;
-    const nrRow: NRRow = { id: String(Date.now()), state: modalNR.state, license: modalNR.license };
+    const nrRow: NRRow = { id: editNRId ?? String(Date.now()), state: modalNR.state, license: modalNR.license };
     setProducers(p => p.map(e => e.id !== addNRFor ? e : {
-      ...e, form: { ...e.form, nrRows: [...e.form.nrRows, nrRow] },
+      ...e, form: { ...e.form, nrRows: editNRId ? e.form.nrRows.map(r => (r.id === editNRId ? nrRow : r)) : [...e.form.nrRows, nrRow] },
     }));
     closeAddNR();
   }
@@ -757,109 +561,25 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
   }
   function handleCancelDelete() { setDeleteConfirmId(null); }
 
-  return (
+  const toastEl = toast && (
+    <div className={`prod-toast prod-toast--${toast.type}`}>
+      <span className="prod-toast__icon">{toast.type === 'info' ? '!' : '✕'}</span>
+      <span>{toast.msg}</span>
+      <button className="prod-toast__close" onClick={() => setToast(null)}>×</button>
+    </div>
+  );
+  const overlays = (
     <>
-      {toast && (
-        <div className={`prod-toast prod-toast--${toast.type}`}>
-          <span className="prod-toast__icon">{toast.type === 'info' ? '!' : '✕'}</span>
-          <span>{toast.msg}</span>
-          <button className="prod-toast__close" onClick={() => setToast(null)}>×</button>
-        </div>
-      )}
-
-      <main className={standalone ? "wi-main pc-page" : "wi-main"} ref={mainRef}>
-
-      {!standalone && <>
-      {/* Page head */}
-      <div className="wi-head">
-        <h1 className="wi-title">Add Intermediary / Pragya Jha</h1>
-        <p className="wi-breadcrumb">
-          <span className="wi-breadcrumb__link" onClick={onBack}>Distribution Management</span>
-          {' / '}
-          <span className="wi-breadcrumb__cur">Add Intermediary</span>
-        </p>
-      </div>
-
-      {/* Wizard bar */}
-      <div className="rgt-wiz-bar">
-        {WIZARD_STEPS.map((step, i) => (
-          <React.Fragment key={step.n}>
-            {i > 0 && (
-              <div className={`rgt-wiz-connector${step.n <= 4 ? ' rgt-wiz-connector--done' : ''}`} />
-            )}
-            <div className="rgt-wiz-step">
-              <div className={`rgt-wiz-circle${step.n < 4 ? ' rgt-wiz-circle--done' : step.n === 4 ? ' rgt-wiz-circle--active' : ''}`}>
-                {step.n < 4 ? '✓' : step.n}
-              </div>
-              <div className={`rgt-wiz-lbl${step.n === 4 ? ' rgt-wiz-lbl--active' : ''}`}>
-                <span>{step.l1}</span><span>{step.l2}</span>
-              </div>
-            </div>
-          </React.Fragment>
-        ))}
-      </div>
-
-      </>}
-      {/* Producer cards */}
-      <div className="prod-list">
-        {producers.map((prod, idx) => (
-          <ProducerCard
-            key={prod.id}
-            producer={prod}
-            standalone={standalone}
-            intermediaryId={intermediaryId}
-            managers={managers}
-            saving={savingIds.includes(prod.id)}
-            index={idx}
-            savedNames={getSavedNames(prod.id)}
-            countryOpts={countryOpts}
-            onRetryReservation={reserveDraftId}
-            onUpdate={updateProducer}
-            onValidateSave={validateAndSave}
-            onToggleExpand={toggleExpand}
-            onDelete={handleDeleteClick}
-            onOpenAddNR={openAddNR}
-            onRemoveNR={removeNR}
-          />
-        ))}
-      </div>
-
-      {/* Action buttons */}
-      <div className="prod-actions">
-        <button className="prod-btn-bulk" type="button"
-          onClick={() => standalone ? setShowBulkUpload(true) : showToast('Functionality Coming Soon', 'info')}>
-          ↑ Producer Bulk Upload
-        </button>
-        <button className="prod-btn-add" type="button" onClick={addProducer}>
-          + Add Producers
-        </button>
-      </div>
-
-      <div style={{ height: 76 }} />
-
-      {/* Floating top */}
-      <button className="float-top" type="button"
-        onClick={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
-        <span style={{ fontSize: 16 }}>⌃</span>
-        <span style={{ fontSize: 9 }}>Top</span>
-      </button>
-
-      {/* Fixed footer */}
-      <div className="fixed-footer">
-        <button className="prod-footer-prev" type="button" disabled={savingIds.length > 0} onClick={onBack}>{standalone ? 'Back' : 'Previous'}</button>
-        {!standalone && <button className="footer-save" type="button" onClick={saveAndNext}>Save &amp; Next</button>}
-      </div>
-
       {showBulkUpload && <BulkUploadModal onClose={() => setShowBulkUpload(false)} />}
       {/* Add Non-Resident State modal */}
       {addNRFor && (
-        <div className="overlay" onClick={closeAddNR}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal__hdr">
-              <h3 className="modal__title" style={{ padding: 0 }}>Add Non-Resident State(s)</h3>
-              <button className="modal__close" onClick={closeAddNR}>×</button>
+        <div className="nrm-overlay" onClick={closeAddNR}>
+          <div className="nrm" onClick={e => e.stopPropagation()}>
+            <div className="nrm__hdr">
+              <h3 className="nrm__title">{editNRId ? 'Edit' : 'Add'} Non-Resident State(s)</h3>
+              <button className="nrm__close" type="button" aria-label="Close" onClick={closeAddNR}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
             </div>
-            <div className="modal__body-pad">
+            <div className="nrm__body">
               <div className="fc fg-mb">
                 <label className="fl"><span className="req">*</span> Non-Resident State</label>
                 <div className="sw">
@@ -879,9 +599,9 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
                 {modalNRErr.license && <span className="ferr">{modalNRErr.license}</span>}
               </div>
             </div>
-            <div className="modal__foot">
-              <button className="modal-btn modal-btn--outline" onClick={closeAddNR}>Cancel</button>
-              <button className="modal-btn modal-btn--navy" onClick={saveNR}>Save</button>
+            <div className="nrm__foot">
+              <button className="nrm-btn nrm-btn--outline" type="button" onClick={closeAddNR}>Cancel</button>
+              <button className="nrm-btn nrm-btn--primary" type="button" onClick={saveNR}>Save</button>
             </div>
           </div>
         </div>
@@ -907,6 +627,78 @@ export default function AddProducersPage({ onBack, onNext, intermediaryId, addRe
           </div>
         </div>
       )}
+    </>
+  );
+  const listAndActions = (
+    <>
+      {/* Producer cards */}
+      <div className="prod-list">
+        {producers.map((prod, idx) => (
+          <ProducerCard
+            key={prod.id}
+            producer={prod}
+            standalone={standalone}
+            intermediaryId={intermediaryId}
+            managers={managers}
+            saving={savingIds.includes(prod.id)}
+            index={idx}
+            savedNames={getSavedNames(prod.id)}
+            countryOpts={countryOpts}
+            onRetryReservation={reserveDraftId}
+            onUpdate={updateProducer}
+            onValidateSave={validateAndSave}
+            onToggleExpand={toggleExpand}
+            onDelete={handleDeleteClick}
+            onOpenAddNR={openAddNR}
+            onRemoveNR={removeNR}
+            onEditNR={openEditNR}
+          />
+        ))}
+      </div>
+
+      {/* Action buttons */}
+      <div className="prod-actions">
+        <button className="prod-btn-bulk" type="button"
+          onClick={() => standalone ? setShowBulkUpload(true) : showToast('Functionality Coming Soon', 'info')}>
+          ↑ Producer Bulk Upload
+        </button>
+        <button className="prod-btn-add" type="button" onClick={addProducer}>
+          + Add Producers
+        </button>
+      </div>
+
+      <div style={{ height: 76 }} />
+    </>
+  );
+
+  if (!standalone) return (
+    <>
+      {toastEl}
+      <WizardShell activeStep={4} onBack={onBack} className="pc-page pc-wizard" footer={<>
+        <button type="button" className="btn-secondary" disabled={savingIds.length > 0} onClick={onBack}>Previous</button>
+        <button type="button" className="btn-primary" onClick={saveAndNext}>Save &amp; Next</button>
+      </>}>
+        {listAndActions}
+        {overlays}
+      </WizardShell>
+    </>
+  );
+
+  return (
+    <>
+      {toastEl}
+      <main className="wi-main pc-page" ref={mainRef}>
+        {listAndActions}
+        <div style={{ height: 76 }} />
+        <button className="float-top" type="button"
+          onClick={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <span style={{ fontSize: 16 }}>⌃</span>
+          <span style={{ fontSize: 9 }}>Top</span>
+        </button>
+        <div className="fixed-footer">
+          <button className="prod-footer-prev" type="button" disabled={savingIds.length > 0} onClick={onBack}>Back</button>
+        </div>
+        {overlays}
       </main>
     </>
   );
