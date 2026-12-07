@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace InsureEdge.Infrastructure.Data;
 
@@ -26,9 +27,27 @@ public static class SqlServerDb
             ct);
     }
 
-    /// <summary>Replaces nextval('...').</summary>
-    public static Task<long> NextSequenceValueAsync(this DatabaseFacade db, string sequence, CancellationToken ct = default) =>
-        db.SqlQueryRaw<long>($"SELECT NEXT VALUE FOR [dbo].[{sequence}] AS [Value]").SingleAsync(ct);
+    /// <summary>
+    /// Replaces nextval('...'). Runs as a plain command: EF's SqlQueryRaw(...).SingleAsync() wraps the SQL in a
+    /// subquery, and SQL Server does not allow NEXT VALUE FOR inside one.
+    /// </summary>
+    public static async Task<long> NextSequenceValueAsync(this DatabaseFacade db, string sequence, CancellationToken ct = default)
+    {
+        var conn = db.GetDbConnection();
+        var opened = conn.State != System.Data.ConnectionState.Open;
+        if (opened) await conn.OpenAsync(ct);
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"SELECT NEXT VALUE FOR [dbo].[{sequence.Replace("]", "]]")}]";
+            cmd.Transaction = db.CurrentTransaction?.GetDbTransaction();
+            return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+        }
+        finally
+        {
+            if (opened) await conn.CloseAsync();
+        }
+    }
 
     /// <summary>Replaces catching PostgresException with SqlState 23505.</summary>
     public static bool IsUniqueViolation(this Exception error)

@@ -161,10 +161,12 @@ DECLARE @userId bigint = (SELECT TOP 1 Id FROM [dbo].[User] WHERE Email = N'admi
 DECLARE @groupId bigint = (SELECT TOP 1 Id FROM [dbo].[Group] WHERE GroupCode = N'0001' AND ClientID = @clientId);
 IF @groupId IS NULL
 BEGIN
-    INSERT INTO [dbo].[Group] (GroupCode, GroupName, GroupDesc, Status, CreatedBy, CreatedOn, ClientID, MemberCount)
-    VALUES (N'0001', N'Administrators', N'Local development: full access to every screen', N'ACTIVE', @userId, GETUTCDATE(), @clientId, 1);
+    -- GroupLeader must be set: the app's Group.GroupLeader is non-nullable (the legacy column allows NULL).
+    INSERT INTO [dbo].[Group] (GroupCode, GroupName, GroupDesc, GroupLeader, Status, CreatedBy, CreatedOn, ClientID, MemberCount)
+    VALUES (N'0001', N'Administrators', N'Local development: full access to every screen', @userId, N'ACTIVE', @userId, GETUTCDATE(), @clientId, 1);
     SET @groupId = SCOPE_IDENTITY();
 END
+UPDATE [dbo].[Group] SET GroupLeader = @userId WHERE Id = @groupId AND GroupLeader IS NULL;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[Group_App] WHERE Id = @groupId) INSERT INTO [dbo].[Group_App] (Id, IsDepartment) VALUES (@groupId, 0);
 IF NOT EXISTS (SELECT 1 FROM [dbo].[GroupUser] WHERE GroupId = @groupId AND UserId = @userId)
     INSERT INTO [dbo].[GroupUser] (GroupId, UserId, ClientID) VALUES (@groupId, @userId, @clientId);

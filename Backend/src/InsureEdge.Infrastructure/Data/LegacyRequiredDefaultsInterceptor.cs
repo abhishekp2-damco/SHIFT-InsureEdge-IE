@@ -28,11 +28,13 @@ public sealed class LegacyRequiredDefaultsInterceptor : SaveChangesInterceptor
     {
         if (context is null) return;
         var now = DateTime.UtcNow;
-        foreach (var entry in context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added))
+        // Added rows, and Modified rows too: an update can set a nullable property back to null.
+        foreach (var entry in context.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified))
         {
             foreach (var property in entry.Properties)
             {
                 if (property.Metadata.FindAnnotation(LegacyModelMapping.LegacyRequiredAnnotation) is null) continue;
+                if (entry.State == EntityState.Modified && !property.IsModified) continue;
                 var type = Nullable.GetUnderlyingType(property.Metadata.ClrType) ?? property.Metadata.ClrType;
                 var current = property.CurrentValue;
                 if (type == typeof(string)) { if (current is null) property.CurrentValue = string.Empty; }
