@@ -48,7 +48,7 @@ public sealed class DashboardService(
     private async Task<List<long>> CurrentPolicyIdsAsync(CancellationToken cancellationToken)
     {
         var rows = await ScopedPolicies()
-            .Where(p => (p.PolicyType == "POLICY" || p.PolicyStatus == "Bound")
+            .Where(p => (InsureEdge.Application.Services.LegacyValues.PolicyCodes.Contains(p.PolicyType) || p.PolicyStatus == "Bound")
                         && p.PolicyStatus != "Draft" && p.PolicyStatus != "Inactive")
             .Join(db.Accounts.AsNoTracking().Where(a => a.ClientId == tenant.ClientId
                       && a.AccountType != null && a.AccountType.ToLower() == RegisterInsuredType),
@@ -150,7 +150,10 @@ public sealed class DashboardService(
         if (!string.IsNullOrWhiteSpace(input.AccountType))
         {
             var value = input.AccountType.Trim().ToUpperInvariant();
-            query = query.Where(x => x.Account != null && x.Account.AccountType != null && x.Account.AccountType.ToUpper() == value);
+            // OutSystems stores the legal entity type (CORPORATION, JOINTVENTURE, ...) for business insureds.
+            query = value == "BUSINESS"
+                ? query.Where(x => x.Account != null && x.Account.AccountType != null && x.Account.AccountType != "" && x.Account.AccountType.ToUpper() != "INDIVIDUAL")
+                : query.Where(x => x.Account != null && x.Account.AccountType != null && x.Account.AccountType.ToUpper() == value);
         }
         if (!string.IsNullOrWhiteSpace(input.TransactionType))
         {

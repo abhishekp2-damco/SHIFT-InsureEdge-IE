@@ -162,7 +162,7 @@ public class SubmissionRepository : ISubmissionRepository
     private async Task<Policy?> FindIssuedPolicyAsync(long clientId, string id, Submission? row)
     {
         var sameNumber = await _db.Policies
-            .Where(p => p.ClientId == clientId && p.PolicyNumber == id && p.PolicyType == "POLICY")
+            .Where(p => p.ClientId == clientId && p.PolicyNumber == id && LegacyValues.PolicyCodes.Contains(p.PolicyType))
             .ToListAsync();
         var current = PolicyRules.PickCurrent(
             sameNumber.Where(p => PolicyRules.IsCurrentCandidate(p.PolicyType, p.PolicyStatus)), p => p.PolicyStatus, p => p.Id);
@@ -175,7 +175,7 @@ public class SubmissionRepository : ISubmissionRepository
             catch (JsonException) { }
         }
         return await _db.Policies
-            .Where(p => p.ClientId == clientId && (p.QuoteNumber == id || p.QuoteNumber == quoteNumber) && p.PolicyType == "POLICY")
+            .Where(p => p.ClientId == clientId && (p.QuoteNumber == id || p.QuoteNumber == quoteNumber) && LegacyValues.PolicyCodes.Contains(p.PolicyType))
             .OrderByDescending(p => p.Id)
             .FirstOrDefaultAsync();
     }

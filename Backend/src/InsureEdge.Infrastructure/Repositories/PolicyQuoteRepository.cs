@@ -925,12 +925,11 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
     {
         return _db.Policies
             .Where(p => p.ClientId == clientId
-                && (p.PolicyType == "POLICY" || p.PolicyStatus == "Bound")
+                && (LegacyValues.PolicyCodes.Contains(p.PolicyType) || p.PolicyStatus == "Bound")
                 && p.PolicyStatus != "Draft" && p.PolicyStatus != "Inactive")
-            .Join(_db.Accounts.Where(a => a.ClientId == clientId),
+            .Join(AccountsOfType(clientId, insuredTypeLower),
                 p => p.AccountId, a => a.Id,
                 (p, a) => new { Policy = p, Account = a })
-            .Where(x => x.Account.AccountType != null && x.Account.AccountType.ToLower() == insuredTypeLower)
             .Select(x => new PolicyAccountPair { Policy = x.Policy, Account = x.Account });
     }
 
@@ -998,24 +997,31 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
         }
     }
 
+    // Accounts of one insured type. OutSystems stores the legal entity type (CORPORATION, JOINTVENTURE, ...)
+    // instead of "Business", so business means every non-blank type other than individual (LegacyValues).
+    private IQueryable<Domain.Entities.Account> AccountsOfType(long clientId, string insuredTypeLower)
+    {
+        var accounts = _db.Accounts.Where(a => a.ClientId == clientId && a.AccountType != null);
+        return string.Equals(insuredTypeLower, "business", StringComparison.OrdinalIgnoreCase)
+            ? accounts.Where(a => a.AccountType != "" && a.AccountType!.ToLower() != "individual")
+            : accounts.Where(a => a.AccountType!.ToLower() == insuredTypeLower);
+    }
+
     private IQueryable<PolicyAccountPair> BasePolicyAccountQuery(
         long clientId, string policyType, string insuredTypeLower)
     {
-        var query = _db.Policies
-            .Where(p => p.ClientId == clientId && p.PolicyType == policyType)
-            .Join(_db.Accounts.Where(a => a.ClientId == clientId),
-                p => p.AccountId, a => a.Id,
-                (p, a) => new { Policy = p, Account = a });
-
+        var codes = LegacyValues.CodesFor(policyType);
         // The New Business landing uses "all" so a mixed Individual/Business bulk
         // upload is displayed in one register. Existing type-specific callers retain
         // their original filtering behavior.
-        if (!string.Equals(insuredTypeLower, "all", StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(x => x.Account.AccountType != null
-                && x.Account.AccountType.ToLower() == insuredTypeLower);
-        }
-
+        var accounts = string.Equals(insuredTypeLower, "all", StringComparison.OrdinalIgnoreCase)
+            ? _db.Accounts.Where(a => a.ClientId == clientId)
+            : AccountsOfType(clientId, insuredTypeLower);
+        var query = _db.Policies
+            .Where(p => p.ClientId == clientId && codes.Contains(p.PolicyType))
+            .Join(accounts,
+                p => p.AccountId, a => a.Id,
+                (p, a) => new { Policy = p, Account = a });
         return query
             .Select(x => new PolicyAccountPair { Policy = x.Policy, Account = x.Account });
     }
@@ -2660,7 +2666,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
     public async Task<DoNotRenewResultDto> RemoveDoNotRenewAsync(long clientId, long userId, string policyNumber)
     {
         var policy = await _db.Policies
-            .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && p.PolicyStatus == "DONOTRENEW")
+            .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && LegacyValues.DoNotRenewStatuses.Contains(p.PolicyStatus))
             .OrderByDescending(p => p.Id)
             .FirstOrDefaultAsync()
             ?? throw new InvalidOperationException($"Policy '{policyNumber}' does not have Do Not Renew set.");

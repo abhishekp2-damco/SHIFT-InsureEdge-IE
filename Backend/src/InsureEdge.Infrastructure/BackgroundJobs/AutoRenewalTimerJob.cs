@@ -189,7 +189,7 @@ namespace InsureEdge.Infrastructure.BackgroundJobs
                 var existingRenewal = await _db.Policies
                     .Include(p => p.Extended)
                     .Where(p => p.ClientId == policy.ClientId)
-                    .Where(p => p.PolicyType == "RENEWAL")
+                    .Where(p => InsureEdge.Application.Services.LegacyValues.RenewalCodes.Contains(p.PolicyType))
                     .Where(p => p.Extended!.PriorPolicyId == policy.Id)
                     .FirstOrDefaultAsync();
 

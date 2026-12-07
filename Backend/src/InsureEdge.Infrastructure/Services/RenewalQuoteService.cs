@@ -71,7 +71,7 @@ public class RenewalQuoteService
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.ClientId == clientId &&
                     p.Extended!.PriorPolicyId == priorPolicy.Id &&
-                    p.PolicyType == "RENEWAL");
+                    InsureEdge.Application.Services.LegacyValues.RenewalCodes.Contains(p.PolicyType));
 
             if (existingRenewal != null && existingRenewal.PolicyStatus != "Expired")
             {

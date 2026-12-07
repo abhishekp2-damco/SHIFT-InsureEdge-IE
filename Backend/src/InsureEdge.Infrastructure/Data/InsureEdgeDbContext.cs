@@ -1473,7 +1473,13 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
         // Must run last: it overrides the snake_case PostgreSQL table/column/type configuration above.
         // database/tools/ModelDump sets the switch to read the un-mapped model when regenerating the mapping.
         if (!AppContext.TryGetSwitch(SkipLegacyMappingSwitch, out var skip) || !skip)
+        {
             LegacyModelMapping.Apply(modelBuilder);
+            // Rows copied from the OutSystems server carry OutSystems values; read them as the app's values.
+            modelBuilder.Entity<Domain.Entities.Policy>().Property(x => x.PolicyType).HasConversion(LegacyConverters.PolicyTypeFromOutSystems);
+            modelBuilder.Entity<Domain.Entities.Policy>().Property(x => x.PolicyStatus).HasConversion(LegacyConverters.PolicyStatusFromOutSystems);
+            modelBuilder.Entity<Domain.Entities.Account>().Property(x => x.AccountType).HasConversion(LegacyConverters.AccountTypeFromOutSystems);
+        }
     }
 
     public const string SkipLegacyMappingSwitch = "InsureEdge.SkipLegacyModelMapping";

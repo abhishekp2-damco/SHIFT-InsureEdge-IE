@@ -82,7 +82,7 @@ public class SubmissionsController : ControllerBase
             var draftPolicy = await _db.Policies
                 .Include(p => p.Extended)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Id == policyId && (p.PolicyType == "RENEWAL" || p.PolicyType == "ENDORSEMENT" ||
+                .FirstOrDefaultAsync(p => p.Id == policyId && (InsureEdge.Application.Services.LegacyValues.RenewalCodes.Contains(p.PolicyType) || InsureEdge.Application.Services.LegacyValues.EndorsementCodes.Contains(p.PolicyType) ||
                     (p.PolicyStage == "RENEWAL" || p.PolicyStage == "ENDORSEMENT" ||
                      (p.PolicyStage != null && (p.PolicyStage.Contains("RENEWAL") || p.PolicyStage.Contains("ENDORSEMENT"))))));
 

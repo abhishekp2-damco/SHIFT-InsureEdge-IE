@@ -64,6 +64,16 @@ internal static class LegacyConverters
     public static readonly ValueConverter<string, bool> ActiveTextAsBit =
         new(v => string.Equals(v, "Active", StringComparison.OrdinalIgnoreCase), b => b ? "Active" : "Inactive");
 
+    // OutSystems values → app values on read; the app's own values are written unchanged (see LegacyValues).
+    public static readonly ValueConverter<string, string> PolicyTypeFromOutSystems =
+        new(v => v, s => InsureEdge.Application.Services.LegacyValues.NormalizePolicyType(s));
+
+    public static readonly ValueConverter<string, string> PolicyStatusFromOutSystems =
+        new(v => v, s => InsureEdge.Application.Services.LegacyValues.NormalizePolicyStatus(s));
+
+    public static readonly ValueConverter<string, string> AccountTypeFromOutSystems =
+        new(v => v, s => InsureEdge.Application.Services.LegacyValues.NormalizeAccountType(s));
+
     // ── helpers (static methods so they can be used inside expression trees) ──────────────────────
 
     internal static long ParseLong(string? s) =>

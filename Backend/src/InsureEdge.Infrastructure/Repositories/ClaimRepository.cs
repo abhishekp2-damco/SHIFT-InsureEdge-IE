@@ -11,6 +11,7 @@
 // BR-CLM-010: GetPolicyClaimsAsync returns DRAFT for in-progress + non-DRAFT for existing
 using InsureEdge.Application.DTOs.Claim;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using System.Text;
@@ -230,7 +231,7 @@ public class ClaimRepository : IClaimRepository
     {
         // FNOL starts from an issued policy, never from a quote/endorsement/renewal draft.
         var query = ApplyProducerScope(_db.Policies.Where(p =>
-            p.ClientId == clientId && p.PolicyType == "POLICY"));
+            p.ClientId == clientId && LegacyValues.PolicyCodes.Contains(p.PolicyType)));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -537,7 +538,7 @@ public class ClaimRepository : IClaimRepository
         var requestedStep = (short)Math.Clamp(req.LastStepNumber, (short)1, (short)4);
 
         var policyIsAccessible = await ApplyProducerScope(_db.Policies.Where(p => p.ClientId == clientId))
-            .AnyAsync(p => p.Id == req.PolicyId && p.PolicyType == "POLICY");
+            .AnyAsync(p => p.Id == req.PolicyId && LegacyValues.PolicyCodes.Contains(p.PolicyType));
         if (!policyIsAccessible)
             throw new KeyNotFoundException($"Policy {req.PolicyId} not found.");
 
