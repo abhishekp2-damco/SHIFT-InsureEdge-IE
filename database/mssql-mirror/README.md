@@ -29,14 +29,38 @@ Rows created by the app get one automatically; for rows created any other way ru
 Needs a local SQL Server 2022 and the SqlPackage tool (`dotnet tool install -g microsoft.sqlpackage`).
 
 1. Get a SQL Server:
-   - **Docker** (needs CPU virtualisation + WSL 2): `docker compose --env-file .env.mssql up -d` in this folder, or
-   - **native install** of SQL Server 2022 Developer: set `LOCAL_SQL_SERVER=localhost` in `.env.mssql`.
-2. `copy .env.mssql.example .env.mssql` and fill in the passwords (the file is git-ignored).
-3. `powershell -File setup-local-sqlserver.ps1` — publishes both mirrors, builds `InsureEdge_App_DEV`, seeds
-   reference data and a local admin user, then runs `verify-mirror.ps1` (must report 0 differences).
-4. Point the API at it: `ConnectionStrings__DefaultConnection=Server=localhost,14330;Database=InsureEdge_App_DEV;User ID=sa;Password=...;TrustServerCertificate=True`
+   - **native install** of SQL Server 2022 (Express or Developer): set `LOCAL_SQL_SERVER=.\SQLEXPRESS` (or `localhost`)
+     in `.env.mssql`, or
+   - **Docker** (needs CPU virtualisation + WSL 2): `docker compose --env-file .env.mssql up -d` in this folder.
+2. `copy .env.mssql.example .env.mssql` and fill in your **own** local SQL login and the legacy server's read-only
+   password (the file is git-ignored).
+3. `powershell -File setup-local-sqlserver.ps1` — publishes both mirrors, builds `InsureEdge_App_DEV`, loads the
+   reference data from the legacy server and the **shared test data** (below), then runs `verify-mirror.ps1`
+   (must report 0 differences).
+4. Point the API at it in `Backend/.env`:
+   `DATABASE_URL=Server=.\SQLEXPRESS;Database=InsureEdge_App_DEV;User ID=<your login>;Password=<yours>;TrustServerCertificate=True`
 
-The legacy server is only ever **read** (structure check and reference data).
+The legacy server is only ever **read** (structure check and reference data). Its reference data is not committed.
+
+## Shared test data and test logins
+
+`mssql-app/009_dev_test_data.sql` holds the team's development data: users and groups, the client company,
+intermediary and producers, policies (issued, endorsed, bound, cancelled), a renewal quote, a claim with its task,
+letter, payee, loss exposure and approved worksheet, a letter template and a report definition. Setup loads it with
+the original Ids, so everyone has the same records.
+
+Test logins (passwords are only stored as hashes; get them from the team, not from git):
+
+| Login | Role |
+|---|---|
+| `admin@insureedge.local` | Administrators group — all 63 screens |
+| `clara.claims@insureedge.local` | Claims Team group — claims module and dashboard |
+| `paula.producer@insureedge.local` | Producer (Producers group) |
+
+**To share new test data:** create it locally through the app, then run
+`powershell -File database/tools/export-dev-data.ps1` (with `LOCAL_SQL_*` set) and commit the regenerated
+`009_dev_test_data.sql`. Re-running setup on an existing database only adds missing rows; to get exactly the shared
+data, drop the three databases first.
 
 ## After changing an entity or the DbContext
 
