@@ -79,7 +79,7 @@ public sealed class DashboardService(
         var premiumRows = await issuedPolicies
             .Where(p => p.PolicyStatus != null && (p.PolicyStatus.ToUpper() == "ACTIVE" || p.PolicyStatus.ToUpper() == "BOUND") &&
                         p.EffectiveDate.HasValue && p.EffectiveDate.Value.Year >= firstYear && p.EffectiveDate.Value.Year <= lastYear &&
-                        p.Premium != null && p.Premium.ClientId == tenant.ClientId)
+                        p.Premium!.ClientId == tenant.ClientId)
             .GroupBy(p => p.EffectiveDate!.Value.Year)
             .Select(g => new { Year = g.Key, Amount = g.Sum(p => p.Premium!.TotalPremiumWithoutInstallmentFee) })
             .ToListAsync(cancellationToken);
@@ -255,7 +255,7 @@ public sealed class DashboardService(
                 Policy = policy,
                 Account = account,
                 Lob = policy.Products.Where(product => product.ClientId == tenant.ClientId).Select(product => product.Product!.ProductName).FirstOrDefault() ?? policy.Lob,
-                Premium = policy.Premium != null && policy.Premium.ClientId == tenant.ClientId ? (decimal?)policy.Premium.TotalPremiumWithoutInstallmentFee : null
+                Premium = policy.Premium!.ClientId == tenant.ClientId ? (decimal?)policy.Premium.TotalPremiumWithoutInstallmentFee : null
             };
         var search = input.Search?.Trim().ToLowerInvariant();
         if (!string.IsNullOrEmpty(search))

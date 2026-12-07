@@ -367,7 +367,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
                 TransactionTypeLabel = t.TransactionTypeRef != null ? t.TransactionTypeRef.Label : t.TransactionType,
                 t.TransactionEffectiveDate,
                 t.Status,
-                RedirectionPolicyNumber = t.RedirectionPolicy != null ? t.RedirectionPolicy.PolicyNumber : null,
+                RedirectionPolicyNumber = t.RedirectionPolicy!.PolicyNumber,
             })
             .ToListAsync();
 

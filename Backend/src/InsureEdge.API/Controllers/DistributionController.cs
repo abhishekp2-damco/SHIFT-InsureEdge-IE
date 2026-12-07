@@ -318,7 +318,7 @@ public class DistributionController : ControllerBase
         {
             var subProducts = await _db.InsuranceSubProducts
                 .AsNoTracking()
-                .Where(p => p.Product != null && p.Product.IsActive)
+                .Where(p => p.Product!.IsActive)
                 .OrderBy(p => p.SubProductName)
                 .Select(p => new
                 {

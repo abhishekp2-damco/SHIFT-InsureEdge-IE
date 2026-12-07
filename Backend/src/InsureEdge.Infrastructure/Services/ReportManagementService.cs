@@ -355,7 +355,7 @@ public sealed class ReportManagementService(
                 _ => q.Where(x => DateOnly.FromDateTime(x.CreatedOn) >= r.PeriodFrom && DateOnly.FromDateTime(x.CreatedOn) <= r.PeriodTo)
             };
         }
-        if (Values(r, "lineOfBusiness") is { Length: > 0 } lob) q = q.Where(x => x.Policy != null && x.Policy.Lob != null && lob.Contains(x.Policy.Lob));
+        if (Values(r, "lineOfBusiness") is { Length: > 0 } lob) q = q.Where(x => x.Policy!.Lob != null && lob.Contains(x.Policy.Lob));
         if (Values(r, "claimStatus") is { Length: > 0 } status) q = q.Where(x => status.Contains(x.Status));
         if (Values(r, "claimType") is { Length: > 0 } type) q = q.Where(x => x.ClaimType != null && type.Contains(x.ClaimType));
         if (Values(r, "channel") is { Length: > 0 } channel) q = q.Where(x => x.ClaimInitiationChannel != null && channel.Contains(x.ClaimInitiationChannel));

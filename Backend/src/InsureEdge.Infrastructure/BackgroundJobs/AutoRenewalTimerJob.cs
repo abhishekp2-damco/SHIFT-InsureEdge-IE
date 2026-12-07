@@ -144,7 +144,7 @@ namespace InsureEdge.Infrastructure.BackgroundJobs
                 .ThenInclude(pp => pp!.Transactions)
                 .Where(p => p.ClientId == clientId)
                 .Where(p => p.Status == "Active")
-                .Where(p => p.Premium != null) // FIX #1: Check premium exists
+                .Where(p => p.Premium!.Id > 0) // FIX #1: Check premium exists (key test: EF cannot null-check a split entity)
                 .Where(p => p.Premium.Transactions.Any(ppt => ppt.IsPaid == true)) // FIX #1: Premium must be paid
                 .Where(p => p.ExpiryDate != null)
                 // FIX #2: Include grace period (30 days after expiry) + renewal window (60 days before expiry)
@@ -190,7 +190,7 @@ namespace InsureEdge.Infrastructure.BackgroundJobs
                     .Include(p => p.Extended)
                     .Where(p => p.ClientId == policy.ClientId)
                     .Where(p => p.PolicyType == "RENEWAL")
-                    .Where(p => p.Extended != null && p.Extended.PriorPolicyId == policy.Id)
+                    .Where(p => p.Extended!.PriorPolicyId == policy.Id)
                     .FirstOrDefaultAsync();
 
                 if (existingRenewal != null)

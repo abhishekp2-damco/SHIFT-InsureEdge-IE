@@ -56,6 +56,21 @@ var opts = mode == "json"
         .UseSqlServer("Server=unused;Database=unused;Trusted_Connection=True;TrustServerCertificate=True").Options;
 using var db = new InsureEdgeDbContext(opts);
 
+if (mode == "split-navs")
+{
+    // Navigations whose target entity is split across a legacy table and its companion table. EF Core 8 cannot
+    // translate an entity comparison such as `x.Nav == null` for these ("Sequence contains more than one element").
+    var splitModel = db.GetService<IDesignTimeModel>().Model;
+    var lines = splitModel.GetEntityTypes()
+        .SelectMany(e => e.GetNavigations().Select(n => (e, n)))
+        .Where(t => !t.n.IsCollection && t.n.TargetEntityType.GetTableMappings().Select(m => m.Table.Name).Distinct().Count() > 1)
+        .Select(t => $"{t.e.ClrType.Name}.{t.n.Name} -> {t.n.TargetEntityType.ClrType.Name}")
+        .OrderBy(s => s).ToList();
+    File.WriteAllLines(outPath, lines);
+    Console.WriteLine($"{lines.Count} reference navigations to split entities written to {outPath}");
+    return;
+}
+
 if (mode == "mssql-script")
 {
     var script = db.Database.GenerateCreateScript();

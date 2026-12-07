@@ -51,8 +51,8 @@ public class ClaimRepository : IClaimRepository
         if (_producerScope == null) return query;
 
         return _producerScope.FullVisibility
-            ? query.Where(c => c.Policy != null && c.Policy.IntermediaryId == _producerScope.IntermediaryId)
-            : query.Where(c => c.Policy != null && c.Policy.ProducerId == _producerScope.ProducerId);
+            ? query.Where(c => c.Policy!.IntermediaryId == _producerScope.IntermediaryId)
+            : query.Where(c => c.Policy!.ProducerId == _producerScope.ProducerId);
     }
 
     // ─── CS-148 · GetClaimEnquiryList ────────────────────────────────────────
@@ -79,10 +79,10 @@ public class ClaimRepository : IClaimRepository
                 c.IsThirdPartyDamage, c.ReporterFirstName, c.ReporterLastName, c.ReporterEmail,
                 c.LossAddressLine1, c.LossAddressLine2, c.LossCity, c.LossState, c.LossZipCode,
                 c.ClaimClosureDate, c.CreatedBy,
-                PolicyNumber = c.Policy != null ? c.Policy.PolicyNumber : "",
-                InsuredName  = c.Policy != null ? c.Policy.InsuredName  : "",
-                Lob          = c.Policy != null ? c.Policy.Lob          : "",
-                SubLob       = c.Policy != null ? c.Policy.SubProduct    : "",
+                PolicyNumber = c.Policy!.PolicyNumber ?? "",
+                InsuredName  = c.Policy!.InsuredName ?? "",
+                Lob          = c.Policy!.Lob ?? "",
+                SubLob       = c.Policy!.SubProduct ?? "",
             })
             .ToListAsync();
 
@@ -274,8 +274,8 @@ public class ClaimRepository : IClaimRepository
             .Select(c => new InProgressClaimDto(
                 c.Id, c.ClaimNumber,
                 c.DateOfLoss.HasValue ? c.DateOfLoss.Value.ToString("MM-dd-yyyy") : "",
-                c.Policy != null ? c.Policy.InsuredName ?? "" : "",
-                c.Policy != null ? c.Policy.Lob ?? "" : "",
+                c.Policy!.InsuredName ?? "",
+                c.Policy!.Lob ?? "",
                 c.LastStepNumber))
             .ToListAsync();
 
@@ -286,8 +286,8 @@ public class ClaimRepository : IClaimRepository
             .Select(c => new
             {
                 c.Id, c.ClaimNumber, c.DateOfLoss, c.Status, c.PolicyId,
-                InsuredName = c.Policy != null ? c.Policy.InsuredName ?? "" : "",
-                Lob = c.Policy != null ? c.Policy.Lob ?? "" : "",
+                InsuredName = c.Policy!.InsuredName ?? "",
+                Lob = c.Policy!.Lob ?? "",
             })
             .ToListAsync();
 
