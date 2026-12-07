@@ -50,7 +50,7 @@ builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
     opts.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")
             ?? builder.Configuration["DATABASE_URL"]
             ?? throw new InvalidOperationException("No connection string configured."))
-        .AddInterceptors(new LegacyRequiredDefaultsInterceptor()));
+        .AddInterceptors(new LegacyRequiredDefaultsInterceptor(), new LegacyLengthGuardInterceptor()));
 
 // --- Auth (Cookie / ADR-002) ---
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

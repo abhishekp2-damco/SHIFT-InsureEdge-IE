@@ -208,8 +208,8 @@ SELECT l.[Id], N'', CASE WHEN UPPER(l.[Status]) = N'ACTIVE' THEN 1 ELSE 0 END FR
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[User_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
-INSERT INTO [dbo].[UserPasswordReset_App] ([Id], [IsOnboarding])
-SELECT l.[Id], 0 FROM [dbo].[UserPasswordReset] AS l
+INSERT INTO [dbo].[UserPasswordReset_App] ([Id], [CodeHash], [IsOnboarding])
+SELECT l.[Id], N'', 0 FROM [dbo].[UserPasswordReset] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[UserPasswordReset_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 

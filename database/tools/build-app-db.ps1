@@ -47,6 +47,13 @@ foreach ($s in $stmts) {
     $lines = $lines | Where-Object { -not ($_ -match 'FOREIGN KEY .* REFERENCES \[([^\]]+)\]' -and (& $isLegacy $Matches[1])) }
     $body = ($lines -join "`n") -replace ',\s*\n\);', "`n);"
     [void]$sb.AppendLine("IF OBJECT_ID(N'dbo.[$t]', N'U') IS NULL`nBEGIN`n$body`nEND;`nGO`n")
+    # Upgrade path: add columns that are new since the table was created (nullable, so existing rows are valid;
+    # new rows are written by EF with values).
+    foreach ($m in [regex]::Matches($body, '(?m)^\s+\[([^\]]+)\] ([a-z0-9]+(?:\([^)]*\))?)( NOT NULL| NULL)(?! IDENTITY)')) {
+      $col = $m.Groups[1].Value; $type = $m.Groups[2].Value
+      [void]$sb.AppendLine("IF COL_LENGTH(N'dbo.[$t]', N'$col') IS NULL ALTER TABLE [dbo].[$t] ADD [$col] $type NULL;")
+    }
+    [void]$sb.AppendLine("GO`n")
     $keptTables += $t
   }
   elseif ($s -match '^CREATE (UNIQUE )?INDEX \[([^\]]+)\] ON \[([^\]]+)\]') {

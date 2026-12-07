@@ -74,7 +74,7 @@ $overrides = [ordered]@{
 # App tables whose entity name equals a legacy table/synonym name get a different table name.
 $appTableNames = @{ InsuranceProduct = 'InsuranceProductCatalog' }
 # Same column name, different meaning in the legacy table: keep the code's value in the companion table instead.
-$semanticMismatch = @('PolicyMortgage.ClientId', 'WorksheetPayment.PayeeName', 'LetterTemplate.LineOfBusiness', 'LetterTemplateDocument.DocumentFile', 'Note.NotesText')
+$semanticMismatch = @('UserPasswordReset.CodeHash', 'PolicyMortgage.ClientId', 'WorksheetPayment.PayeeName', 'LetterTemplate.LineOfBusiness', 'LetterTemplateDocument.DocumentFile', 'Note.NotesText')
 # Lossless value converters (LegacyConverters.cs), keyed by "<CLR type>|<legacy SQL type>" or "<Entity>.<Property>".
 $converters = @{
   'Int64|nvarchar' = 'LongAsString'; 'Decimal|nvarchar' = 'DecimalAsString'; 'DateOnly|nvarchar' = 'DateOnlyAsUtcText'

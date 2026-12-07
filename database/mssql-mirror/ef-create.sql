@@ -2732,7 +2732,6 @@ CREATE TABLE [UserPasswordReset] (
     [Id] bigint NOT NULL IDENTITY,
     [UserId] bigint NOT NULL,
     [Username] nvarchar(500) NOT NULL,
-    [Code] nvarchar(50) NOT NULL,
     [CreatedOn] datetime NOT NULL,
     CONSTRAINT [PK_UserPasswordReset] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_UserPasswordReset_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE CASCADE
@@ -2762,6 +2761,7 @@ GO
 
 CREATE TABLE [UserPasswordReset_App] (
     [Id] bigint NOT NULL,
+    [CodeHash] nvarchar(64) NOT NULL,
     [IsOnboarding] bit NOT NULL,
     CONSTRAINT [PK_UserPasswordReset_App] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_UserPasswordReset_App_UserPasswordReset_Id] FOREIGN KEY ([Id]) REFERENCES [UserPasswordReset] ([Id]) ON DELETE CASCADE

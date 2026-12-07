@@ -2642,14 +2642,15 @@ internal static class LegacyModelMapping
         {
             b.ToTable("UserPasswordReset");
             b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
-            b.Property("CodeHash").HasColumnName("Code").HasColumnType("nvarchar(50)");
             b.Property("CreatedOn").HasColumnName("CreatedOn").HasColumnType("datetime");
             b.Property("UserId").HasColumnName("UserId").HasColumnType("bigint");
             b.Property("Username").HasColumnName("Username").HasColumnType("nvarchar(500)");
             b.SplitToTable("UserPasswordReset_App", t =>
             {
+                t.Property("CodeHash").HasColumnName("CodeHash");
                 t.Property("IsOnboarding").HasColumnName("IsOnboarding");
             });
+            b.Property("CodeHash").HasColumnType("nvarchar(64)");
             b.Property("IsOnboarding").HasColumnType("bit");
         });
 

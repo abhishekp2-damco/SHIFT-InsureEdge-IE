@@ -77,7 +77,7 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 | Module | SYS.Module | 3 | 0 |  |  |
 | ScreenPermissions | SYS.ScreenPermissions | 13 | 0 |  |  |
 | User | SYS.User | 24 | 15 | Extension: String <-> int via StringAsInt; IsManager: Boolean <-> nvarchar via BoolAsYesNo; IsRemoteWorking: Boolean <-> nvarchar via BoolAsYesNo; OfficeLocation: String vs bigint UNCONVERTIBLE -> companion |  |
-| UserPasswordReset | SYS.UserPasswordReset | 5 | 1 |  |  |
+| UserPasswordReset | SYS.UserPasswordReset | 4 | 2 | CodeHash: legacy Code has a different meaning -> companion |  |
 
 ## Entities that become tables in InsureEdge_App_DEV
 
