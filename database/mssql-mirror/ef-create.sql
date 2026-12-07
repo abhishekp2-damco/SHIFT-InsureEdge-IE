@@ -192,20 +192,12 @@ CREATE TABLE [ImpactedAsset] (
 GO
 
 
-CREATE TABLE [InsuranceProduct] (
+CREATE TABLE [InsuranceProductCatalog] (
     [Id] bigint NOT NULL IDENTITY,
     [ProductName] nvarchar(75) NOT NULL,
-    [Country] nvarchar(50) NULL,
-    [EffectiveDate] date NOT NULL,
-    [InsuranceType] nvarchar(50) NULL,
-    [MSCEffectiveDate] date NOT NULL,
-    [MultiStateCircular] nvarchar(75) NULL,
-    [ProductId] bigint NOT NULL,
-    [SCREffectiveDate] date NOT NULL,
-    [StateCircularRefrence] nvarchar(75) NULL,
-    [SubProductId] bigint NOT NULL,
-    [USRatingService] nvarchar(50) NULL,
-    CONSTRAINT [PK_InsuranceProduct] PRIMARY KEY ([Id])
+    [Category] nvarchar(30) NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_InsuranceProductCatalog] PRIMARY KEY ([Id])
 );
 GO
 
@@ -587,12 +579,12 @@ CREATE TABLE [HBRater_RatingWildfire_App] (
 GO
 
 
-CREATE TABLE [InsuranceProduct_App] (
-    [Id] bigint NOT NULL,
-    [Category] nvarchar(30) NOT NULL,
-    [IsActive] bit NOT NULL,
-    CONSTRAINT [PK_InsuranceProduct_App] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_InsuranceProduct_App_InsuranceProduct_Id] FOREIGN KEY ([Id]) REFERENCES [InsuranceProduct] ([Id]) ON DELETE CASCADE
+CREATE TABLE [InsuranceSubProduct] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ProductId] bigint NOT NULL,
+    [SubProductName] nvarchar(75) NOT NULL,
+    CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_InsuranceSubProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -811,12 +803,25 @@ CREATE TABLE [Group] (
 GO
 
 
-CREATE TABLE [InsuranceSubProduct] (
+CREATE TABLE [IntermediaryCommission] (
     [Id] bigint NOT NULL IDENTITY,
+    [IntermediaryId] bigint NOT NULL,
+    [CompanyId] bigint NOT NULL,
     [ProductId] bigint NOT NULL,
-    [SubProductName] nvarchar(75) NOT NULL,
-    CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_InsuranceSubProduct_InsuranceProduct_App_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProduct_App] ([Id]) ON DELETE CASCADE
+    [SubProductId] bigint NOT NULL,
+    [InsuranceType] nvarchar(50) NOT NULL,
+    [juridictionState] nvarchar(1000) NOT NULL,
+    [EffectiveDate] date NOT NULL,
+    [NewBusinessCommission] nvarchar(10) NOT NULL,
+    [RenewalCommission] nvarchar(10) NOT NULL,
+    [CreatedBy] bigint NULL,
+    [CreatedOn] datetime NOT NULL,
+    [UpdatedBy] bigint NULL,
+    [UpdatedOn] datetime NULL,
+    CONSTRAINT [PK_IntermediaryCommission] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_IntermediaryCommission_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_IntermediaryCommission_InsuranceSubProduct_SubProductId] FOREIGN KEY ([SubProductId]) REFERENCES [InsuranceSubProduct] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_IntermediaryCommission_Intermediary_IntermediaryId] FOREIGN KEY ([IntermediaryId]) REFERENCES [Intermediary] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -963,25 +968,11 @@ CREATE TABLE [Group_App] (
 GO
 
 
-CREATE TABLE [IntermediaryCommission] (
-    [Id] bigint NOT NULL IDENTITY,
-    [IntermediaryId] bigint NOT NULL,
-    [CompanyId] bigint NOT NULL,
-    [ProductId] bigint NOT NULL,
-    [SubProductId] bigint NOT NULL,
-    [InsuranceType] nvarchar(50) NOT NULL,
-    [juridictionState] nvarchar(1000) NOT NULL,
-    [EffectiveDate] date NOT NULL,
-    [NewBusinessCommission] nvarchar(10) NOT NULL,
-    [RenewalCommission] nvarchar(10) NOT NULL,
-    [CreatedBy] bigint NULL,
-    [CreatedOn] datetime NOT NULL,
-    [UpdatedBy] bigint NULL,
-    [UpdatedOn] datetime NULL,
-    CONSTRAINT [PK_IntermediaryCommission] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_IntermediaryCommission_InsuranceProduct_App_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProduct_App] ([Id]) ON DELETE NO ACTION,
-    CONSTRAINT [FK_IntermediaryCommission_InsuranceSubProduct_SubProductId] FOREIGN KEY ([SubProductId]) REFERENCES [InsuranceSubProduct] ([Id]) ON DELETE NO ACTION,
-    CONSTRAINT [FK_IntermediaryCommission_Intermediary_IntermediaryId] FOREIGN KEY ([IntermediaryId]) REFERENCES [Intermediary] ([Id]) ON DELETE CASCADE
+CREATE TABLE [IntermediaryCommission_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    CONSTRAINT [PK_IntermediaryCommission_App] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_IntermediaryCommission_App_IntermediaryCommission_Id] FOREIGN KEY ([Id]) REFERENCES [IntermediaryCommission] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -1084,7 +1075,7 @@ CREATE TABLE [CompanyProduct] (
     [ProductId] bigint NOT NULL,
     CONSTRAINT [PK_CompanyProduct] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_CompanyProduct_Company_App_CompanyId] FOREIGN KEY ([CompanyId]) REFERENCES [Company_App] ([Id]) ON DELETE CASCADE,
-    CONSTRAINT [FK_CompanyProduct_InsuranceProduct_App_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProduct_App] ([Id]) ON DELETE CASCADE
+    CONSTRAINT [FK_CompanyProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -1123,15 +1114,6 @@ CREATE TABLE [ScreenPermissions] (
     CONSTRAINT [PK_ScreenPermissions] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_ScreenPermissions_AppScreen_App_ScreenID] FOREIGN KEY ([ScreenID]) REFERENCES [AppScreen_App] ([Id]) ON DELETE CASCADE,
     CONSTRAINT [FK_ScreenPermissions_Group_App_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Group_App] ([Id])
-);
-GO
-
-
-CREATE TABLE [IntermediaryCommission_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    CONSTRAINT [PK_IntermediaryCommission_App] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_IntermediaryCommission_App_IntermediaryCommission_Id] FOREIGN KEY ([Id]) REFERENCES [IntermediaryCommission] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -1853,81 +1835,6 @@ CREATE TABLE [ClaimTaskDocument] (
 GO
 
 
-CREATE TABLE [ClaimWorksheet] (
-    [Id] bigint NOT NULL IDENTITY,
-    [ClaimId] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [WsNumber] nvarchar(30) NOT NULL,
-    [Status] nvarchar(20) NOT NULL,
-    [CloseManually] bit NOT NULL,
-    [Comments] nvarchar(max) NULL,
-    [ApprovedBy] bigint NULL,
-    [EscalatedTo] bigint NULL,
-    [CreatedBy] bigint NULL,
-    [CreatedOn] datetimeoffset NOT NULL,
-    [UpdatedBy] bigint NULL,
-    [UpdatedOn] datetimeoffset NULL,
-    CONSTRAINT [PK_ClaimWorksheet] PRIMARY KEY ([Id])
-);
-GO
-
-
-CREATE TABLE [WorksheetPayment] (
-    [Id] bigint NOT NULL IDENTITY,
-    [WorksheetId] bigint NOT NULL,
-    [PayeeType] nvarchar(100) NULL,
-    [PaymentAmount] decimal(18,2) NOT NULL,
-    [CreatedBy] bigint NOT NULL,
-    [CreatedOn] datetime NOT NULL,
-    CONSTRAINT [PK_WorksheetPayment] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_WorksheetPayment_ClaimWorksheet_WorksheetId] FOREIGN KEY ([WorksheetId]) REFERENCES [ClaimWorksheet] ([Id]) ON DELETE CASCADE
-);
-GO
-
-
-CREATE TABLE [WorksheetReserve] (
-    [Id] bigint NOT NULL IDENTITY,
-    [WorksheetId] bigint NOT NULL,
-    [CauseOfLossCode] nvarchar(50) NULL,
-    [CauseOfLossLimit] decimal(18,2) NULL,
-    [SupersedingLimit] decimal(18,2) NULL,
-    [ReserveAmount] decimal(18,2) NOT NULL,
-    [CreatedBy] bigint NOT NULL,
-    [CreatedOn] datetime NOT NULL,
-    CONSTRAINT [PK_WorksheetReserve] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_WorksheetReserve_ClaimWorksheet_WorksheetId] FOREIGN KEY ([WorksheetId]) REFERENCES [ClaimWorksheet] ([Id]) ON DELETE CASCADE
-);
-GO
-
-
-CREATE TABLE [WorksheetPayment_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [Coverage] nvarchar(max) NULL,
-    [CauseOfLossDescription] nvarchar(max) NULL,
-    [PayeeName] nvarchar(max) NULL,
-    [LiabilityClaim] nvarchar(max) NULL,
-    CONSTRAINT [PK_WorksheetPayment_App] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_WorksheetPayment_App_WorksheetPayment_Id] FOREIGN KEY ([Id]) REFERENCES [WorksheetPayment] ([Id]) ON DELETE CASCADE
-);
-GO
-
-
-CREATE TABLE [WorksheetReserve_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [Coverage] nvarchar(max) NULL,
-    [CoverageLimit] decimal(28,8) NULL,
-    [CauseOfLossDescription] nvarchar(max) NULL,
-    [LiabilityClaimDescription] nvarchar(max) NULL,
-    [LiabilityClaimCode] nvarchar(max) NULL,
-    [LiabilityLimit] decimal(28,8) NULL,
-    CONSTRAINT [PK_WorksheetReserve_App] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_WorksheetReserve_App_WorksheetReserve_Id] FOREIGN KEY ([Id]) REFERENCES [WorksheetReserve] ([Id]) ON DELETE CASCADE
-);
-GO
-
-
 CREATE TABLE [CommissionPaymentTransaction] (
     [Id] bigint NOT NULL IDENTITY,
     [PolicyCommissionId] bigint NOT NULL,
@@ -2368,7 +2275,7 @@ CREATE TABLE [PolicyProduct] (
     [SubProductId] bigint NULL,
     [State] nvarchar(50) NULL,
     CONSTRAINT [PK_PolicyProduct] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_PolicyProduct_InsuranceProduct_App_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProduct_App] ([Id]),
+    CONSTRAINT [FK_PolicyProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]),
     CONSTRAINT [FK_PolicyProduct_InsuranceSubProduct_SubProductId] FOREIGN KEY ([SubProductId]) REFERENCES [InsuranceSubProduct] ([Id]),
     CONSTRAINT [FK_PolicyProduct_Policy_App_PolicyId] FOREIGN KEY ([PolicyId]) REFERENCES [Policy_App] ([Id]) ON DELETE CASCADE
 );
@@ -2833,11 +2740,98 @@ CREATE TABLE [UserPasswordReset] (
 GO
 
 
+CREATE TABLE [Worksheet] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClaimId] bigint NOT NULL,
+    [Status] nvarchar(50) NOT NULL,
+    [CloseManually] bit NOT NULL,
+    [ApprovedBy] bigint NULL,
+    [EscalatedTo] bigint NULL,
+    [CreatedBy] bigint NULL,
+    [CreatedOn] datetime NOT NULL,
+    [Updatedby] bigint NULL,
+    [UpdatedOn] datetime NULL,
+    CONSTRAINT [PK_Worksheet] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_Worksheet_User_App_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [User_App] ([Id]),
+    CONSTRAINT [FK_Worksheet_User_App_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [User_App] ([Id]),
+    CONSTRAINT [FK_Worksheet_User_App_EscalatedTo] FOREIGN KEY ([EscalatedTo]) REFERENCES [User_App] ([Id]),
+    CONSTRAINT [FK_Worksheet_User_App_Updatedby] FOREIGN KEY ([Updatedby]) REFERENCES [User_App] ([Id])
+);
+GO
+
+
 CREATE TABLE [UserPasswordReset_App] (
     [Id] bigint NOT NULL,
     [IsOnboarding] bit NOT NULL,
     CONSTRAINT [PK_UserPasswordReset_App] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_UserPasswordReset_App_UserPasswordReset_Id] FOREIGN KEY ([Id]) REFERENCES [UserPasswordReset] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [Worksheet_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [WsNumber] nvarchar(30) NOT NULL,
+    [Comments] nvarchar(max) NULL,
+    CONSTRAINT [PK_Worksheet_App] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_Worksheet_App_Worksheet_Id] FOREIGN KEY ([Id]) REFERENCES [Worksheet] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [WorksheetPayment] (
+    [Id] bigint NOT NULL IDENTITY,
+    [WorksheetId] bigint NOT NULL,
+    [PayeeType] nvarchar(100) NULL,
+    [PaymentAmount] decimal(18,2) NOT NULL,
+    [CreatedBy] bigint NOT NULL,
+    [CreatedOn] datetime NOT NULL,
+    CONSTRAINT [PK_WorksheetPayment] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_WorksheetPayment_Worksheet_App_WorksheetId] FOREIGN KEY ([WorksheetId]) REFERENCES [Worksheet_App] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [WorksheetReserve] (
+    [Id] bigint NOT NULL IDENTITY,
+    [WorksheetId] bigint NOT NULL,
+    [CauseOfLossCode] nvarchar(50) NULL,
+    [CauseOfLossLimit] decimal(18,2) NULL,
+    [SupersedingLimit] decimal(18,2) NULL,
+    [ReserveAmount] decimal(18,2) NOT NULL,
+    [CreatedBy] bigint NOT NULL,
+    [CreatedOn] datetime NOT NULL,
+    CONSTRAINT [PK_WorksheetReserve] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_WorksheetReserve_Worksheet_App_WorksheetId] FOREIGN KEY ([WorksheetId]) REFERENCES [Worksheet_App] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [WorksheetPayment_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [Coverage] nvarchar(max) NULL,
+    [CauseOfLossDescription] nvarchar(max) NULL,
+    [PayeeName] nvarchar(max) NULL,
+    [LiabilityClaim] nvarchar(max) NULL,
+    CONSTRAINT [PK_WorksheetPayment_App] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_WorksheetPayment_App_WorksheetPayment_Id] FOREIGN KEY ([Id]) REFERENCES [WorksheetPayment] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [WorksheetReserve_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [Coverage] nvarchar(max) NULL,
+    [CoverageLimit] decimal(28,8) NULL,
+    [CauseOfLossDescription] nvarchar(max) NULL,
+    [LiabilityClaimDescription] nvarchar(max) NULL,
+    [LiabilityClaimCode] nvarchar(max) NULL,
+    [LiabilityLimit] decimal(28,8) NULL,
+    CONSTRAINT [PK_WorksheetReserve_App] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_WorksheetReserve_App_WorksheetReserve_Id] FOREIGN KEY ([Id]) REFERENCES [WorksheetReserve] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -2962,22 +2956,6 @@ CREATE INDEX [IX_ClaimTaskDocument_ClaimTaskId] ON [ClaimTaskDocument] ([ClaimTa
 GO
 
 
-CREATE INDEX [IX_ClaimWorksheet_ApprovedBy] ON [ClaimWorksheet] ([ApprovedBy]);
-GO
-
-
-CREATE INDEX [IX_ClaimWorksheet_CreatedBy] ON [ClaimWorksheet] ([CreatedBy]);
-GO
-
-
-CREATE INDEX [IX_ClaimWorksheet_EscalatedTo] ON [ClaimWorksheet] ([EscalatedTo]);
-GO
-
-
-CREATE INDEX [IX_ClaimWorksheet_UpdatedBy] ON [ClaimWorksheet] ([UpdatedBy]);
-GO
-
-
 CREATE UNIQUE INDEX [IX_ClientAddress_ClientId_AddressType] ON [ClientAddress] ([ClientId], [AddressType]);
 GO
 
@@ -3075,6 +3053,10 @@ GO
 
 
 CREATE UNIQUE INDEX [IX_ImpactedAsset_Name] ON [ImpactedAsset] ([Name]);
+GO
+
+
+CREATE UNIQUE INDEX [IX_InsuranceProductCatalog_ProductName_Category] ON [InsuranceProductCatalog] ([ProductName], [Category]);
 GO
 
 
@@ -3402,6 +3384,22 @@ CREATE INDEX [IX_UserPasswordReset_UserId] ON [UserPasswordReset] ([UserId]);
 GO
 
 
+CREATE INDEX [IX_Worksheet_ApprovedBy] ON [Worksheet] ([ApprovedBy]);
+GO
+
+
+CREATE INDEX [IX_Worksheet_CreatedBy] ON [Worksheet] ([CreatedBy]);
+GO
+
+
+CREATE INDEX [IX_Worksheet_EscalatedTo] ON [Worksheet] ([EscalatedTo]);
+GO
+
+
+CREATE INDEX [IX_Worksheet_Updatedby] ON [Worksheet] ([Updatedby]);
+GO
+
+
 CREATE INDEX [IX_WorksheetPayment_WorksheetId] ON [WorksheetPayment] ([WorksheetId]);
 GO
 
@@ -3463,22 +3461,6 @@ GO
 
 
 ALTER TABLE [ClaimTaskDocument] ADD CONSTRAINT [FK_ClaimTaskDocument_Task_ClaimTaskId] FOREIGN KEY ([ClaimTaskId]) REFERENCES [Task] ([Id]) ON DELETE CASCADE;
-GO
-
-
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [User_App] ([Id]);
-GO
-
-
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [User_App] ([Id]);
-GO
-
-
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_EscalatedTo] FOREIGN KEY ([EscalatedTo]) REFERENCES [User_App] ([Id]);
-GO
-
-
-ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [User_App] ([Id]);
 GO
 
 

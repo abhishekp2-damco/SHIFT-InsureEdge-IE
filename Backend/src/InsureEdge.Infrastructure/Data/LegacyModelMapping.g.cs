@@ -668,23 +668,29 @@ internal static class LegacyModelMapping
             b.Property("FileSize").HasColumnName("FileSize").HasColumnType("bigint");
         });
 
-        // ClaimWorksheet: App -> APP.ClaimWorksheet  (no legacy twin)
+        // ClaimWorksheet: Legacy -> DEV.Worksheet  (plan group A / explicit)
         modelBuilder.Entity<ClaimWorksheet>(b =>
         {
-            b.ToTable("ClaimWorksheet");
+            b.ToTable("Worksheet");
             b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
             b.Property("ApprovedBy").HasColumnName("ApprovedBy").HasColumnType("bigint");
             b.Property("ClaimId").HasColumnName("ClaimId").HasColumnType("bigint");
-            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
             b.Property("CloseManually").HasColumnName("CloseManually").HasColumnType("bit");
-            b.Property("Comments").HasColumnName("Comments").HasColumnType("nvarchar(max)");
-            b.Property("CreatedBy").HasColumnName("CreatedBy").HasColumnType("bigint");
-            b.Property("CreatedOn").HasColumnName("CreatedOn").HasColumnType("datetimeoffset");
+            b.Property("CreatedBy").HasColumnName("CreatedBy").HasColumnType("bigint").HasAnnotation(LegacyRequiredAnnotation, true);
+            b.Property("CreatedOn").HasColumnName("CreatedOn").HasColumnType("datetime").HasConversion(LegacyConverters.DateTimeOffsetAsDateTime);
             b.Property("EscalatedTo").HasColumnName("EscalatedTo").HasColumnType("bigint");
-            b.Property("Status").HasColumnName("Status").HasColumnType("nvarchar(20)");
-            b.Property("UpdatedBy").HasColumnName("UpdatedBy").HasColumnType("bigint");
-            b.Property("UpdatedOn").HasColumnName("UpdatedOn").HasColumnType("datetimeoffset");
-            b.Property("WsNumber").HasColumnName("WsNumber").HasColumnType("nvarchar(30)");
+            b.Property("Status").HasColumnName("Status").HasColumnType("nvarchar(50)");
+            b.Property("UpdatedBy").HasColumnName("Updatedby").HasColumnType("bigint");
+            b.Property("UpdatedOn").HasColumnName("UpdatedOn").HasColumnType("datetime").HasConversion(LegacyConverters.DateTimeOffsetAsDateTime);
+            b.SplitToTable("Worksheet_App", t =>
+            {
+                t.Property("ClientId").HasColumnName("ClientId");
+                t.Property("Comments").HasColumnName("Comments");
+                t.Property("WsNumber").HasColumnName("WsNumber");
+            });
+            b.Property("ClientId").HasColumnType("bigint");
+            b.Property("Comments").HasColumnType("nvarchar(max)");
+            b.Property("WsNumber").HasColumnType("nvarchar(30)");
         });
 
         // Client: Legacy -> SYS.Client  (name match)
@@ -1216,29 +1222,14 @@ internal static class LegacyModelMapping
             b.Property("Name").HasColumnName("Name").HasColumnType("nvarchar(200)");
         });
 
-        // InsuranceProduct: Legacy -> SYS.InsuranceProduct  (name match)
+        // InsuranceProduct: App -> APP.InsuranceProductCatalog  (explicit: no legacy twin)
         modelBuilder.Entity<InsuranceProduct>(b =>
         {
-            b.ToTable("InsuranceProduct");
+            b.ToTable("InsuranceProductCatalog");
             b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("Category").HasColumnName("Category").HasColumnType("nvarchar(30)");
+            b.Property("IsActive").HasColumnName("IsActive").HasColumnType("bit");
             b.Property("ProductName").HasColumnName("ProductName").HasColumnType("nvarchar(75)");
-            b.Property<long>("Legacy_ProductId").HasColumnName("ProductId").HasColumnType("bigint").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<long>("Legacy_SubProductId").HasColumnName("SubProductId").HasColumnType("bigint").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<string>("Legacy_InsuranceType").HasColumnName("InsuranceType").HasColumnType("nvarchar(50)").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<DateTime>("Legacy_EffectiveDate").HasColumnName("EffectiveDate").HasColumnType("date").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<string>("Legacy_Country").HasColumnName("Country").HasColumnType("nvarchar(50)").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<string>("Legacy_USRatingService").HasColumnName("USRatingService").HasColumnType("nvarchar(50)").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<string>("Legacy_MultiStateCircular").HasColumnName("MultiStateCircular").HasColumnType("nvarchar(75)").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<DateTime>("Legacy_MSCEffectiveDate").HasColumnName("MSCEffectiveDate").HasColumnType("date").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<string>("Legacy_StateCircularRefrence").HasColumnName("StateCircularRefrence").HasColumnType("nvarchar(75)").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.Property<DateTime>("Legacy_SCREffectiveDate").HasColumnName("SCREffectiveDate").HasColumnType("date").HasAnnotation(LegacyRequiredAnnotation, true);
-            b.SplitToTable("InsuranceProduct_App", t =>
-            {
-                t.Property("Category").HasColumnName("Category");
-                t.Property("IsActive").HasColumnName("IsActive");
-            });
-            b.Property("Category").HasColumnType("nvarchar(30)");
-            b.Property("IsActive").HasColumnType("bit");
         });
 
         // InsuranceSubProduct: App -> APP.InsuranceSubProduct  (no legacy twin)

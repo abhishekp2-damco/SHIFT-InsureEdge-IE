@@ -62,6 +62,7 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 | LetterTemplate | DEV.Template | 14 | 1 | CreatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; LineOfBusiness: legacy LineOfBusiness has a different meaning -> companion; Status: String <-> bit via ActiveTextAsBit; UpdatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime | LineOfBusiness |
 | LetterTemplateDocument | DEV.TemplateDocument | 10 | 2 | CreatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; DocumentFile: legacy DocumentFile has a different meaning -> companion; EffectiveEndDate: DateOnly <-> datetime via DateOnlyAsDateTime; EffectiveStartDate: DateOnly <-> datetime via DateOnlyAsDateTime; UpdatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; Version: String <-> decimal via StringAsDecimal | DocumentFile |
 | LetterTemplateState | DEV.TemplateState | 3 | 0 |  |  |
+| ClaimWorksheet | DEV.Worksheet | 10 | 3 | CreatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; UpdatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime |  |
 | WorksheetPayment | DEV.WorksheetPayment | 4 | 5 | PayeeName: legacy PayeeName has a different meaning -> companion | CreatedBy, CreatedOn |
 | WorksheetReserve | DEV.WorksheetReserve | 6 | 7 |  | CreatedBy, CreatedOn |
 | CompanyAddress | SYS.Address | 13 | 1 |  |  |
@@ -73,7 +74,6 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 | CompanyContact | SYS.Contact | 10 | 2 |  |  |
 | Group | SYS.Group | 12 | 1 | Status: GroupStatus <-> nvarchar via GroupStatusAsUpperText |  |
 | GroupUser | SYS.GroupUser | 3 | 0 |  |  |
-| InsuranceProduct | SYS.InsuranceProduct | 2 | 2 |  | ProductId, SubProductId, InsuranceType, EffectiveDate, Country, USRatingService, MultiStateCircular, MSCEffectiveDate, StateCircularRefrence, SCREffectiveDate |
 | Module | SYS.Module | 3 | 0 |  |  |
 | ScreenPermissions | SYS.ScreenPermissions | 13 | 0 |  |  |
 | User | SYS.User | 24 | 15 | Extension: String <-> int via StringAsInt; IsManager: Boolean <-> nvarchar via BoolAsYesNo; IsRemoteWorking: Boolean <-> nvarchar via BoolAsYesNo; OfficeLocation: String vs bigint UNCONVERTIBLE -> companion |  |
@@ -88,7 +88,6 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 | ClaimInitiationChannel | claim_initiation_channel | no legacy twin |
 | ClaimTaskAuditLog | claim_task_audit_log | no legacy twin |
 | ClaimTaskDocument | claim_task_document | no legacy twin |
-| ClaimWorksheet | claim_worksheet | no legacy twin |
 | ClientAddress | client_address | no legacy twin |
 | ClientContact | client_contact | no legacy twin |
 | ClientOfficeContact | client_office_contact | deferred: SYS.Contact (already mapped by CompanyContact) |
@@ -99,6 +98,7 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 | DashboardPreference | dashboard_preference | no legacy twin |
 | GeneratedReport | generated_report | no legacy twin |
 | ImpactedAsset | impacted_asset | no legacy twin |
+| InsuranceProduct | insurance_product | explicit: no legacy twin |
 | InsuranceSubProduct | insurance_sub_product | no legacy twin |
 | Insured | insured | no legacy twin |
 | IntermediaryAddress | intermediary_address | deferred: DEV.IntermediaryProducerAddress (already mapped by IntermediaryProducerAddress) |
@@ -127,5 +127,5 @@ Entities: 113 | on legacy tables: 72 | app tables: 41 | legacy tables not used b
 
 ## Legacy tables with no entity (exist in the mirror, unused by the code)
 
-DEV.Account_Extended, DEV.AccountBinary, DEV.AdhocReport, DEV.Adjuster, DEV.BulkUploadDump, DEV.ClaimEscalation, DEV.ClaimImpactedCoverageAsset, DEV.ClaimMortgage, DEV.ClaimReport, DEV.Comment, DEV.CommissionDisbursement_Audit, DEV.CommonContact, DEV.Email, DEV.EmailAttachment, DEV.HexCat_RiskInfo_Audit, DEV.HexCatInputRecords_Audit, DEV.HOFormLimit&Coverage, DEV.HORiskInformation, DEV.IntermediaryProducerLogo, DEV.LossExposure, DEV.LossExposureDamage, DEV.LossExposureServicedetail, DEV.NotifyLenderdock, DEV.PaymentCallbackResponses_Audit, DEV.PaymentSuperseding, DEV.Policy_Extended_Binary, DEV.PolicyDropdownConfiguration, DEV.ProducerNonResidentState, DEV.Report, DEV.SampleTestForHexCat, DEV.StateSpecificDataTable, DEV.StateSpecificPolicyDocuments, DEV.TaskAction, DEV.Witness, DEV.Worksheet, SYS.ClientCompanyLogo, SYS.ClientConfig, SYS.ClientScreen, SYS.ClientSubscription, SYS.CompanyProductJuridiction, SYS.Country, SYS.LastProcessedHeavyTimer, SYS.Product, SYS.State, SYS.SystemDefaultContent, SYS.UserBinary, SYS.UserScreen
+DEV.Account_Extended, DEV.AccountBinary, DEV.AdhocReport, DEV.Adjuster, DEV.BulkUploadDump, DEV.ClaimEscalation, DEV.ClaimImpactedCoverageAsset, DEV.ClaimMortgage, DEV.ClaimReport, DEV.Comment, DEV.CommissionDisbursement_Audit, DEV.CommonContact, DEV.Email, DEV.EmailAttachment, DEV.HexCat_RiskInfo_Audit, DEV.HexCatInputRecords_Audit, DEV.HOFormLimit&Coverage, DEV.HORiskInformation, DEV.IntermediaryProducerLogo, DEV.LossExposure, DEV.LossExposureDamage, DEV.LossExposureServicedetail, DEV.NotifyLenderdock, DEV.PaymentCallbackResponses_Audit, DEV.PaymentSuperseding, DEV.Policy_Extended_Binary, DEV.PolicyDropdownConfiguration, DEV.ProducerNonResidentState, DEV.Report, DEV.SampleTestForHexCat, DEV.StateSpecificDataTable, DEV.StateSpecificPolicyDocuments, DEV.TaskAction, DEV.Witness, SYS.ClientCompanyLogo, SYS.ClientConfig, SYS.ClientScreen, SYS.ClientSubscription, SYS.CompanyProductJuridiction, SYS.Country, SYS.InsuranceProduct, SYS.LastProcessedHeavyTimer, SYS.Product, SYS.State, SYS.SystemDefaultContent, SYS.UserBinary, SYS.UserScreen
 

@@ -18,11 +18,6 @@ SELECT l.[Id] FROM [dbo].[HBRater_RatingWildfire] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[HBRater_RatingWildfire_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
-INSERT INTO [dbo].[InsuranceProduct_App] ([Id], [Category], [IsActive])
-SELECT l.[Id], N'', 0 FROM [dbo].[InsuranceProduct] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[InsuranceProduct_App] AS a WHERE a.[Id] = l.[Id]);
-GO
-
 INSERT INTO [dbo].[Template_App] ([Id])
 SELECT l.[Id] FROM [dbo].[Template] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Template_App] AS a WHERE a.[Id] = l.[Id]);
@@ -58,14 +53,14 @@ SELECT l.[Id], 0 FROM [dbo].[Group] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Group_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
-INSERT INTO [dbo].[TemplateDocument_App] ([Id])
-SELECT l.[Id] FROM [dbo].[TemplateDocument] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[TemplateDocument_App] AS a WHERE a.[Id] = l.[Id]);
-GO
-
 INSERT INTO [dbo].[IntermediaryCommission_App] ([Id], [ClientId])
 SELECT l.[Id], 0 FROM [dbo].[IntermediaryCommission] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[IntermediaryCommission_App] AS a WHERE a.[Id] = l.[Id]);
+GO
+
+INSERT INTO [dbo].[TemplateDocument_App] ([Id])
+SELECT l.[Id] FROM [dbo].[TemplateDocument] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[TemplateDocument_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
 INSERT INTO [dbo].[Address_App] ([Id], [IsSameAsLegal])
@@ -131,16 +126,6 @@ GO
 INSERT INTO [dbo].[ClaimLetter_App] ([Id], [LetterCode], [FollowUp], [Status])
 SELECT l.[Id], N'', 0, N'' FROM [dbo].[ClaimLetter] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[ClaimLetter_App] AS a WHERE a.[Id] = l.[Id]);
-GO
-
-INSERT INTO [dbo].[WorksheetPayment_App] ([Id], [ClientId])
-SELECT l.[Id], 0 FROM [dbo].[WorksheetPayment] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[WorksheetPayment_App] AS a WHERE a.[Id] = l.[Id]);
-GO
-
-INSERT INTO [dbo].[WorksheetReserve_App] ([Id], [ClientId])
-SELECT l.[Id], 0 FROM [dbo].[WorksheetReserve] AS l
-WHERE NOT EXISTS (SELECT 1 FROM [dbo].[WorksheetReserve_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
 INSERT INTO [dbo].[CommissionPaymentTransaction_App] ([Id], [ClientId])
@@ -226,6 +211,21 @@ GO
 INSERT INTO [dbo].[UserPasswordReset_App] ([Id], [IsOnboarding])
 SELECT l.[Id], 0 FROM [dbo].[UserPasswordReset] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[UserPasswordReset_App] AS a WHERE a.[Id] = l.[Id]);
+GO
+
+INSERT INTO [dbo].[Worksheet_App] ([Id], [ClientId], [WsNumber])
+SELECT l.[Id], 0, N'' FROM [dbo].[Worksheet] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Worksheet_App] AS a WHERE a.[Id] = l.[Id]);
+GO
+
+INSERT INTO [dbo].[WorksheetPayment_App] ([Id], [ClientId])
+SELECT l.[Id], 0 FROM [dbo].[WorksheetPayment] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[WorksheetPayment_App] AS a WHERE a.[Id] = l.[Id]);
+GO
+
+INSERT INTO [dbo].[WorksheetReserve_App] ([Id], [ClientId])
+SELECT l.[Id], 0 FROM [dbo].[WorksheetReserve] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[WorksheetReserve_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
 

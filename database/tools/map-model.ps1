@@ -63,7 +63,16 @@ $overrides = [ordered]@{
   CompanyProductAccess = 'SYS.CompanyProduct'; IntermediaryNrState = 'DEV.IntermediaryNonResidentState'
   CompanyAddress = 'SYS.Address'; CompanyContact = 'SYS.Contact'; ClientCompany = 'SYS.Company'
   ClaimAuthority = 'DEV.ClaimAuthority'; ClaimTask = 'DEV.Task'; QuoteDocument = $null; RenewalNotice = $null
+  # The app's line-of-business catalogue corresponds to SYS.Product (parents + sub-products), not to the
+  # same-named SYS.InsuranceProduct (a product-configuration table). It is an app table seeded from SYS.Product
+  # with the same Ids (mssql-app/007_product_catalog_seed.sql).
+  InsuranceProduct = $null
+  # Worksheet reserves/payments are legacy tables whose FK requires legacy DEV.Worksheet as parent, so the
+  # worksheet itself must live there too (an app-table worksheet broke every save with an FK violation).
+  ClaimWorksheet = 'DEV.Worksheet'
 }
+# App tables whose entity name equals a legacy table/synonym name get a different table name.
+$appTableNames = @{ InsuranceProduct = 'InsuranceProductCatalog' }
 # Same column name, different meaning in the legacy table: keep the code's value in the companion table instead.
 $semanticMismatch = @('PolicyMortgage.ClientId', 'WorksheetPayment.PayeeName', 'LetterTemplate.LineOfBusiness', 'LetterTemplateDocument.DocumentFile', 'Note.NotesText')
 # Lossless value converters (LegacyConverters.cs), keyed by "<CLR type>|<legacy SQL type>" or "<Entity>.<Property>".
@@ -185,7 +194,8 @@ $results = foreach ($e in $model) {
       LegacyColumns = $lt.Columns.Count; LegacyUnusedColumns = @($lt.Columns | Where-Object { -not $used[$_.Name] } | ForEach-Object Name) }
   }
   else {
-    [pscustomobject]@{ Entity = $e.Entity; OldTable = $e.Table; Kind = 'App'; Target = "APP.$($e.Entity)"; Why = $(if ($why) { $why } else { 'no legacy twin' }); Key = $e.Key
+    $appName = if ($appTableNames.ContainsKey($e.Entity)) { $appTableNames[$e.Entity] } else { $e.Entity }
+    [pscustomobject]@{ Entity = $e.Entity; OldTable = $e.Table; Kind = 'App'; Target = "APP.$appName"; Why = $(if ($why) { $why } else { 'no legacy twin' }); Key = $e.Key
       Mapped = @(); Companion = @(); TypeConflicts = @(); KeyMissing = @(); LegacyRequiredUnmapped = @(); LegacyColumns = 0; LegacyUnusedColumns = @() }
   }
 }

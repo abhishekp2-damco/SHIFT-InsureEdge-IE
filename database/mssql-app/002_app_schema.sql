@@ -73,6 +73,18 @@ CREATE TABLE [ImpactedAsset] (
 END;
 GO
 
+IF OBJECT_ID(N'dbo.[InsuranceProductCatalog]', N'U') IS NULL
+BEGIN
+CREATE TABLE [InsuranceProductCatalog] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ProductName] nvarchar(75) NOT NULL,
+    [Category] nvarchar(30) NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_InsuranceProductCatalog] PRIMARY KEY ([Id])
+);
+END;
+GO
+
 IF OBJECT_ID(N'dbo.[PolicyConfigurationRequestedBy]', N'U') IS NULL
 BEGIN
 CREATE TABLE [PolicyConfigurationRequestedBy] (
@@ -290,13 +302,14 @@ CREATE TABLE [HBRater_RatingWildfire_App] (
 END;
 GO
 
-IF OBJECT_ID(N'dbo.[InsuranceProduct_App]', N'U') IS NULL
+IF OBJECT_ID(N'dbo.[InsuranceSubProduct]', N'U') IS NULL
 BEGIN
-CREATE TABLE [InsuranceProduct_App] (
-    [Id] bigint NOT NULL,
-    [Category] nvarchar(30) NOT NULL,
-    [IsActive] bit NOT NULL,
-    CONSTRAINT [PK_InsuranceProduct_App] PRIMARY KEY ([Id])
+CREATE TABLE [InsuranceSubProduct] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ProductId] bigint NOT NULL,
+    [SubProductName] nvarchar(75) NOT NULL,
+    CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_InsuranceSubProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE CASCADE
 );
 END;
 GO
@@ -393,18 +406,6 @@ CREATE TABLE [ClientContact] (
     [AltTelephoneNumberCc] nvarchar(max) NULL,
     CONSTRAINT [PK_ClientContact] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_ClientContact_Client_App_ClientId] FOREIGN KEY ([ClientId]) REFERENCES [Client_App] ([Id]) ON DELETE CASCADE
-);
-END;
-GO
-
-IF OBJECT_ID(N'dbo.[InsuranceSubProduct]', N'U') IS NULL
-BEGIN
-CREATE TABLE [InsuranceSubProduct] (
-    [Id] bigint NOT NULL IDENTITY,
-    [ProductId] bigint NOT NULL,
-    [SubProductName] nvarchar(75) NOT NULL,
-    CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
-    CONSTRAINT [FK_InsuranceSubProduct_InsuranceProduct_App_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProduct_App] ([Id]) ON DELETE CASCADE
 );
 END;
 GO
@@ -533,6 +534,16 @@ CREATE TABLE [Group_App] (
 END;
 GO
 
+IF OBJECT_ID(N'dbo.[IntermediaryCommission_App]', N'U') IS NULL
+BEGIN
+CREATE TABLE [IntermediaryCommission_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    CONSTRAINT [PK_IntermediaryCommission_App] PRIMARY KEY ([Id])
+);
+END;
+GO
+
 IF OBJECT_ID(N'dbo.[IntermediaryScreenPermission]', N'U') IS NULL
 BEGIN
 CREATE TABLE [IntermediaryScreenPermission] (
@@ -607,16 +618,6 @@ CREATE TABLE [ClientOfficeContact] (
     [AltTelephoneNumberCc] nvarchar(max) NULL,
     CONSTRAINT [PK_ClientOfficeContact] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_ClientOfficeContact_ClientOffice_App_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClientOffice_App] ([Id]) ON DELETE CASCADE
-);
-END;
-GO
-
-IF OBJECT_ID(N'dbo.[IntermediaryCommission_App]', N'U') IS NULL
-BEGIN
-CREATE TABLE [IntermediaryCommission_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    CONSTRAINT [PK_IntermediaryCommission_App] PRIMARY KEY ([Id])
 );
 END;
 GO
@@ -1022,57 +1023,6 @@ CREATE TABLE [ClaimTaskDocument] (
 END;
 GO
 
-IF OBJECT_ID(N'dbo.[ClaimWorksheet]', N'U') IS NULL
-BEGIN
-CREATE TABLE [ClaimWorksheet] (
-    [Id] bigint NOT NULL IDENTITY,
-    [ClaimId] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [WsNumber] nvarchar(30) NOT NULL,
-    [Status] nvarchar(20) NOT NULL,
-    [CloseManually] bit NOT NULL,
-    [Comments] nvarchar(max) NULL,
-    [ApprovedBy] bigint NULL,
-    [EscalatedTo] bigint NULL,
-    [CreatedBy] bigint NULL,
-    [CreatedOn] datetimeoffset NOT NULL,
-    [UpdatedBy] bigint NULL,
-    [UpdatedOn] datetimeoffset NULL,
-    CONSTRAINT [PK_ClaimWorksheet] PRIMARY KEY ([Id])
-);
-END;
-GO
-
-IF OBJECT_ID(N'dbo.[WorksheetPayment_App]', N'U') IS NULL
-BEGIN
-CREATE TABLE [WorksheetPayment_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [Coverage] nvarchar(max) NULL,
-    [CauseOfLossDescription] nvarchar(max) NULL,
-    [PayeeName] nvarchar(max) NULL,
-    [LiabilityClaim] nvarchar(max) NULL,
-    CONSTRAINT [PK_WorksheetPayment_App] PRIMARY KEY ([Id])
-);
-END;
-GO
-
-IF OBJECT_ID(N'dbo.[WorksheetReserve_App]', N'U') IS NULL
-BEGIN
-CREATE TABLE [WorksheetReserve_App] (
-    [Id] bigint NOT NULL,
-    [ClientId] bigint NOT NULL,
-    [Coverage] nvarchar(max) NULL,
-    [CoverageLimit] decimal(28,8) NULL,
-    [CauseOfLossDescription] nvarchar(max) NULL,
-    [LiabilityClaimDescription] nvarchar(max) NULL,
-    [LiabilityClaimCode] nvarchar(max) NULL,
-    [LiabilityLimit] decimal(28,8) NULL,
-    CONSTRAINT [PK_WorksheetReserve_App] PRIMARY KEY ([Id])
-);
-END;
-GO
-
 IF OBJECT_ID(N'dbo.[CommissionPaymentTransaction_App]', N'U') IS NULL
 BEGIN
 CREATE TABLE [CommissionPaymentTransaction_App] (
@@ -1412,6 +1362,48 @@ CREATE TABLE [UserPasswordReset_App] (
 END;
 GO
 
+IF OBJECT_ID(N'dbo.[Worksheet_App]', N'U') IS NULL
+BEGIN
+CREATE TABLE [Worksheet_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [WsNumber] nvarchar(30) NOT NULL,
+    [Comments] nvarchar(max) NULL,
+    CONSTRAINT [PK_Worksheet_App] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.[WorksheetPayment_App]', N'U') IS NULL
+BEGIN
+CREATE TABLE [WorksheetPayment_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [Coverage] nvarchar(max) NULL,
+    [CauseOfLossDescription] nvarchar(max) NULL,
+    [PayeeName] nvarchar(max) NULL,
+    [LiabilityClaim] nvarchar(max) NULL,
+    CONSTRAINT [PK_WorksheetPayment_App] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.[WorksheetReserve_App]', N'U') IS NULL
+BEGIN
+CREATE TABLE [WorksheetReserve_App] (
+    [Id] bigint NOT NULL,
+    [ClientId] bigint NOT NULL,
+    [Coverage] nvarchar(max) NULL,
+    [CoverageLimit] decimal(28,8) NULL,
+    [CauseOfLossDescription] nvarchar(max) NULL,
+    [LiabilityClaimDescription] nvarchar(max) NULL,
+    [LiabilityClaimCode] nvarchar(max) NULL,
+    [LiabilityLimit] decimal(28,8) NULL,
+    CONSTRAINT [PK_WorksheetReserve_App] PRIMARY KEY ([Id])
+);
+END;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CauseOfLoss_Name' AND object_id = OBJECT_ID(N'dbo.[CauseOfLoss]'))
     CREATE UNIQUE INDEX [IX_CauseOfLoss_Name] ON [CauseOfLoss] ([Name]);
 GO
@@ -1438,22 +1430,6 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClaimTaskDocument_ClaimTaskId' AND object_id = OBJECT_ID(N'dbo.[ClaimTaskDocument]'))
     CREATE INDEX [IX_ClaimTaskDocument_ClaimTaskId] ON [ClaimTaskDocument] ([ClaimTaskId]);
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClaimWorksheet_ApprovedBy' AND object_id = OBJECT_ID(N'dbo.[ClaimWorksheet]'))
-    CREATE INDEX [IX_ClaimWorksheet_ApprovedBy] ON [ClaimWorksheet] ([ApprovedBy]);
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClaimWorksheet_CreatedBy' AND object_id = OBJECT_ID(N'dbo.[ClaimWorksheet]'))
-    CREATE INDEX [IX_ClaimWorksheet_CreatedBy] ON [ClaimWorksheet] ([CreatedBy]);
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClaimWorksheet_EscalatedTo' AND object_id = OBJECT_ID(N'dbo.[ClaimWorksheet]'))
-    CREATE INDEX [IX_ClaimWorksheet_EscalatedTo] ON [ClaimWorksheet] ([EscalatedTo]);
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClaimWorksheet_UpdatedBy' AND object_id = OBJECT_ID(N'dbo.[ClaimWorksheet]'))
-    CREATE INDEX [IX_ClaimWorksheet_UpdatedBy] ON [ClaimWorksheet] ([UpdatedBy]);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ClientAddress_ClientId_AddressType' AND object_id = OBJECT_ID(N'dbo.[ClientAddress]'))
@@ -1510,6 +1486,10 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ImpactedAsset_Name' AND object_id = OBJECT_ID(N'dbo.[ImpactedAsset]'))
     CREATE UNIQUE INDEX [IX_ImpactedAsset_Name] ON [ImpactedAsset] ([Name]);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_InsuranceProductCatalog_ProductName_Category' AND object_id = OBJECT_ID(N'dbo.[InsuranceProductCatalog]'))
+    CREATE UNIQUE INDEX [IX_InsuranceProductCatalog_ProductName_Category] ON [InsuranceProductCatalog] ([ProductName], [Category]);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_InsuranceSubProduct_ProductId' AND object_id = OBJECT_ID(N'dbo.[InsuranceSubProduct]'))
@@ -1646,22 +1626,6 @@ GO
 
 IF OBJECT_ID(N'dbo.[FK_ClaimTaskAuditLog_User_App_UserId]') IS NULL
     ALTER TABLE [ClaimTaskAuditLog] ADD CONSTRAINT [FK_ClaimTaskAuditLog_User_App_UserId] FOREIGN KEY ([UserId]) REFERENCES [User_App] ([Id]) ON DELETE SET NULL;
-GO
-
-IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_ApprovedBy]') IS NULL
-    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [User_App] ([Id]);
-GO
-
-IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_CreatedBy]') IS NULL
-    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [User_App] ([Id]);
-GO
-
-IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_EscalatedTo]') IS NULL
-    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_EscalatedTo] FOREIGN KEY ([EscalatedTo]) REFERENCES [User_App] ([Id]);
-GO
-
-IF OBJECT_ID(N'dbo.[FK_ClaimWorksheet_User_App_UpdatedBy]') IS NULL
-    ALTER TABLE [ClaimWorksheet] ADD CONSTRAINT [FK_ClaimWorksheet_User_App_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [User_App] ([Id]);
 GO
 
 IF OBJECT_ID(N'dbo.[FK_DashboardPreference_User_App_UserId]') IS NULL

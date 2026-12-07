@@ -44,12 +44,14 @@ $app = Get-LocalConnectionString 'InsureEdge_App_DEV'
 Invoke-SqlFile $app "$root\mssql-app\001_synonyms.sql"
 Invoke-SqlFile $app "$root\mssql-app\002_app_schema.sql"
 Invoke-SqlFile $app "$root\mssql-app\004_raw_sql_tables.sql"
+Invoke-SqlFile $app "$root\mssql-app\008_upgrade_worksheet.sql"
 # Report catalogue seed lives in the API project (embedded there and re-applied at API startup).
 Invoke-SqlFile $app "$(Split-Path $root)\Backend\src\InsureEdge.API\Database\005_report_catalog_seed.sql"
 
 if (-not $SkipSeed) {
     Write-Host '== 3. Reference data, companion rows, admin user'
     & "$PSScriptRoot\seed-reference-data.ps1"
+    Invoke-SqlFile $app "$root\mssql-app\007_product_catalog_seed.sql"   # needs SYS.Product from the reference seed
     Invoke-SqlFile $app "$root\mssql-app\003_sync_companions.sql"
     if (-not $env:SEED_ADMIN_PASSWORD) { Write-Warning '  SEED_ADMIN_PASSWORD not set; admin user not created.' }
     else {
