@@ -115,7 +115,13 @@ public class AuthController : ControllerBase
         var userId = _tenant.UserId;
         var clientId = _tenant.ClientId;
 
-        var screens = await _db.AppScreens.Include(s => s.Module).ToListAsync();
+        // Rights are resolved by screen code. On SQL Server, AppScreen also holds the OutSystems screens copied as
+        // reference data (some without a code, many sharing a code with a new-app screen), so list each code once.
+        var screens = (await _db.AppScreens.Include(s => s.Module).ToListAsync())
+            .Where(s => !string.IsNullOrWhiteSpace(s.ScreenCode))
+            .GroupBy(s => s.ScreenCode, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(s => s.Id).First())
+            .ToList();
         var result = new List<ScreenPermissionsDto>();
 
         foreach (var screen in screens)

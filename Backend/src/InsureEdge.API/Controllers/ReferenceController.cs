@@ -65,7 +65,8 @@ public class ReferenceController(InsureEdgeDbContext dbContext, ICurrentTenantSe
               WHERE a.IsVisible = 1 ORDER BY s.Id")).ToList();
         foreach (var m in modules)
             m.Screens = screens.Where(s => s.ModuleId == m.Id).ToList();
-        return Ok(modules);
+        // Module also holds the OutSystems modules copied as reference data; list only modules with visible screens.
+        return Ok(modules.Where(m => m.Screens.Count > 0).ToList());
     }
 
     [HttpGet("managers")]

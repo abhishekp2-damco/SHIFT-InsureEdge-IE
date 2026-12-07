@@ -56,6 +56,8 @@ if (-not $SkipSeed) {
         $env:APP_DB_CONNECTION = $app
         dotnet run --project "$root\tools\ModelDump" -- seed-admin
         Remove-Item Env:APP_DB_CONNECTION
+        # New-app screen catalogue + Administrators group for the local admin (option A, local dev only)
+        Invoke-SqlFile $app "$root\mssql-app\006_local_screens_and_admin.sql"
     }
 }
 
