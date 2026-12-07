@@ -158,7 +158,7 @@ GO
 DECLARE @clientId bigint = (SELECT TOP 1 ClientId FROM [dbo].[User] WHERE Email = N'admin@insureedge.local');
 IF @clientId IS NULL THROW 51000, 'Local admin user not found; run setup-local-sqlserver.ps1 first.', 1;
 DECLARE @userId bigint = (SELECT TOP 1 Id FROM [dbo].[User] WHERE Email = N'admin@insureedge.local');
-DECLARE @groupId bigint = (SELECT TOP 1 Id FROM [dbo].[Group] WHERE GroupCode = N'0001' AND ClientID = @clientId);
+DECLARE @groupId bigint = (SELECT TOP 1 Id FROM [dbo].[Group] WHERE GroupName = N'Administrators' AND ClientID = @clientId);
 IF @groupId IS NULL
 BEGIN
     -- GroupLeader must be set: the app's Group.GroupLeader is non-nullable (the legacy column allows NULL).

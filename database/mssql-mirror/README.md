@@ -62,6 +62,37 @@ Test logins (passwords are only stored as hashes; get them from the team, not fr
 `009_dev_test_data.sql`. Re-running setup on an existing database only adds missing rows; to get exactly the shared
 data, drop the three databases first.
 
+## Working on a full copy of the server's data
+
+`copy-server-data.ps1` replaces the local rows with **all** rows from the OutSystems DEV server (about 500 MB, about
+2 minutes). The server is only read. Re-run it whenever you want fresh data.
+
+```powershell
+$env:LOCAL_SQL_SERVER = '.\SQLEXPRESS'; $env:LOCAL_SQL_INTEGRATED = '1'
+$env:LEGACY_SQL_PASSWORD = '...'; $env:SEED_ADMIN_PASSWORD = '...'
+$env:SEED_CLIENT_ID = '1'          # server client the admin and test logins belong to (default 1)
+powershell -File database/mssql-mirror/copy-server-data.ps1
+```
+
+What it does:
+1. Empties every table of both mirrors and bulk-copies the server's rows with the same Ids. Foreign keys are switched
+   off during the copy and restored as they were, so `verify-mirror.ps1` still reports 0 differences.
+2. Empties the app database's companion rows and business tables (submissions, temp claim rows, generated reports…),
+   because they pointed at the old local Ids. Lookup and catalogue tables are kept.
+3. Rebuilds: report and product catalogues, companion rows (003) with `ClientId` taken from the parent policy, claim
+   or intermediary (010), `admin@insureedge.local` on the chosen client, the new app's screens and the
+   Administrators/Producers groups (006), and `paula.producer@insureedge.local` linked to the producer with the most
+   policies (011).
+
+The shared test data (009) and its logins are replaced; only the admin and the producer login exist afterwards.
+Only these local rows differ from the server: 63 screens, 12 modules, 2 groups, 2 users and their rights rows.
+
+**OutSystems values.** Server rows use OutSystems values (`POLICIESINDIVIDUAL`, `ACTIVE`, `NONRENEWED`, `CORPORATION`
+…), and rows the new app writes use its own (`POLICY`, `Active`, `DONOTRENEW`, `Business`). The data stays exactly as
+it is: the API reads both. EF value converters turn OutSystems values into the app's values when rows are read, and
+SQL filters use the code lists in `LegacyValues` (`InsureEdge.Application/Services/LegacyValues.cs`). Business
+insureds are every account type other than individual.
+
 ## After changing an entity or the DbContext
 
 Run `database/tools/regenerate.ps1`. It regenerates `LegacyModelMapping.g.cs`, `mapping-report.md` and the

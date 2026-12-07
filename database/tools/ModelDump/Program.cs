@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore.Metadata;
 //   ModelDump json <out.json>        dumps entities/tables/columns of the model (as built for SQL Server)
 //   ModelDump mssql-script <out.sql> builds the SQL Server model and writes EF's full CREATE script
 //   ModelDump seed-admin             creates a local client + admin user through the app's DbContext
-//                                    (connects; reads APP_DB_CONNECTION, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)
+//                                    (connects; reads APP_DB_CONNECTION, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD,
+//                                    optional SEED_CLIENT_ID to use an existing client)
 var mode = args.ElementAtOrDefault(0) ?? "json";
 
 if (mode == "seed-admin")
@@ -20,8 +21,12 @@ if (mode == "seed-admin")
         .UseSqlServer(conn).AddInterceptors(new LegacyRequiredDefaultsInterceptor()).Options;
     using var seedDb = new InsureEdgeDbContext(seedOpts);
 
+    // SEED_CLIENT_ID puts the admin on an existing client (e.g. one copied from the server by copy-server-data.ps1).
     const string clientName = "Local Dev Client";
-    var client = seedDb.Clients.FirstOrDefault(c => c.CompanyName == clientName);
+    var seedClientId = long.TryParse(Environment.GetEnvironmentVariable("SEED_CLIENT_ID"), out var sc) ? sc : (long?)null;
+    var client = seedClientId != null
+        ? seedDb.Clients.FirstOrDefault(c => c.Id == seedClientId) ?? throw new InvalidOperationException($"Client {seedClientId} not found.")
+        : seedDb.Clients.FirstOrDefault(c => c.CompanyName == clientName);
     if (client == null)
     {
         client = new InsureEdge.Domain.Entities.Client { CompanyName = clientName, IsActive = true, Status = "Active", CreatedOn = DateTime.UtcNow };
