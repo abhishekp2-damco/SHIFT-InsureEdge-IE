@@ -3,7 +3,7 @@ namespace InsureEdge.Domain.Entities;
 public class BankDetail
 {
     public long Id { get; set; }
-    public long PayeeId { get; set; }
+    public long? PayeeId { get; set; }
     public long ClientId { get; set; }
 
     public string? BankName { get; set; }

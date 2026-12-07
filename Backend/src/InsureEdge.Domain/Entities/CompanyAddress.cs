@@ -4,7 +4,7 @@ namespace InsureEdge.Domain.Entities;
 public class CompanyAddress
 {
     public long Id { get; set; }
-    public long CompanyId { get; set; }
+    public long? CompanyId { get; set; }
     public string AddressType { get; set; } = "Legal";
     public string? AddressLine1 { get; set; }
     public string? AddressLine2 { get; set; }

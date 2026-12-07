@@ -4,7 +4,7 @@ namespace InsureEdge.Domain.Entities;
 public class CompanyContact
 {
     public long Id { get; set; }
-    public long CompanyId { get; set; }
+    public long? CompanyId { get; set; }
     public string ContactType { get; set; } = "Primary";
     public string? Name { get; set; }
     public string? Suffix { get; set; }

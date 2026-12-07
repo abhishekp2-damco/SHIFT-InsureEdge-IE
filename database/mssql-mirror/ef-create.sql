@@ -1060,7 +1060,7 @@ GO
 
 CREATE TABLE [Address] (
     [Id] bigint NOT NULL IDENTITY,
-    [CompanyId] bigint NOT NULL,
+    [CompanyId] bigint NULL,
     [AddressType] nvarchar(50) NOT NULL,
     [AddressLine1] nvarchar(500) NULL,
     [AddressLine2] nvarchar(500) NULL,
@@ -1091,7 +1091,7 @@ GO
 
 CREATE TABLE [Contact] (
     [Id] bigint NOT NULL IDENTITY,
-    [CompanyId] bigint NOT NULL,
+    [CompanyId] bigint NULL,
     [Name] nvarchar(150) NULL,
     [Suffix] nvarchar(4) NULL,
     [Title] nvarchar(50) NULL,
@@ -1108,7 +1108,7 @@ GO
 
 CREATE TABLE [ScreenPermissions] (
     [Id] bigint NOT NULL IDENTITY,
-    [GroupId] bigint NOT NULL,
+    [GroupId] bigint NULL,
     [ScreenID] bigint NOT NULL,
     [ClientID] bigint NOT NULL,
     [IsViewPermission] bit NOT NULL,
@@ -1122,7 +1122,7 @@ CREATE TABLE [ScreenPermissions] (
     [IsApproveReject] bit NOT NULL,
     CONSTRAINT [PK_ScreenPermissions] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_ScreenPermissions_AppScreen_App_ScreenID] FOREIGN KEY ([ScreenID]) REFERENCES [AppScreen_App] ([Id]) ON DELETE CASCADE,
-    CONSTRAINT [FK_ScreenPermissions_Group_App_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Group_App] ([Id]) ON DELETE CASCADE
+    CONSTRAINT [FK_ScreenPermissions_Group_App_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Group_App] ([Id])
 );
 GO
 
@@ -1336,7 +1336,7 @@ GO
 
 CREATE TABLE [BankDetail] (
     [Id] bigint NOT NULL IDENTITY,
-    [PayeeId] bigint NOT NULL,
+    [PayeeId] bigint NULL,
     [BankName] nvarchar(100) NULL,
     [AccountHolderName] nvarchar(75) NULL,
     [AccountNumber] nvarchar(50) NULL,
@@ -1389,11 +1389,11 @@ CREATE TABLE [CancellationPaymentTransaction] (
     [ResponseCode] nvarchar(50) NULL,
     [ResponseJSON] nvarchar(2000) NULL,
     [CreatedOn] datetime NOT NULL,
-    [CoveragePremium] decimal(20,2) NOT NULL,
-    [SurplusLinesTax] decimal(20,2) NOT NULL,
-    [FirePremiumTax] decimal(20,2) NOT NULL,
-    [StampingFee] decimal(20,2) NOT NULL,
-    [PolicyFee] decimal(20,2) NOT NULL,
+    [CoveragePremium] decimal(20,2) NULL,
+    [SurplusLinesTax] decimal(20,2) NULL,
+    [FirePremiumTax] decimal(20,2) NULL,
+    [StampingFee] decimal(20,2) NULL,
+    [PolicyFee] decimal(20,2) NULL,
     CONSTRAINT [PK_CancellationPaymentTransaction] PRIMARY KEY ([Id])
 );
 GO
@@ -2038,7 +2038,7 @@ GO
 CREATE TABLE [IntermediaryProducerAddress] (
     [Id] bigint NOT NULL IDENTITY,
     [ClientId] bigint NOT NULL,
-    [IntermediaryId] bigint NOT NULL,
+    [IntermediaryId] bigint NULL,
     [ProducerId] bigint NULL,
     [AddressLine1] nvarchar(500) NULL,
     [AddressLine2] nvarchar(500) NULL,
@@ -2191,7 +2191,7 @@ GO
 
 CREATE TABLE [PolicyAccounts] (
     [Id] bigint NOT NULL IDENTITY,
-    [AccountId] bigint NOT NULL,
+    [AccountId] bigint NULL,
     [PolicyId] bigint NOT NULL,
     CONSTRAINT [PK_PolicyAccounts] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_PolicyAccounts_Account_AccountId] FOREIGN KEY ([AccountId]) REFERENCES [Account] ([Id]) ON DELETE CASCADE,
@@ -2294,7 +2294,7 @@ GO
 
 CREATE TABLE [PolicyMortgage] (
     [Id] bigint NOT NULL IDENTITY,
-    [PolicyId] bigint NOT NULL,
+    [PolicyId] bigint NULL,
     [MortgageName] nvarchar(100) NULL,
     [LoanNumber] nvarchar(50) NULL,
     [MortgageServiceCompany] nvarchar(100) NULL,
@@ -2423,9 +2423,9 @@ CREATE TABLE [PolicyTransactions] (
     [Status] nvarchar(50) NULL,
     [MainPolicyId] bigint NOT NULL,
     [RedirectionPolicyId] bigint NULL,
-    [IsShowInTimeline] bit NOT NULL,
+    [IsShowInTimeline] bit NULL,
     [CreatedBy] bigint NULL,
-    [CreatedOn] datetime NOT NULL,
+    [CreatedOn] datetime NULL,
     CONSTRAINT [PK_PolicyTransactions] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_PolicyTransactions_PolicyTransactionType_TransactionType] FOREIGN KEY ([TransactionType]) REFERENCES [PolicyTransactionType] ([Code]),
     CONSTRAINT [FK_PolicyTransactions_Policy_App_MainPolicyId] FOREIGN KEY ([MainPolicyId]) REFERENCES [Policy_App] ([Id]) ON DELETE CASCADE,
@@ -2798,7 +2798,7 @@ GO
 
 CREATE TABLE [Task] (
     [Id] bigint NOT NULL IDENTITY,
-    [ClaimId] bigint NOT NULL,
+    [ClaimId] bigint NULL,
     [ClientId] bigint NOT NULL,
     [TaskCode] nvarchar(50) NOT NULL,
     [TaskType] nvarchar(100) NULL,
@@ -2858,7 +2858,7 @@ CREATE INDEX [IX_AdditionalOrganisation_PolicyId] ON [AdditionalOrganisation] ([
 GO
 
 
-CREATE UNIQUE INDEX [IX_Address_CompanyId_AddressType] ON [Address] ([CompanyId], [AddressType]);
+CREATE UNIQUE INDEX [IX_Address_CompanyId_AddressType] ON [Address] ([CompanyId], [AddressType]) WHERE [CompanyId] IS NOT NULL;
 GO
 
 
@@ -3354,7 +3354,7 @@ CREATE UNIQUE INDEX [IX_RiskLocation_PolicyId] ON [RiskLocation] ([PolicyId]);
 GO
 
 
-CREATE UNIQUE INDEX [IX_ScreenPermissions_GroupId_ScreenID_ClientID] ON [ScreenPermissions] ([GroupId], [ScreenID], [ClientID]);
+CREATE UNIQUE INDEX [IX_ScreenPermissions_GroupId_ScreenID_ClientID] ON [ScreenPermissions] ([GroupId], [ScreenID], [ClientID]) WHERE [GroupId] IS NOT NULL;
 GO
 
 

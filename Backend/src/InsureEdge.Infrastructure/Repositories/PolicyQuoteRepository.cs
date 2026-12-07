@@ -740,7 +740,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
 
         var policyIds = await PolicyIdsForNumberAsync(clientId, policyNumber);
         var transactions = await _db.PolicyTransactions
-            .Where(t => t.ClientId == clientId && policyIds.Contains(t.MainPolicyId) && t.IsShowInTimeline)
+            .Where(t => t.ClientId == clientId && policyIds.Contains(t.MainPolicyId) && t.IsShowInTimeline != false) // legacy rows may hold NULL: shown, like the default
             .Select(t => new
             {
                 t.Id,
@@ -750,6 +750,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
                 TransactionTypeLabel = t.TransactionTypeRef != null ? t.TransactionTypeRef.Label : null,
                 t.CreatedBy,
                 t.CreatedOn,
+                t.TransactionEffectiveDate,
             })
             .ToListAsync();
 
@@ -820,7 +821,8 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
                 t.MainPolicyId,
                 t.TransactionType,
                 t.TransactionTypeLabel,
-                t.CreatedOn,
+                // Legacy rows can lack CreatedOn; fall back to the transaction's effective date.
+                t.CreatedOn ?? t.TransactionEffectiveDate?.ToDateTime(TimeOnly.MinValue) ?? DateTime.MinValue,
                 t.CreatedBy.HasValue && creatorNames.TryGetValue(t.CreatedBy.Value, out var transactionCreator)
                     ? transactionCreator
                     : null,

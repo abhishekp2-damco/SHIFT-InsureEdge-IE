@@ -18,11 +18,11 @@ public class CancellationPaymentTransaction
     public string? ResponseCode { get; set; }
     public string? ResponseJson { get; set; }
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
-    public decimal CoveragePremium { get; set; }
-    public decimal SurplusLinesTax { get; set; }
-    public decimal FirePremiumTax { get; set; }
-    public decimal StampingFee { get; set; }
-    public decimal PolicyFee { get; set; }
+    public decimal? CoveragePremium { get; set; }
+    public decimal? SurplusLinesTax { get; set; }
+    public decimal? FirePremiumTax { get; set; }
+    public decimal? StampingFee { get; set; }
+    public decimal? PolicyFee { get; set; }
 
     public Policy? Policy { get; set; }
 }

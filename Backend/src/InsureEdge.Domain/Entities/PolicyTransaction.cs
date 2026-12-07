@@ -15,9 +15,9 @@ public class PolicyTransaction
     public string? Status { get; set; }
     public long MainPolicyId { get; set; }
     public long? RedirectionPolicyId { get; set; }
-    public bool IsShowInTimeline { get; set; } = true;
+    public bool? IsShowInTimeline { get; set; } = true;
     public long? CreatedBy { get; set; }
-    public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+    public DateTime? CreatedOn { get; set; } = DateTime.UtcNow;
 
     public Policy? MainPolicy { get; set; }
     public Policy? RedirectionPolicy { get; set; }

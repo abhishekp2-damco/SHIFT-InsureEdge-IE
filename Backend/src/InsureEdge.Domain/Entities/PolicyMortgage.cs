@@ -6,7 +6,7 @@ public class PolicyMortgage
 {
     public long Id { get; set; }
     public long ClientId { get; set; }
-    public long PolicyId { get; set; }
+    public long? PolicyId { get; set; }
     public string? MortgageName { get; set; }
     public string? LoanNumber { get; set; }
     public string? MortgageServiceCompany { get; set; }

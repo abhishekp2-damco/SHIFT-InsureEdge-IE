@@ -6,7 +6,7 @@ public class PolicyAccount
 {
     public long Id { get; set; }
     public long ClientId { get; set; }
-    public long AccountId { get; set; }
+    public long? AccountId { get; set; }
     public long PolicyId { get; set; }
 
     public Account? Account { get; set; }

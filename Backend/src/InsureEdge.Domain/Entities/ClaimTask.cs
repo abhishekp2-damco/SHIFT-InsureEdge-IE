@@ -3,7 +3,7 @@ namespace InsureEdge.Domain.Entities;
 public class ClaimTask
 {
     public long Id { get; set; }
-    public long ClaimId { get; set; }
+    public long? ClaimId { get; set; }
     public long ClientId { get; set; }
     public string TaskCode { get; set; } = string.Empty;   // auto-generated, e.g. "TASK-0001"
     public string? TaskType { get; set; }                  // Claim Escalation | Risk Survey | etc.

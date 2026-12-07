@@ -7,7 +7,7 @@ namespace InsureEdge.Domain.Entities;
 public class ScreenPermissions
 {
     public long Id { get; set; }
-    public long GroupId { get; set; }
+    public long? GroupId { get; set; }
     public long ScreenId { get; set; }
     public long ClientId { get; set; }
     public bool IsViewPermission { get; set; }

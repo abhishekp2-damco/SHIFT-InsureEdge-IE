@@ -104,7 +104,7 @@ public class TaskRepository : ITaskRepository
             .ToList();
 
         return new TaskDetailDto(
-            t.Id, t.ClaimId, t.TaskCode, t.TaskType, t.TaskHeading, t.TaskDescription,
+            t.Id, t.ClaimId ?? 0, t.TaskCode, t.TaskType, t.TaskHeading, t.TaskDescription,
             t.Status, t.TaskPriority,
             t.TaskDueDate.HasValue ? t.TaskDueDate.Value.ToString("MM-dd-yyyy") : null,
             t.CompletionDate.HasValue ? t.CompletionDate.Value.ToString("MM-dd-yyyy") : null,
@@ -172,7 +172,7 @@ public class TaskRepository : ITaskRepository
                 _db.ClaimTaskAuditLogs.Add(new ClaimTaskAuditLog
                 {
                     ClaimTaskId  = existing.Id,
-                    ClaimId      = existing.ClaimId,
+                    ClaimId      = existing.ClaimId ?? 0,
                     ClientId     = clientId,
                     ActivityType = "Task Status Updated",
                     Description  = $"Task status changed from {oldStatus} to {existing.Status}",
@@ -212,7 +212,7 @@ public class TaskRepository : ITaskRepository
             _db.ClaimTaskAuditLogs.Add(new ClaimTaskAuditLog
             {
                 ClaimTaskId  = task.Id,
-                ClaimId      = task.ClaimId,
+                ClaimId      = task.ClaimId ?? 0,
                 ClientId     = clientId,
                 ActivityType = "Task Created",
                 Description  = $"New task {task.TaskCode} created: {task.TaskHeading}",
@@ -254,7 +254,7 @@ public class TaskRepository : ITaskRepository
         _db.ClaimTaskAuditLogs.Add(new ClaimTaskAuditLog
         {
             ClaimTaskId  = taskId,
-            ClaimId      = task.ClaimId,
+            ClaimId      = task.ClaimId ?? 0,
             ClientId     = clientId,
             ActivityType = "Document Uploaded",
             Description  = $"Document {req.FileName} uploaded to task {task.TaskCode}",

@@ -8,7 +8,7 @@ public class IntermediaryProducerAddress
 {
     public long Id { get; set; }
     public long ClientId { get; set; }
-    public long IntermediaryId { get; set; }
+    public long? IntermediaryId { get; set; }
     public long? ProducerId { get; set; }
     public string? AddressLine1 { get; set; }
     public string? AddressLine2 { get; set; }
