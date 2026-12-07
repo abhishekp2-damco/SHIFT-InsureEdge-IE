@@ -178,3 +178,27 @@ WHERE s.Id >= 1000 AND NOT EXISTS (SELECT 1 FROM [dbo].[ScreenPermissions] p WHE
 -- Give the admin a user code so it is listed in User Management.
 UPDATE [dbo].[User] SET UserCode = N'IE0001', Status = N'ACTIVE', StatusToggle = 1 WHERE Id = @userId AND NULLIF(UserCode, N'') IS NULL;
 GO
+
+-- "Producers" group: required for producer self-service logins (ProducerService.CreateLinkedUserAsync).
+-- Same as PostgreSQL migrations 025/034/035/037. Their NBQUOTESSCREEN grant is mapped to NEWBUSINESSINDIVIDUAL,
+-- because NBQUOTESSCREEN is not in the screen catalogue.
+DECLARE @clientId bigint = (SELECT TOP 1 ClientId FROM [dbo].[User] WHERE Email = N'admin@insureedge.local');
+DECLARE @userId bigint = (SELECT TOP 1 Id FROM [dbo].[User] WHERE Email = N'admin@insureedge.local');
+DECLARE @prodGroupId bigint = (SELECT TOP 1 Id FROM [dbo].[Group] WHERE GroupName = N'Producers' AND ClientID = @clientId);
+IF @prodGroupId IS NULL
+BEGIN
+    INSERT INTO [dbo].[Group] (GroupCode, GroupName, GroupDesc, GroupLeader, Status, CreatedBy, CreatedOn, ClientID, MemberCount)
+    VALUES (N'PROD01', N'Producers', N'Producer self-service login — quote creation only.', @userId, N'ACTIVE', @userId, GETUTCDATE(), @clientId, 0);
+    SET @prodGroupId = SCOPE_IDENTITY();
+END
+IF NOT EXISTS (SELECT 1 FROM [dbo].[Group_App] WHERE Id = @prodGroupId) INSERT INTO [dbo].[Group_App] (Id, IsDepartment) VALUES (@prodGroupId, 0);
+INSERT INTO [dbo].[ScreenPermissions] (GroupId, ScreenID, ClientID, IsViewPermission, IsCreatePermission, IsEditPermission,
+    IsDuplicatePermission, IsUploadPermission, IsDownloadPermission, IsViewSensitiveInfo, IsAccessSensitiveDoc, IsApproveReject, Visibility, AllAccess)
+SELECT @prodGroupId, s.Id, @clientId, g.v, g.c, g.e, 0, g.u, g.d, 0, 0, 0, 1, 0
+FROM (VALUES (N'NEWBUSINESSINDIVIDUAL', 1, 1, 1, 1, 1),   -- 034 (was NBQUOTESSCREEN)
+             (N'DIST_VIEWINTERMEDIARY', 1, 0, 0, 0, 0),   -- 035
+             (N'FNOLREGSCREEN',         1, 1, 1, 0, 0))   -- 037
+     AS g(code, v, c, e, u, d)
+JOIN [dbo].[AppScreen] s ON s.ScreenCode = g.code AND s.Id >= 1000
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[ScreenPermissions] p WHERE p.GroupId = @prodGroupId AND p.ScreenID = s.Id);
+GO
