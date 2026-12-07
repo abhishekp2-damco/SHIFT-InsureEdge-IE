@@ -71,6 +71,26 @@ if (mode == "split-navs")
     return;
 }
 
+if (mode == "fks")
+{
+    // Every relationship: dependent table.column(s) -> principal table, as mapped for SQL Server.
+    // Used to find legacy foreign keys whose parent the app writes to a different table.
+    var fkModel = db.GetService<IDesignTimeModel>().Model;
+    var fkLines = fkModel.GetEntityTypes()
+        .SelectMany(e => e.GetForeignKeys())
+        .Select(fk =>
+        {
+            var depProp = fk.Properties.First();
+            var depMap = depProp.GetTableColumnMappings().First();
+            var prinTable = fk.PrincipalKey.Properties.First().GetTableColumnMappings().First().TableMapping.Table.Name;
+            return $"{fk.DeclaringEntityType.ClrType.Name}|{depMap.TableMapping.Table.Name}|{depMap.Column.Name}|{fk.PrincipalEntityType.ClrType.Name}|{prinTable}";
+        })
+        .Distinct().OrderBy(s => s).ToList();
+    File.WriteAllLines(outPath, fkLines);
+    Console.WriteLine($"{fkLines.Count} relationships written to {outPath}");
+    return;
+}
+
 if (mode == "mssql-script")
 {
     var script = db.Database.GenerateCreateScript();
