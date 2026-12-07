@@ -9,9 +9,9 @@ namespace InsureEdge.Infrastructure.Services;
 
 public class IntermediaryScreenPermissionService(InsureEdgeDbContext db, ICurrentTenantService tenant)
 {
-    public async Task<List<ScreenListItemDto>> GetAllScreensAsync()
+    public async Task<List<ScreenListItemDto>> GetAllScreensAsync(bool includeHidden = false)
         => await db.AppScreens
-            .Where(s => s.IsVisible)
+            .Where(s => includeHidden || s.IsVisible)
             .Include(s => s.Module)
             .OrderBy(s => s.Module!.ModuleName).ThenBy(s => s.ScreenName)
             .Select(s => new ScreenListItemDto(s.Id, s.ScreenCode, s.ScreenName, s.ModuleId, s.Module!.ModuleName))

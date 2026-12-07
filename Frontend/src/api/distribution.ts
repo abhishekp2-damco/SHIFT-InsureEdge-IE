@@ -88,9 +88,9 @@ export const distributionApi = {
 
   screenPermissions: {
     listByIntermediary: (iid: number)  =>
-      apiClient.get<any[]>(`/distribution/screen-permissions/by-intermediary/${iid}`).then(r => r.data),
+      apiClient.get<any[]>(`/screen-permissions/by-intermediary/${iid}`).then(r => r.data),
     saveByIntermediary: (iid: number, permissions: any[]) =>
-      apiClient.post<any[]>(`/distribution/screen-permissions/by-intermediary/${iid}`, { permissions }).then(r => r.data),
+      apiClient.post<any[]>(`/screen-permissions/by-intermediary/${iid}`, { permissions }).then(r => r.data),
   },
 
   modules: {
@@ -98,7 +98,7 @@ export const distributionApi = {
   },
 
   screens: {
-    listAll: ()                        => apiClient.get<any[]>('/distribution/modules/screens/all').then(r => r.data),
+    listAll: (includeHidden = false)   => apiClient.get<any[]>(`/modules/screens/all${includeHidden ? '?includeHidden=true' : ''}`).then(r => r.data),
   },
 
   users: {
