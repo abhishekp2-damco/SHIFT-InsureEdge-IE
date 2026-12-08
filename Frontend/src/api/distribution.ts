@@ -129,4 +129,14 @@ export const billingApi = {
     paymentRefNumber?: string;
     paymentRefAmount?: number;
   }) => apiClient.post<any>(`/billing/policy-payments/${transactionId}/pay`, data).then(r => r.data),
+  initiateTranzpay: (transactionId: number) =>
+    apiClient.post<{ success: boolean; redirectUrl: string | null; referenceId: string; status: string; message?: string }>(
+      `/billing/policy-payments/${transactionId}/tranzpay/initiate`
+    ).then(r => r.data),
+  getTranzpayStatus: (transactionId: number) =>
+    apiClient.get<{ transaction_id: number; reference_id: string | null; status: string; is_paid: boolean; response_code: string | null }>(
+      `/billing/policy-payments/${transactionId}/tranzpay/status`
+    ).then(r => r.data),
+  getReceipt: (transactionId: number) =>
+    apiClient.get<Blob>(`/billing/policy-payments/${transactionId}/receipt`, { responseType: 'blob' }).then(r => r.data),
 };

@@ -19,6 +19,9 @@ public class PolicyPaymentTransaction
     public string? ResponseCode { get; set; }
     public string? ResponseJson { get; set; }
     public DateOnly? CancelledOn { get; set; }
+    public DateTime? TranzpayLastCheckedOn { get; set; }
+    public DateTime? TranzpayCallbackReceivedOn { get; set; }
+    public int TranzpayVerificationAttempts { get; set; }
 
     public long? CreatedBy { get; set; }
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
