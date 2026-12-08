@@ -56,8 +56,43 @@ public class ClientRightsLimitTests
     [InlineData(" client management ", true)]
     [InlineData("Claims", false)]
     [InlineData(null, false)]
-    public void Client_Management_view_is_always_part_of_client_rights(string? moduleName, bool expected)
+    public void Client_Management_module_is_kept_out_of_client_rights(string? moduleName, bool expected)
     {
-        ClientRightsLimit.IsAlwaysViewModule(moduleName).Should().Be(expected);
+        ClientRightsLimit.IsExemptModule(moduleName).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, "Claims", false)]
+    [InlineData(false, "Claims", true)]
+    [InlineData(true, "Client Management", true)]
+    public void Hidden_and_Client_Management_screens_are_outside_the_limit(bool visible, string module, bool expected)
+    {
+        ClientRightsLimit.IsExemptScreen(visible, module).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Exempt_screens_are_fully_allowed_in_the_limit()
+    {
+        var limit = ClientRightsLimit.BuildLimit([ClientRightsLimit.None(1) with { IsViewPermission = true }], [7]);
+        ClientRightsLimit.IsFull(limit[7]).Should().BeTrue();
+        ClientRightsLimit.Clamp(ClientRightsLimit.Full(1), limit[1]).Should().Be(ClientRightsLimit.None(1) with { IsViewPermission = true });
+        ClientRightsLimit.Clamp(ClientRightsLimit.Full(7), limit[7]).Should().Be(ClientRightsLimit.Full(7));
+    }
+
+    [Theory]
+    [InlineData("User Management", true)]
+    [InlineData(" user groups management ", true)]
+    [InlineData("Client Management", false)]
+    [InlineData("Claims", false)]
+    public void User_and_group_management_view_is_always_in_client_rights(string module, bool expected)
+    {
+        ClientRightsLimit.IsAlwaysViewModule(module).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Always_view_screens_get_view_in_the_limit_even_when_not_saved()
+    {
+        var limit = ClientRightsLimit.BuildLimit([], [], [5]);
+        limit[5].Should().Be(ClientRightsLimit.None(5) with { IsViewPermission = true });
     }
 }

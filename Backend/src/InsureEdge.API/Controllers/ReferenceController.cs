@@ -1,7 +1,9 @@
 ﻿using Dapper;
 using InsureEdge.API.Models;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -56,8 +58,18 @@ public class ReferenceController(InsureEdgeDbContext dbContext, ICurrentTenantSe
             "SELECT id, module_name FROM module ORDER BY sort_order")).ToList();
         var screens = (await conn.QueryAsync<ReferenceScreenRow>(
             "SELECT id, screen_code, screen_name, module_id FROM app_screen WHERE is_visible ORDER BY id")).ToList();
+        // SOTP-146: User Rights offer only what the client holds in Client Rights. No limit =
+        // ClientAllowed stays null (everything allowed).
+        var limit = await dbContext.LoadClientRightsLimitAsync(tenant.ClientId);
+        if (limit is not null)
+        {
+            foreach (var s in screens) s.ClientAllowed = ClientRightsLimit.AllowedKeys(limit.GetValueOrDefault(s.Id));
+            screens = screens.Where(s => s.ClientAllowed!.Count > 0).ToList();
+        }
         foreach (var m in modules)
             m.Screens = screens.Where(s => s.ModuleId == m.Id).ToList();
+        // A module none of whose screens the client holds is not offered at all.
+        if (limit is not null) modules = modules.Where(m => m.Screens.Count > 0).ToList();
         return Ok(modules);
     }
 

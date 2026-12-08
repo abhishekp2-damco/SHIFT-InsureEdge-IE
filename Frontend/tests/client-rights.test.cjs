@@ -94,14 +94,20 @@ test('rights API uses the tenant-scoped client endpoints', () => {
   assert.match(api, /api\.put<ClientRightsResponse>\('\/clients\/me\/rights', \{ permissions \}\)/);
 });
 
-test('Client Management View is always granted in Client Rights (checked and disabled)', () => {
-  assert.equal(rights.isClientRightLocked(clientMgmt, 'isViewPermission'), true);
-  assert.equal(rights.isClientRightLocked(clientMgmt, 'isEditPermission'), false);
-  assert.equal(rights.isClientRightLocked(screens[0], 'isViewPermission'), false);
+test('Client Management module is not shown in Client Rights', () => {
+  assert.equal(rights.isClientRightsModule(clientMgmt), false);
+  assert.equal(rights.isClientRightsModule(screens[0]), true);
+  const html = renderToStaticMarkup(React.createElement(rights.ClientRightsSection, {
+    clientName: 'Acme', permissions: [...screens, clientMgmt],
+  }));
+  assert.doesNotMatch(html, />Client Management</);
+  assert.doesNotMatch(html, /Always granted/);
+});
 
-  const saved = matrixModule.normalizePermissionSave(clientMgmt, rights.isClientRightLocked);
-  assert.equal(saved.isViewPermission, true);
-  assert.equal(saved.isEditPermission, false);
+test('a search opens the matching modules (SOTP-146 AC5)', () => {
+  const matrixSource = fs.readFileSync(src('components/PermissionMatrix/PermissionMatrix.tsx'), 'utf8');
+  assert.match(matrixSource, /search=\{search\}/);
+  assert.match(matrixSource, /if \(search\.trim\(\)\) setOpen\(true\)/);
 });
 
 test('Group Rights offers only what the client holds (clientAllowed)', () => {
@@ -129,4 +135,37 @@ test('Add Group and View Group pass the client limit into the matrix', () => {
   assert.match(add, /clientAllowed: s\.clientAllowed/);
   assert.match(view, /clientAllowed: s\.clientAllowed/);
   assert.match(view, /\{ \.\.\.saved, clientAllowed: s\.clientAllowed \}/);
+});
+
+// SOTP-147: Client Rights - View/Edit.
+test('read-only Client Rights shows the pencil and disables the All Access toggles', () => {
+  const html = renderToStaticMarkup(React.createElement(rights.ClientRightsSection, {
+    clientName: 'Acme', permissions: screens, readOnly: true, onEdit: () => {},
+  }));
+  assert.match(html, /aria-label="Edit client rights"/);
+  const toggles = [...html.matchAll(/<button[^>]*aria-label="All Access"[^>]*>/g)].map(m => m[0]);
+  assert.equal(toggles.length, 2);
+  assert.ok(toggles.every(b => /disabled=""/.test(b)), 'All Access toggles disabled in view mode');
+});
+
+test('edit mode hides the pencil and enables the All Access toggles', () => {
+  const html = renderToStaticMarkup(React.createElement(rights.ClientRightsSection, {
+    clientName: 'Acme', permissions: screens, readOnly: false, onEdit: () => {},
+  }));
+  assert.doesNotMatch(html, /aria-label="Edit client rights"/);
+  const toggles = [...html.matchAll(/<button[^>]*aria-label="All Access"[^>]*>/g)].map(m => m[0]);
+  assert.equal(toggles.length, 2);
+  assert.ok(toggles.every(b => !/disabled=""/.test(b)));
+});
+
+test('View on User Management and User Groups Management is locked on in Client Rights', () => {
+  const um = { ...screens[0], screenId: 7, moduleName: 'User Management' };
+  const ugm = { ...screens[0], screenId: 8, moduleName: 'User Groups Management' };
+  assert.equal(rights.isClientRightLocked(um, 'isViewPermission'), true);
+  assert.equal(rights.isClientRightLocked(ugm, 'isViewPermission'), true);
+  assert.equal(rights.isClientRightLocked(um, 'isEditPermission'), false);
+  assert.equal(rights.isClientRightLocked(screens[0], 'isViewPermission'), false);
+  const saved = matrixModule.normalizePermissionSave(um, rights.isClientRightLocked);
+  assert.equal(saved.isViewPermission, true);
+  assert.equal(saved.isEditPermission, false);
 });

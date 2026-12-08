@@ -226,6 +226,7 @@ export default function PermissionMatrix({ permissions, readOnly, onChange, head
             readOnly={!!readOnly}
             showReadOnlyToggle={showReadOnlyToggle}
             isLocked={isLocked}
+            search={search}
             onUpdate={updateOne}
             onApplyToModule={builder => applyToScreens(screens, builder)}
           />
@@ -236,7 +237,7 @@ export default function PermissionMatrix({ permissions, readOnly, onChange, head
 }
 
 function ModuleCard({
-  moduleName, screens, draft, readOnly, showReadOnlyToggle, isLocked, onUpdate, onApplyToModule,
+  moduleName, screens, draft, readOnly, showReadOnlyToggle, isLocked, search = '', onUpdate, onApplyToModule,
 }: {
   moduleName: string;
   screens: ScreenPermissionDto[];
@@ -244,10 +245,18 @@ function ModuleCard({
   readOnly: boolean;
   showReadOnlyToggle: boolean;
   isLocked?: (screen: ScreenPermissionDto, key: PermissionKey) => boolean;
+  search?: string;
   onUpdate: (screen: ScreenPermissionDto, field: PermissionKey, value: boolean) => void;
   onApplyToModule: (builder: (screen: ScreenPermissionDto) => ScreenPermissionSaveDto) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  // SOTP-146 AC5: a search opens every matching module so its sub-modules show; the user can
+  // still close one. Clearing the search leaves the modules as they are.
+  const [open, setOpen] = useState(() => search.trim() !== '');
+  const [lastSearch, setLastSearch] = useState(search);
+  if (search !== lastSearch) {
+    setLastSearch(search);
+    if (search.trim()) setOpen(true);
+  }
 
   const matches = (builder: (screen: ScreenPermissionDto) => ScreenPermissionSaveDto) =>
     screens.every(s => {
@@ -327,7 +336,7 @@ function ModuleCard({
                             aria-label={`${screen.screenName} ${col.label}`}
                             checked={val}
                             disabled={readOnly || locked}
-                            title={locked ? 'Always granted: needed to manage Client Rights' : undefined}
+                            title={locked ? 'Always granted: needed to manage users and groups' : undefined}
                             onChange={e => onUpdate(screen, col.key, e.target.checked)}
                             style={{ width: 15, height: 15, cursor: readOnly || locked ? 'default' : 'pointer', accentColor: '#0B5AA0' }}
                           />

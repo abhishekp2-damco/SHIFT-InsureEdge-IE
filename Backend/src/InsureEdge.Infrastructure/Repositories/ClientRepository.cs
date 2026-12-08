@@ -6,6 +6,7 @@ using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureEdge.Infrastructure.Repositories;
@@ -488,7 +489,8 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             .ToListAsync();
 
     // ── Client Rights (SOTP-146) ──────────────────────────────────────────────
-    // Every visible screen (the module/sub-module master) with the client's grant merged in.
+    // Every visible screen (the module/sub-module master) with the client's grant merged in, except
+    // the Client Management module, which Shift keeps out of Client Rights (ClientRightsLimit).
     // Same ordering as GET api/groups/screens so client rights and group rights list screens alike.
     // Not configured yet (no rows) = no limit on the client's groups, so every permission is shown
     // as granted; that is what the client effectively has until Client Rights are first saved.
@@ -499,22 +501,24 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             .ToDictionaryAsync(p => p.ScreenId);
         var configured = granted.Count > 0;
 
-        var screens = await db.AppScreens
+        var screens = (await db.AppScreens
             .Where(s => s.IsVisible)
             .Include(s => s.Module)
             .OrderBy(s => s.Module!.DisplayOrder)
             .ThenBy(s => s.Module!.ModuleName)
             .ThenBy(s => s.ScreenName)
-            .ToListAsync();
+            .ToListAsync())
+            .Where(s => !ClientRightsLimit.IsExemptModule(s.Module?.ModuleName))
+            .ToList();
 
         var rights = screens.Select(s =>
         {
             granted.TryGetValue(s.Id, out var p);
             bool Has(Func<ClientScreenPermission, bool> flag) => configured ? p is not null && flag(p) : true;
-            var view = Has(x => x.IsViewPermission) || ClientRightsLimit.IsAlwaysViewModule(s.Module?.ModuleName);
             return new ScreenPermissionDto(
                 s.Id, s.ScreenCode ?? "", s.ScreenName, s.ModuleId, s.Module?.ModuleName ?? "",
-                view, Has(x => x.IsCreatePermission), Has(x => x.IsEditPermission),
+                Has(x => x.IsViewPermission) || ClientRightsLimit.IsAlwaysViewModule(s.Module?.ModuleName),
+                Has(x => x.IsCreatePermission), Has(x => x.IsEditPermission),
                 Has(x => x.IsDuplicatePermission), Has(x => x.IsUploadPermission), Has(x => x.IsDownloadPermission),
                 Has(x => x.IsViewSensitiveInfo), Has(x => x.IsAccessSensitiveDoc), Has(x => x.IsApproveReject));
         }).ToList();
@@ -525,8 +529,10 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
     // Full replace, like GroupRepository / IntermediaryScreenPermissionService: delete the client's
     // rows, then insert what was sent. Rows with no flag set are not stored (no row = no access), and
     // ids that are not a visible screen are skipped, so a stale page cannot hit the FK.
-    // View on "Client Management" screens is always kept (see ClientRightsLimit).
-    // Then every User Group of the client is cut down to the new rights in the same transaction.
+    // Client Management screens are not part of Client Rights: they are stored as fully granted, so
+    // a saved configuration always has rows (see ClientRightsLimit).
+    // Then everything the client's users hold is cut down to the new rights in the same transaction:
+    // User Groups, User Rights (user_screen) and Distribution "Assigned Rights".
     // Returns how many groups lost at least one permission.
     public async Task<int> SaveRightsAsync(long clientId, List<ScreenPermissionSaveDto> permissions, long userId)
     {
@@ -539,11 +545,13 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
         var rights = visibleScreens
             .Select(s =>
             {
+                if (ClientRightsLimit.IsExemptModule(s.ModuleName)) return ClientRightsLimit.Full(s.Id);
                 var p = sent.GetValueOrDefault(s.Id) ?? ClientRightsLimit.None(s.Id);
                 return ClientRightsLimit.IsAlwaysViewModule(s.ModuleName) ? p with { IsViewPermission = true } : p;
             })
             .Where(ClientRightsLimit.HasAny)
             .ToList();
+        var limit = ClientRightsLimit.BuildLimit(rights, await db.ClientRightsExemptScreenIdsAsync());
 
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -569,12 +577,77 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             UpdatedOn = now,
         }));
 
-        var groupsUpdated = await TrimGroupPermissionsAsync(clientId, rights.ToDictionary(r => r.ScreenId));
+        var groupsUpdated = await TrimGroupPermissionsAsync(clientId, limit);
+        await TrimIntermediaryPermissionsAsync(clientId, limit);
 
         await db.SaveChangesAsync();
+        await TrimUserRightsAsync(clientId);
         await tx.CommitAsync();
         return groupsUpdated;
     }
+
+    // Distribution "Assigned Rights": the client's intermediary grants, cut down the same way.
+    private async Task TrimIntermediaryPermissionsAsync(long clientId, Dictionary<long, ScreenPermissionSaveDto> limit)
+    {
+        var rows = await db.IntermediaryScreenPermissions.Where(p => p.ClientId == clientId).ToListAsync();
+        foreach (var row in rows)
+        {
+            var current = new ScreenPermissionSaveDto(row.ScreenId,
+                row.IsViewPermission, row.IsCreatePermission, row.IsEditPermission, row.IsDuplicatePermission,
+                row.IsUploadPermission, row.IsDownloadPermission, row.IsViewSensitiveInfo, row.IsAccessSensitiveDoc,
+                row.IsApproveReject);
+            var allowed = ClientRightsLimit.Clamp(current, limit.GetValueOrDefault(row.ScreenId));
+            if (allowed == current) continue;
+            if (!ClientRightsLimit.HasAny(allowed)) { db.IntermediaryScreenPermissions.Remove(row); continue; }
+            row.IsViewPermission = allowed.IsViewPermission;
+            row.IsCreatePermission = allowed.IsCreatePermission;
+            row.IsEditPermission = allowed.IsEditPermission;
+            row.IsDuplicatePermission = allowed.IsDuplicatePermission;
+            row.IsUploadPermission = allowed.IsUploadPermission;
+            row.IsDownloadPermission = allowed.IsDownloadPermission;
+            row.IsViewSensitiveInfo = allowed.IsViewSensitiveInfo;
+            row.IsAccessSensitiveDoc = allowed.IsAccessSensitiveDoc;
+            row.IsApproveReject = allowed.IsApproveReject;
+        }
+    }
+
+    // User Management "User Rights" (user_screen, no EF entity): cut the client's users down to the
+    // stored Client Rights. Screens Client Rights do not list (hidden, Client Management) are left alone.
+    private Task TrimUserRightsAsync(long clientId) => db.Database.ExecuteSqlRawAsync(
+        """
+        WITH lim AS (
+            SELECT s.id AS screen_id,
+                   COALESCE(c.is_view_permission, false) AS v, COALESCE(c.is_create_permission, false) AS cr,
+                   COALESCE(c.is_edit_permission, false) AS ed, COALESCE(c.is_duplicate_permission, false) AS du,
+                   COALESCE(c.is_upload_permission, false) AS up, COALESCE(c.is_download_permission, false) AS dl,
+                   COALESCE(c.is_view_sensitive_info, false) AS vs, COALESCE(c.is_access_sensitive_doc, false) AS ad,
+                   COALESCE(c.is_approve_reject, false) AS ar
+            FROM app_screen s
+            LEFT JOIN module m ON m.id = s.module_id
+            LEFT JOIN client_screen_permissions c ON c.screen_id = s.id AND c.client_id = {0}
+            WHERE s.is_visible AND LOWER(TRIM(COALESCE(m.module_name, ''))) <> LOWER({1})
+        )
+        UPDATE user_screen us SET
+            is_view_permission      = us.is_view_permission      AND lim.v,
+            is_create_permission    = us.is_create_permission    AND lim.cr,
+            is_edit_permission      = us.is_edit_permission      AND lim.ed,
+            is_duplicate_permission = us.is_duplicate_permission AND lim.du,
+            is_upload_permission    = us.is_upload_permission    AND lim.up,
+            is_download_permission  = us.is_download_permission  AND lim.dl,
+            is_view_sensitive_info  = us.is_view_sensitive_info  AND lim.vs,
+            is_access_sensitive_doc = us.is_access_sensitive_doc AND lim.ad,
+            is_approve_reject       = us.is_approve_reject       AND lim.ar,
+            all_access              = us.all_access AND lim.v AND lim.cr AND lim.ed AND lim.du AND lim.up
+                                      AND lim.dl AND lim.vs AND lim.ad AND lim.ar
+        FROM lim, "user" u
+        WHERE lim.screen_id = us.screen_id AND u.id = us.user_id AND u.client_id = {0};
+
+        DELETE FROM user_screen us USING "user" u
+        WHERE u.id = us.user_id AND u.client_id = {0}
+          AND NOT (us.is_view_permission OR us.is_create_permission OR us.is_edit_permission
+                   OR us.is_duplicate_permission OR us.is_upload_permission OR us.is_download_permission
+                   OR us.is_view_sensitive_info OR us.is_access_sensitive_doc OR us.is_approve_reject);
+        """, clientId, ClientRightsLimit.ExemptModuleName);
 
     // Removes from the client's group grants everything the new Client Rights no longer allow.
     private async Task<int> TrimGroupPermissionsAsync(long clientId, Dictionary<long, ScreenPermissionSaveDto> limit)
@@ -633,8 +706,10 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
                 p.Category,
                 selectedIds.Count,
                 access?.Jurisdictions.Count ?? 0,
-                p.SubProducts.Select(s => new SubProductDto(s.Id, s.SubProductName, selectedIds.Contains(s.Id))).ToList(),
-                access?.Jurisdictions.Select(j => new JurisdictionDto(j.StateCode, j.StateName)).ToList() ?? []
+                p.SubProducts.OrderBy(s => s.DisplayOrder).ThenBy(s => s.Id)
+                    .Select(s => new SubProductDto(s.Id, s.SubProductName, selectedIds.Contains(s.Id))).ToList(),
+                access?.Jurisdictions.OrderBy(j => j.StateName).Select(j => new JurisdictionDto(j.StateCode, j.StateName)).ToList() ?? [],
+                ProductAccessRules.IsLineOfBusinessSelected(p.SubProducts.Count, access != null, selectedIds.Count)
             );
         }).ToList();
     }
@@ -658,8 +733,11 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (requestedCodes.Count > 0)
         {
+            // SOTP-191: states for a US company, provinces for a Canadian one.
+            var country = await db.ClientCompanies.Where(c => c.Id == companyId).Select(c => c.DomicileCountry).FirstOrDefaultAsync();
+            var countryCode = ProductAccessRules.JurisdictionCountryCode(country);
             var knownCodes = (await db.Database
-                .SqlQueryRaw<string>("SELECT code AS \"Value\" FROM state WHERE country_code = 'US'")
+                .SqlQueryRaw<string>("SELECT code AS \"Value\" FROM state WHERE country_code = {0}", countryCode)
                 .ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!requestedCodes.IsSubsetOf(knownCodes))

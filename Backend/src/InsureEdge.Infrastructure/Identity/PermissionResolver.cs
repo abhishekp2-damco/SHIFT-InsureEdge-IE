@@ -2,10 +2,15 @@
 // ADR-003: Request-time permission resolution across ScreenPermissions+GroupUser+Group(Active only).
 // DBT-SEC-002 Corrective: All 9 permission types enforced server-side on every protected request.
 // BR-013: Inactive groups do NOT contribute permissions.
+// SOTP-146: the result is capped by the client's Client Rights (ClientRightsLimit), so menus,
+// buttons and [Permission] checks never allow more than the client holds.
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Domain.Enums;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureEdge.Infrastructure.Identity;
@@ -14,6 +19,8 @@ public class PermissionResolver : IPermissionResolver
 {
     private readonly InsureEdgeDbContext _db;
     private readonly ICurrentTenantService _tenant;
+    // Client Rights limit per client, loaded once per request (scoped service). null value = no limit.
+    private readonly Dictionary<long, (Dictionary<long, ScreenPermissionSaveDto>? Limit, Dictionary<string, long> ScreenIds)> _clientLimits = new();
 
     public PermissionResolver(InsureEdgeDbContext db, ICurrentTenantService tenant)
     {
@@ -22,6 +29,37 @@ public class PermissionResolver : IPermissionResolver
     }
 
     public async Task<EffectivePermissions> ResolveAsync(long userId, long clientId, string screenCode)
+        => await LimitToClientRightsAsync(clientId, screenCode, await ResolveGrantsAsync(userId, clientId, screenCode));
+
+    private async Task<EffectivePermissions> LimitToClientRightsAsync(long clientId, string screenCode, EffectivePermissions p)
+    {
+        if (!p.View && !p.Add && !p.Edit && !p.Duplicate && !p.Upload && !p.Download &&
+            !p.SensitiveData && !p.SensitiveDocuments && !p.ApproveReject) return p;
+
+        if (!_clientLimits.TryGetValue(clientId, out var entry))
+        {
+            var limit = await _db.LoadClientRightsLimitAsync(clientId);
+            var screenIds = limit is null
+                ? new Dictionary<string, long>()
+                : (await _db.AppScreens.Where(s => s.ScreenCode != null).Select(s => new { s.ScreenCode, s.Id }).ToListAsync())
+                    .GroupBy(s => s.ScreenCode!, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+            entry = (limit, screenIds);
+            _clientLimits[clientId] = entry;
+        }
+        if (entry.Limit is null || !entry.ScreenIds.TryGetValue(screenCode, out var screenId)) return p;
+
+        var allowed = ClientRightsLimit.Clamp(
+            new ScreenPermissionSaveDto(screenId, p.View, p.Add, p.Edit, p.Duplicate, p.Upload, p.Download,
+                p.SensitiveData, p.SensitiveDocuments, p.ApproveReject),
+            entry.Limit.GetValueOrDefault(screenId));
+        return new EffectivePermissions(
+            allowed.IsViewPermission, allowed.IsCreatePermission, allowed.IsEditPermission,
+            allowed.IsDuplicatePermission, allowed.IsUploadPermission, allowed.IsDownloadPermission,
+            allowed.IsViewSensitiveInfo, allowed.IsAccessSensitiveDoc, allowed.IsApproveReject);
+    }
+
+    private async Task<EffectivePermissions> ResolveGrantsAsync(long userId, long clientId, string screenCode)
     {
         // Aggregate OR across all active groups the user belongs to (BR-013)
         var perms = await _db.ScreenPermissions

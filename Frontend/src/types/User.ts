@@ -152,6 +152,8 @@ export interface ScreenRow {
   screenCode: string;
   screenName: string;
   moduleId: number;
+  /** SOTP-146: permission keys the client's Client Rights allow; null/absent = not limited. */
+  clientAllowed?: string[] | null;
 }
 
 export interface ModuleRow {

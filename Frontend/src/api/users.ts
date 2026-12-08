@@ -54,6 +54,9 @@ function normalizeModules(data: unknown): ModuleRow[] {
         screenCode: screen.screenCode,
         screenName: screen.screenName,
         moduleId: numericId(screen.moduleId) ?? id,
+        clientAllowed: Array.isArray(screen.clientAllowed)
+          ? screen.clientAllowed.filter((key): key is string => typeof key === 'string')
+          : null,
       }];
     });
 

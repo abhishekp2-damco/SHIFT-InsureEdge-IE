@@ -1,19 +1,33 @@
-// SOTP-146: Client Rights are the upper limit for what the client's User Groups can be granted.
+// SOTP-146: Client Rights are the upper limit for everything the client's users can be granted:
+// User Groups, User Rights (User Management), Distribution "Assigned Rights", and the effective
+// permissions resolved on every request.
 //   - A client that has never saved Client Rights (no client_screen_permissions rows) has no limit.
-//   - Once saved, a group can hold a permission on a screen only if the client holds it too.
-//   - View on every "Client Management" screen is always part of Client Rights, so an admin can
-//     never remove the client's own way back to the Client Rights screen. It also means a saved
-//     configuration always has at least one row, so "has rows" reliably means "configured".
+//   - Once saved, a permission on a screen is allowed only if the client holds it too.
+//   - Screens that Client Rights do not list are outside the limit (always fully allowed): the
+//     "Client Management" module, which Shift keeps out of Client Rights so the client can never
+//     lock itself out of this screen, and hidden (not visible) screens. Saving stores the
+//     Client Management screens as fully granted, so a saved configuration always has rows and
+//     "has rows" reliably means "configured".
+//   - View on "User Management" and "User Groups Management" is always part of Client Rights
+//     (shown checked and disabled), so the client can always reach its users and groups.
 using InsureEdge.Application.DTOs.Group;
 
 namespace InsureEdge.Application.Services;
 
 public static class ClientRightsLimit
 {
-    public const string AlwaysViewModuleName = "Client Management";
+    public const string ExemptModuleName = "Client Management";
+
+    public static bool IsExemptModule(string? moduleName) =>
+        string.Equals(moduleName?.Trim(), ExemptModuleName, StringComparison.OrdinalIgnoreCase);
+
+    public static readonly string[] AlwaysViewModuleNames = ["User Management", "User Groups Management"];
 
     public static bool IsAlwaysViewModule(string? moduleName) =>
-        string.Equals(moduleName?.Trim(), AlwaysViewModuleName, StringComparison.OrdinalIgnoreCase);
+        AlwaysViewModuleNames.Any(m => string.Equals(moduleName?.Trim(), m, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A screen Client Rights do not list: hidden, or in the Client Management module.</summary>
+    public static bool IsExemptScreen(bool isVisible, string? moduleName) => !isVisible || IsExemptModule(moduleName);
 
     public static bool HasAny(ScreenPermissionSaveDto p) =>
         p.IsViewPermission || p.IsCreatePermission || p.IsEditPermission || p.IsDuplicatePermission ||
@@ -25,6 +39,24 @@ public static class ClientRightsLimit
 
     public static ScreenPermissionSaveDto None(long screenId) =>
         new(screenId, false, false, false, false, false, false, false, false, false);
+
+    // Builds the limit from the stored rights: exempt screens are fully allowed.
+    // View on the always-view screens is added too (also for rights saved before that rule).
+    public static Dictionary<long, ScreenPermissionSaveDto> BuildLimit(
+        IEnumerable<ScreenPermissionSaveDto> rights, IEnumerable<long> exemptScreenIds,
+        IEnumerable<long>? alwaysViewScreenIds = null)
+    {
+        var limit = rights.ToDictionary(r => r.ScreenId);
+        foreach (var id in alwaysViewScreenIds ?? [])
+            limit[id] = (limit.GetValueOrDefault(id) ?? None(id)) with { IsViewPermission = true };
+        foreach (var id in exemptScreenIds) limit[id] = Full(id);
+        return limit;
+    }
+
+    public static bool IsFull(ScreenPermissionSaveDto p) =>
+        p.IsViewPermission && p.IsCreatePermission && p.IsEditPermission && p.IsDuplicatePermission &&
+        p.IsUploadPermission && p.IsDownloadPermission && p.IsViewSensitiveInfo && p.IsAccessSensitiveDoc &&
+        p.IsApproveReject;
 
     // Keeps only what `limit` also grants. A screen with no limit row allows nothing.
     public static ScreenPermissionSaveDto Clamp(ScreenPermissionSaveDto p, ScreenPermissionSaveDto? limit)

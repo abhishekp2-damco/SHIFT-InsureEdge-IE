@@ -96,8 +96,9 @@ export const clientManagementApi = {
   deleteProductAccess: (companyId: number, productId: number) =>
     api.delete(`/clients/me/companies/${companyId}/products/${productId}`),
 
-  getJurisdictionStates: () =>
-    api.get<Array<{ code: string; name: string }>>('/reference/states', { params: { country_code: 'US' } }).then(r => r.data),
+  // SOTP-191: states for a US company, provinces for a Canadian one.
+  getJurisdictionStates: (countryCode: 'US' | 'CA' = 'US') =>
+    api.get<Array<{ code: string; name: string }>>('/reference/states', { params: { country_code: countryCode } }).then(r => r.data),
 
   // SOTP-146: Assign Client Rights. Every module/sub-module with the client's grant merged in.
   getRights: () =>

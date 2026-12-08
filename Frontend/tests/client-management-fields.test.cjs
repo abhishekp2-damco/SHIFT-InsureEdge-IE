@@ -249,11 +249,11 @@ test('Company product workflow uses explicit editing and the documented jurisdic
   const api = fs.readFileSync(path.resolve(__dirname, '../src/api/clientManagement.ts'), 'utf8');
   assert.match(source, /Please select LOB to view the subproducts/);
   assert.match(source, /Set Jurisdiction of Line of Business\/Sub-Products/);
-  assert.match(source, /All Access/);
+  assert.match(source, /All Sub-Products/);
   assert.match(source, /Total Line of Business Selected/);
-  assert.match(source, /onClick=\{\(\) => saveAccess\(selected, \[\.\.\.draftIds\]\)\}/);
-  assert.match(source, /getJurisdictionStates\(\)/);
+  assert.match(source, /saveAccess\(product, \[\.\.\.draftIds\]\)/);
+  assert.match(source, /getJurisdictionStates\(country\.code\)/);
   assert.doesNotMatch(source, /\['AL','Alabama'\]/);
-  assert.match(api, /country_code: 'US'/);
+  assert.match(api, /country_code: countryCode/);
   assert.match(api, /deleteProductAccess/);
 });

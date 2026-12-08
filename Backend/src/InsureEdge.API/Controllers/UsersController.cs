@@ -2,7 +2,9 @@ using Dapper;
 using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.API.Models;
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -456,10 +458,44 @@ public class UsersController(
         return parameters;
     }
 
-    private static async Task InsertPermissions(
+    private static UserPermissionInput LimitToClientRights(UserPermissionInput p, ScreenPermissionSaveDto? limit)
+    {
+        var allowed = ClientRightsLimit.Clamp(new ScreenPermissionSaveDto(p.ScreenId,
+            p.IsViewPermission, p.IsCreatePermission, p.IsEditPermission, p.IsDuplicatePermission,
+            p.IsUploadPermission, p.IsDownloadPermission, p.IsViewSensitiveInfo, p.IsAccessSensitiveDoc,
+            p.IsApproveReject), limit);
+        return new UserPermissionInput
+        {
+            ScreenId = p.ScreenId,
+            IsViewPermission = allowed.IsViewPermission,
+            IsCreatePermission = allowed.IsCreatePermission,
+            IsEditPermission = allowed.IsEditPermission,
+            IsDuplicatePermission = allowed.IsDuplicatePermission,
+            IsUploadPermission = allowed.IsUploadPermission,
+            IsDownloadPermission = allowed.IsDownloadPermission,
+            IsViewSensitiveInfo = allowed.IsViewSensitiveInfo,
+            IsAccessSensitiveDoc = allowed.IsAccessSensitiveDoc,
+            IsApproveReject = allowed.IsApproveReject,
+            AllAccess = p.AllAccess && ClientRightsLimit.IsFull(allowed),
+        };
+    }
+
+    private async Task InsertPermissions(
         NpgsqlConnection conn, NpgsqlTransaction tx,
         long userId, List<UserPermissionInput> permissions, bool upsert)
     {
+        // SOTP-146: a user never gets more than the user's client holds in Client Rights.
+        var clientId = await conn.ExecuteScalarAsync<long>(
+            @"SELECT client_id FROM ""user"" WHERE id = @userId", new { userId }, tx);
+        var limit = await dbContext.LoadClientRightsLimitAsync(clientId);
+        if (limit is not null)
+            permissions = permissions
+                .Select(p => LimitToClientRights(p, limit.GetValueOrDefault(p.ScreenId)))
+                .Where(p => p.IsViewPermission || p.IsCreatePermission || p.IsEditPermission ||
+                            p.IsDuplicatePermission || p.IsUploadPermission || p.IsDownloadPermission ||
+                            p.IsViewSensitiveInfo || p.IsAccessSensitiveDoc || p.IsApproveReject)
+                .ToList();
+
         var onConflict = upsert
             ? @"ON CONFLICT (user_id, screen_id) DO UPDATE SET
                   is_view_permission      = EXCLUDED.is_view_permission,

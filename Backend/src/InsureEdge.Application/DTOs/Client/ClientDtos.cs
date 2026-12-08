@@ -111,7 +111,8 @@ public record ProductAccessDto(
     int SelectedSubProductCount,
     int JurisdictionCount,
     List<SubProductDto> SubProducts,
-    List<JurisdictionDto> Jurisdictions
+    List<JurisdictionDto> Jurisdictions,
+    bool IsSelected = false   // SOTP-177: see ProductAccessRules.IsLineOfBusinessSelected
 );
 
 public record JurisdictionDto(string StateCode, string StateName);

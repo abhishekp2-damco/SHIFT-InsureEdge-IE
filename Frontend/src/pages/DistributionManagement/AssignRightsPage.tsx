@@ -10,6 +10,13 @@ export interface FeatureState {
   id: string;
   name: string;
   perms: Record<Perm, boolean>;
+  /** SOTP-146: permissions the client's Client Rights allow; absent/null = not limited. */
+  allowed?: Perm[] | null;
+}
+
+/** SOTP-146: a permission outside the client's Client Rights cannot be given. */
+export function isFeaturePermAllowed(f: Pick<FeatureState, 'allowed'>, perm: Perm): boolean {
+  return !f.allowed || f.allowed.includes(perm);
 }
 
 export interface SubGroupState {
@@ -158,8 +165,9 @@ export function initModules(): ModuleRow[] {
 }
 
 function applyFeaturePerm(f: FeatureState, perm: Perm, checked: boolean): FeatureState {
+  if (checked && !isFeaturePermAllowed(f, perm)) return f;
   const newPerms = { ...f.perms, [perm]: checked };
-  if (checked && MODIFICATION_PERMS.includes(perm)) newPerms.view = true;
+  if (checked && MODIFICATION_PERMS.includes(perm) && isFeaturePermAllowed(f, 'view')) newPerms.view = true;
   return { ...f, perms: newPerms };
 }
 
@@ -168,7 +176,7 @@ function applyPermChange(mod: ModuleRow, sgId: string, fId: string, perm: Perm, 
     sg.id !== sgId ? sg : { ...sg, features: sg.features.map(f => f.id !== fId ? f : applyFeaturePerm(f, perm, checked)) }
   );
   const allFeatures = subGroups.flatMap(sg => sg.features);
-  const allOn = allFeatures.every(f => ALL_PERMS.every(p => f.perms[p]));
+  const allOn = allFeatures.every(f => ALL_PERMS.every(p => f.perms[p] || !isFeaturePermAllowed(f, p)));
   const anyModPerm = allFeatures.some(f => MODIFICATION_PERMS.some(p => f.perms[p]));
   return { ...mod, subGroups, allAccess: allOn, readOnly: mod.readOnly && !anyModPerm };
 }
@@ -177,7 +185,7 @@ function applyReadOnly(mod: ModuleRow, on: boolean): ModuleRow {
   const subGroups = mod.subGroups.map(sg => ({
     ...sg, features: sg.features.map(f => {
       const newPerms = Object.fromEntries(ALL_PERMS.map(k => [k, false])) as Record<Perm, boolean>;
-      if (on) newPerms.view = true;
+      if (on && isFeaturePermAllowed(f, 'view')) newPerms.view = true;
       return { ...f, perms: newPerms };
     }),
   }));
@@ -188,7 +196,7 @@ function applyReadOnly(mod: ModuleRow, on: boolean): ModuleRow {
 function applyAllAccess(mod: ModuleRow, on: boolean): ModuleRow {
   const subGroups = mod.subGroups.map(sg => ({
     ...sg, features: sg.features.map(f => ({
-      ...f, perms: Object.fromEntries(ALL_PERMS.map(k => [k, on])) as Record<Perm, boolean>,
+      ...f, perms: Object.fromEntries(ALL_PERMS.map(k => [k, on && isFeaturePermAllowed(f, k)])) as Record<Perm, boolean>,
     })),
   }));
   if (!on) return { ...mod, subGroups, allAccess: false, readOnly: false, expanded: false };
@@ -267,7 +275,9 @@ export function RightsAccordion({ modules, onChange, search = '', disabled = fal
                               <td key={c.key} className={`rgt-sub-td${f.perms[c.key] ? ' rgt-sub-td--on' : ''}`}>
                                 <input type="checkbox" className="rgt-checkbox"
                                   checked={f.perms[c.key]}
-                                  disabled={disabled || (c.key === 'view' && anyOther)}
+                                  aria-label={`${f.name} ${c.label}`}
+                                  title={isFeaturePermAllowed(f, c.key) ? undefined : 'This permission is not included in the Client Rights'}
+                                  disabled={disabled || !isFeaturePermAllowed(f, c.key) || (c.key === 'view' && anyOther)}
                                   onChange={e => update(mod.id, r => applyPermChange(r, sg.id, f.id, c.key, e.target.checked))} />
                               </td>
                             ))}

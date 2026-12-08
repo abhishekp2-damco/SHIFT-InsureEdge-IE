@@ -149,6 +149,8 @@ export interface ProductAccessDto {
   jurisdictionCount: number;
   subProducts: SubProductDto[];
   jurisdictions: JurisdictionDto[];
+  /** SOTP-177: LOB selected for the company (LOBs without sub-products are selected on their own). */
+  isSelected?: boolean;
 }
 
 export interface ProductDto {

@@ -20,7 +20,9 @@ public record ScreenListItemDto(
     [property: JsonPropertyName("screen_code")] string? ScreenCode,
     [property: JsonPropertyName("screen_name")] string ScreenName,
     [property: JsonPropertyName("module_id")] long ModuleId,
-    [property: JsonPropertyName("module_name")] string? ModuleName
+    [property: JsonPropertyName("module_name")] string? ModuleName,
+    // SOTP-146: permission keys the client's Client Rights allow; null = client not limited.
+    [property: JsonPropertyName("client_allowed")] List<string>? ClientAllowed = null
 );
 
 public record IntermediaryScreenPermissionDto(
