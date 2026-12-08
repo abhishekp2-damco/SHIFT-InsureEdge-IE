@@ -30,9 +30,11 @@ function CalendarIcon() {
   );
 }
 
-export default function DatePicker({ value, onChange, hasError, disabled, mode = 'date', placeholder }: {
+export default function DatePicker({ value, onChange, hasError, disabled, mode = 'date', placeholder, large }: {
   value: string; onChange: (value: string) => void; hasError?: boolean; disabled?: boolean;
   mode?: 'date' | 'year'; placeholder?: string;
+  /** Larger calendar popup (View User page, as in legacy). */
+  large?: boolean;
 }) {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -94,8 +96,8 @@ export default function DatePicker({ value, onChange, hasError, disabled, mode =
   const years = Array.from({ length: 12 }, (_, index) => firstVisibleYear + index);
   const viewportWidth = typeof window === 'undefined' ? 1024 : window.innerWidth;
   const viewportHeight = typeof window === 'undefined' ? 768 : window.innerHeight;
-  const popupHeight = mode === 'year' ? 190 : 267;
-  const popupWidth = mode === 'year' ? 290 : 240;
+  const popupHeight = mode === 'year' ? 190 : large ? 360 : 267;
+  const popupWidth = mode === 'year' ? 290 : large ? 312 : 240;
   const popupLeft = rect ? Math.max(4, Math.min(rect.left, viewportWidth - popupWidth - 4)) : 0;
   const popupTop = rect ? (rect.bottom + popupHeight > viewportHeight ? rect.top - popupHeight : rect.bottom) : 0;
 
@@ -120,8 +122,8 @@ export default function DatePicker({ value, onChange, hasError, disabled, mode =
 
       {open && rect && (
         <div ref={popupRef} role="dialog" aria-label={mode === 'year' ? 'Choose Year' : 'Choose Date'}
-          className={mode === 'year' ? 'ap-cal client-year-picker__popup' : 'shared-date-picker__popup'}
-          style={mode === 'year' ? undefined : { position: 'fixed', top: popupTop, left: popupLeft, zIndex: 9999, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', width: 282, padding: 14 }}>
+          className={mode === 'year' ? 'ap-cal client-year-picker__popup' : large ? 'shared-date-picker__popup shared-date-picker__popup--large' : 'shared-date-picker__popup'}
+          style={mode === 'year' ? undefined : { position: 'fixed', top: popupTop, left: popupLeft, zIndex: 9999, background: '#fff', border: '1px solid #d1d5db', borderRadius: large ? 4 : 8, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', width: large ? 312 : 282, padding: large ? 14 : 14 }}>
           {mode === 'year' ? (
             <>
               <div className="client-year-picker__header">
@@ -146,23 +148,24 @@ export default function DatePicker({ value, onChange, hasError, disabled, mode =
           ) : (
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}><span style={{ color: '#111827' }}>{viewYear}</span>{' '}<span style={{ color: '#1e40af' }}>{MONTHS_LONG[viewMonth]}</span></div>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <button type="button" onClick={previousMonth} style={{ width: 28, height: 28, border: '1px solid #e5e7eb', borderRadius: 4, background: '#fff', cursor: 'pointer', fontSize: 16 }}>‹</button>
-                  <button type="button" onClick={nextMonth} style={{ width: 28, height: 28, border: '1px solid #e5e7eb', borderRadius: 4, background: '#fff', cursor: 'pointer', fontSize: 16 }}>›</button>
+                <div style={{ fontWeight: large ? 600 : 700, fontSize: large ? 16 : 15, padding: large ? '0 6px' : 0 }}><span style={{ color: large ? '#0B5AA0' : '#111827' }}>{viewYear}</span>{' '}<span style={{ color: large ? '#0B5AA0' : '#1e40af', marginLeft: large ? 18 : 0 }}>{MONTHS_LONG[viewMonth]}</span></div>
+                <div style={{ display: 'flex', gap: large ? 12 : 4, paddingRight: large ? 6 : 0 }}>
+                  <button type="button" aria-label="Previous month" onClick={previousMonth} style={large ? { width: 28, height: 28, border: 0, background: 'transparent', cursor: 'pointer', fontSize: 26, lineHeight: 1, color: '#0B5AA0' } : { width: 28, height: 28, border: '1px solid #e5e7eb', borderRadius: 4, background: '#fff', cursor: 'pointer', fontSize: 16 }}>‹</button>
+                  {(!large || viewYear < currentYear || (viewYear === currentYear && viewMonth < now.getMonth())) && <button type="button" aria-label="Next month" onClick={nextMonth} style={large ? { width: 28, height: 28, border: 0, background: 'transparent', cursor: 'pointer', fontSize: 26, lineHeight: 1, color: '#0B5AA0' } : { width: 28, height: 28, border: '1px solid #e5e7eb', borderRadius: 4, background: '#fff', cursor: 'pointer', fontSize: 16 }}>›</button>}
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', marginBottom: 4 }}>
-                {DAY_NAMES.map(name => <div key={name} style={{ textAlign: 'center', fontSize: 11, fontWeight: 600, color: '#6b7280', padding: '3px 0' }}>{name}</div>)}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', marginBottom: large ? 6 : 4, marginTop: large ? 10 : 0 }}>
+                {DAY_NAMES.map(name => <div key={name} style={{ textAlign: 'center', fontSize: large ? 13 : 11, fontWeight: large ? 400 : 600, color: large ? '#4b5563' : '#6b7280', padding: '3px 0' }}>{name}</div>)}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: large ? 2 : 1 }}>
                 {cells.map((cell, index) => {
                   const inCurrentMonth = cell.m === viewMonth;
                   const isToday = cell.d === now.getDate() && cell.m === now.getMonth() && cell.y === currentYear;
                   const isSelected = Boolean(selected && cell.d === selected.d && cell.m === selected.m && cell.y === selected.y);
+                  const isFuture = large && new Date(cell.y, cell.m, cell.d) > new Date(currentYear, now.getMonth(), now.getDate());
                   return (
-                    <button key={`${cell.y}-${cell.m}-${cell.d}-${index}`} type="button" onClick={() => selectDate(cell.d, cell.m, cell.y)}
-                      style={{ width: '100%', aspectRatio: '1', border: 'none', borderRadius: '50%', cursor: 'pointer', fontSize: 12, fontWeight: isToday ? 700 : 400, color: isSelected ? '#fff' : inCurrentMonth ? '#111827' : '#d1d5db', background: isSelected ? '#0B5AA0' : 'transparent', outline: isToday && !isSelected ? '2px solid #374151' : 'none', outlineOffset: -2 }}>
+                    <button key={`${cell.y}-${cell.m}-${cell.d}-${index}`} type="button" disabled={isFuture} onClick={() => selectDate(cell.d, cell.m, cell.y)}
+                      style={{ width: large ? 38 : '100%', height: large ? 38 : undefined, justifySelf: 'center', aspectRatio: large ? undefined : '1', padding: 0, border: large && isToday && !isSelected ? '1px solid #374151' : 'none', borderRadius: '50%', cursor: isFuture ? 'default' : 'pointer', fontSize: large ? 14 : 12, fontWeight: isToday && !large ? 700 : 400, color: isSelected ? '#fff' : isFuture ? '#c4c8ce' : inCurrentMonth ? '#111827' : '#c4c8ce', background: isSelected ? '#0B5AA0' : 'transparent', outline: isToday && !isSelected && !large ? '2px solid #374151' : 'none', outlineOffset: -2 }}>
                       {cell.d}
                     </button>
                   );

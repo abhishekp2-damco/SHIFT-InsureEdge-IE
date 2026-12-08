@@ -15,11 +15,13 @@ interface Props {
   disabled?: boolean
   clearable?: boolean
   appearance?: 'default' | 'user-reference'
+  /** Hide the search box (short lists such as Gender). */
+  searchable?: boolean
   emptyText?: string
 }
 
 export default function SearchableSelect({
-  options, value, onChange, resetKey, placeholder = 'Select...', disabled, clearable = false, appearance = 'default', emptyText,
+  options, value, onChange, resetKey, placeholder = 'Select...', disabled, clearable = false, appearance = 'default', emptyText, searchable = true,
 }: Props) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -91,26 +93,41 @@ export default function SearchableSelect({
           background: '#fff', border: '1px solid #aeb7c2', borderRadius: 3,
           boxShadow: '0 4px 12px rgba(15, 23, 42, 0.14)', overflow: 'hidden',
         } : undefined}>
-          <div className="p-2 border-b border-gray-100" style={userReference ? { padding: 8, borderBottom: '1px solid #e5e7eb' } : undefined}>
-            <div className="relative" style={userReference ? { position: 'relative' } : undefined}>
-              <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" style={userReference ? { position: 'absolute', left: 8, top: 9, color: '#9ca3af', pointerEvents: 'none' } : undefined} />
+          {searchable && (userReference ? (
+            /* Legacy: borderless search row (icon, text, clear) with a line under it; no box or focus ring */
+            <div className="ss-search-row">
+              <Search size={16} color="#1f2937" style={{ flexShrink: 0 }} />
               <input
                 autoFocus
-                type="search"
+                type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="w-full pl-6 pr-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                style={userReference ? { width: '100%', height: 30, padding: '4px 8px 4px 26px', fontSize: 12, border: '1px solid #d1d5db', borderRadius: 3 } : undefined}
+                className="ss-search-input"
               />
+              {search && <button type="button" aria-label="Clear search" className="ss-search-clear" onClick={() => setSearch('')}>×</button>}
             </div>
-          </div>
+          ) : (
+            <div className="p-2 border-b border-gray-100">
+              <div className="relative">
+                <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  autoFocus
+                  type="search"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search..."
+                  className="w-full pl-6 pr-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          ))}
           <div
             className="max-h-48 overflow-y-auto"
             style={{ display: 'flex', flexDirection: 'column', maxHeight: 192, overflowY: 'auto' }}
           >
             {filtered.length === 0 && (
-              <p className="px-3 py-3 text-xs text-gray-400 text-center">{search.trim() && options.length > 0 ? 'No match found !' : (emptyText ?? 'No Data Available')}</p>
+              <p className={userReference ? 'ss-empty' : 'px-3 py-3 text-xs text-gray-400 text-center'}>{userReference ? 'There are no options to show.' : (search.trim() && options.length > 0 ? 'No match found !' : (emptyText ?? 'No Data Available'))}</p>
             )}
             {filtered.map(o => (
               <button

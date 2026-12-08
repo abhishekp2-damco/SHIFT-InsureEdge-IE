@@ -380,6 +380,32 @@ public class UsersController(
         return errors.Count > 0 ? BadRequest(new { error = errors[0], errors }) : null;
     }
 
+    private sealed class ResetTarget { public string Email { get; set; } = ""; public long ClientId { get; set; } public bool IsActive { get; set; } }
+
+    // Admin-triggered "Reset User Password": emails the user a reset link (same flow as Forgot Password).
+    [HttpPost("{id:int}/reset-password")]
+    public async Task<IActionResult> ResetPassword(int id)
+    {
+        var conn = GetConnection();
+        var target = await conn.QuerySingleOrDefaultAsync<ResetTarget>(
+            @"SELECT email AS Email, client_id AS ClientId, is_active AS IsActive FROM ""user"" WHERE id = @id",
+            new { id });
+        if (target is null) return NotFound(new { error = "User not found" });
+        if (!target.IsActive)
+            return BadRequest(new { error = "Password cannot be reset for an inactive user" });
+
+        try
+        {
+            await passwordReset.RequestResetAsync(target.Email, target.ClientId);
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Password reset email for user {UserId} could not be sent.", id);
+            return StatusCode(500, new { error = "The password reset email could not be sent. Please try again." });
+        }
+    }
+
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UserStatusUpdateRequest req)
     {

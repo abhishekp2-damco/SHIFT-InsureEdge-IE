@@ -308,7 +308,7 @@ function MembersPanel({
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'flex-start' }}>
         <div style={{ position: 'relative', flex: 1 }}>
-          <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
+          <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#6b7280', display: 'flex', pointerEvents: 'none' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ display: 'block' }} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg></span>
           <input type="search" className="has-clear"
             placeholder="Enter member name you are looking for"
             value={search}

@@ -350,7 +350,7 @@ export default function AssignRightsPage({ onBack, onNext }: { onBack: () => voi
             <p className="rgt-rights-hsub">You can grant access to the system's module and their sub-modules for the chosen intermediary</p>
           </div>
           <div className="rgt-search-wrap">
-            <span className="rgt-search-icon">⌕</span>
+            <span className="rgt-search-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ display: 'block' }} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg></span>
             <input type="search" className="rgt-search-input" placeholder="Enter module or feature name you are looking for"
               value={search} onChange={e => setSearch(e.target.value)} />
             {search && <button type="button" className="rgt-search-clear" onClick={() => setSearch('')}>✕</button>}

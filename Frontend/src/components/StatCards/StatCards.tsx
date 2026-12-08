@@ -84,13 +84,7 @@ function TotalIcon({ color, compact }: { color: string; compact: boolean }) {
     </svg>
   );
   return (
-    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <circle cx="19" cy="17" r="6" stroke={color} strokeWidth="2.4" />
-      <circle cx="32" cy="18" r="4.5" stroke={color} strokeWidth="2.4" />
-      <path d="M8 40c0-7 5-12 11-12s11 5 11 12" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M31 29c4.8.4 8 4.4 8 10" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M35 9v8M31 13h8" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+    <svg width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19" cy="15" r="7" stroke={color} strokeWidth="2.6" /><path d="M5 42c0-8.5 6-14.5 14-14.5 3.2 0 6 .9 8.3 2.6" stroke={color} strokeWidth="2.6" strokeLinecap="round" /><path d="M40 19l-8 15h6l-5 13 13-17h-7l5-11z" stroke={color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" /></svg>
   );
 }
 
@@ -103,12 +97,7 @@ function ActiveIcon({ color, compact }: { color: string; compact: boolean }) {
     </svg>
   );
   return (
-    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <circle cx="18" cy="17" r="6" stroke={color} strokeWidth="2.4" />
-      <path d="M7 40c0-7 5-12 11-12s11 5 11 12" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="32" cy="18" r="4.5" stroke={color} strokeWidth="2.4" />
-      <path d="M28 34l5 5 9-11" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <svg width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19" cy="15" r="7" stroke={color} strokeWidth="2.6" /><path d="M5 42c0-8.5 6-14.5 14-14.5 3.2 0 6 .9 8.3 2.6" stroke={color} strokeWidth="2.6" strokeLinecap="round" /><path d="M29 37l5 5 10-11" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
   );
 }
 
@@ -123,11 +112,6 @@ function InactiveIcon({ color, compact }: { color: string; compact: boolean }) {
     </svg>
   );
   return (
-    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <circle cx="18" cy="17" r="6" stroke={color} strokeWidth="2.4" />
-      <circle cx="32" cy="18" r="4.5" stroke={color} strokeWidth="2.4" />
-      <path d="M7 40c0-7 5-12 11-12s11 5 11 12" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M29 32l10 10M39 32 29 42" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+    <svg width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19" cy="15" r="7" stroke={color} strokeWidth="2.6" /><path d="M5 42c0-8.5 6-14.5 14-14.5 3.2 0 6 .9 8.3 2.6" stroke={color} strokeWidth="2.6" strokeLinecap="round" /><circle cx="37" cy="36" r="7" stroke={color} strokeWidth="2.6" /><path d="M32 31l10 10" stroke={color} strokeWidth="2.6" strokeLinecap="round" /></svg>
   );
 }
