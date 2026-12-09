@@ -20,7 +20,7 @@ import { IntermediaryAddressFields } from './IntermediaryAddressFields';
 import * as fv from '../../utils/fieldValidation';
 
 import { NoMatchFound, SearchClear } from '../../components/ui/SearchBits';
-import { RightsAccordion, ALL_PERMS, DEFAULT_PERMS, FEATURE_SCREEN_CODE, initModules } from './AssignRightsPage';
+import { RightsAccordion, ALL_PERMS, DEFAULT_PERMS, FEATURE_SCREEN_CODE, initModules, isFeaturePermAllowed } from './AssignRightsPage';
 import type { ModuleRow, Perm } from './AssignRightsPage';
 interface ViewIntermediaryPageProps {
   record: IntermediaryRecord;
@@ -1106,11 +1106,16 @@ function buildRightsModules(screens: any[], permMap: Record<number, any>, expand
         const saved = sc ? permMap[sc.id] : undefined;
         const perms = { ...DEFAULT_PERMS };
         (Object.keys(PERM_FIELD) as Perm[]).forEach(k => { perms[k] = !!saved?.[PERM_FIELD[k]]; });
-        return { ...f, perms };
+        // SOTP-146: only what the client's Client Rights allow can be ticked.
+        const clientAllowed: unknown = sc?.client_allowed;
+        const allowed = Array.isArray(clientAllowed)
+          ? (Object.keys(PERM_FIELD) as Perm[]).filter(k => clientAllowed.includes(PERM_FIELD[k]))
+          : null;
+        return { ...f, perms, allowed };
       }),
     }));
     const feats = subGroups.flatMap(sg => sg.features);
-    const allAccess = feats.length > 0 && feats.every(f => ALL_PERMS.every(p => f.perms[p]));
+    const allAccess = feats.length > 0 && feats.every(f => ALL_PERMS.every(p => f.perms[p] || !isFeaturePermAllowed(f, p)));
     const readOnly = feats.length > 0 && feats.every(f => f.perms.view && ALL_PERMS.every(p => p === 'view' || !f.perms[p]));
     return { ...m, expanded: expandedIds.has(m.id), readOnly, allAccess, subGroups };
   });

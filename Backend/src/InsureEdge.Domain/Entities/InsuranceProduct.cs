@@ -16,6 +16,7 @@ public class InsuranceSubProduct
     public long Id { get; set; }
     public long ProductId { get; set; }
     public string SubProductName { get; set; } = string.Empty;
+    public int DisplayOrder { get; set; } // SOTP-177: order from the LOB master (db/058)
 
     public InsuranceProduct? Product { get; set; }
 }

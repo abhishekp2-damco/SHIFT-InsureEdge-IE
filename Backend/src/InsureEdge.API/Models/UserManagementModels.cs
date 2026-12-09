@@ -177,6 +177,8 @@ public class ReferenceScreenRow
     public string? ScreenCode { get; set; }
     public string? ScreenName { get; set; }
     public int ModuleId { get; set; }
+    // SOTP-146: permission keys the client's Client Rights allow; null = client not limited.
+    public List<string>? ClientAllowed { get; set; }
 }
 
 public class ReferenceManagerRow

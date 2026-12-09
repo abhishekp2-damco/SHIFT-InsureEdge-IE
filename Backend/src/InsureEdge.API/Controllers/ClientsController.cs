@@ -184,6 +184,21 @@ public class ClientsController(ClientService clients, ICurrentTenantService tena
         catch (KeyNotFoundException ex) { return NotFound(new { error = ex.Message }); }
     }
 
+    // GET api/clients/me/rights — SOTP-146: module/sub-module rights for the current client
+    [HttpGet("me/rights")]
+    public async Task<IActionResult> GetRights()
+        => Ok(await clients.GetRightsAsync());
+
+    // PUT api/clients/me/rights — SOTP-146: replace the current client's rights and cut its User
+    // Groups down to them; returns the saved state plus how many groups were changed
+    [HttpPut("me/rights")]
+    public async Task<IActionResult> SaveRights([FromBody] SaveClientRightsRequest req)
+    {
+        var (error, groupsUpdated) = await clients.SaveRightsAsync(req);
+        if (error is not null) return BadRequest(new { error });
+        return Ok(await clients.GetRightsAsync() with { GroupsUpdated = groupsUpdated });
+    }
+
     // GET api/clients/reference/products — all LOB products for UI dropdowns
     [HttpGet("reference/products")]
     public async Task<IActionResult> GetAllProducts()

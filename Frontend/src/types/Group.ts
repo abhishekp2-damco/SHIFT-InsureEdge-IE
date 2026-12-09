@@ -42,6 +42,8 @@ export interface ScreenPermissionDto {
   isViewSensitiveInfo: boolean;
   isAccessSensitiveDoc: boolean;
   isApproveReject: boolean;
+  /** SOTP-146: permission keys the client's Client Rights allow on this screen; null/absent = no limit. */
+  clientAllowed?: string[] | null;
 }
 
 export interface GroupDetailDto {

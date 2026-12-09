@@ -111,7 +111,8 @@ public record ProductAccessDto(
     int SelectedSubProductCount,
     int JurisdictionCount,
     List<SubProductDto> SubProducts,
-    List<JurisdictionDto> Jurisdictions
+    List<JurisdictionDto> Jurisdictions,
+    bool IsSelected = false   // SOTP-177: see ProductAccessRules.IsLineOfBusinessSelected
 );
 
 public record JurisdictionDto(string StateCode, string StateName);
@@ -266,3 +267,15 @@ public record SaveProductAccessRequest(
     List<long> SubProductIds,
     List<JurisdictionDto> Jurisdictions
 );
+
+// SOTP-146: Assign Client Rights. Rows reuse the Group-level permission DTOs
+// (InsureEdge.Application.DTOs.Group.ScreenPermissionDto / ScreenPermissionSaveDto) so the
+// frontend PermissionMatrix renders client rights exactly like group rights.
+public record SaveClientRightsRequest(List<InsureEdge.Application.DTOs.Group.ScreenPermissionSaveDto> Permissions);
+
+// Configured = false: Client Rights never saved, so the client's User Groups have no limit and every
+// right is shown as granted. GroupsUpdated: on save, how many User Groups lost permissions.
+public record ClientRightsDto(
+    bool Configured,
+    List<InsureEdge.Application.DTOs.Group.ScreenPermissionDto> Rights,
+    int GroupsUpdated = 0);

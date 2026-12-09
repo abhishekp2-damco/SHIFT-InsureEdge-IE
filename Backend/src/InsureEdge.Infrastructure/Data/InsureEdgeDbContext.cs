@@ -100,6 +100,8 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<ProducerAddress> ProducerAddresses => Set<ProducerAddress>();
     public DbSet<ProducerNrState> ProducerNrStates => Set<ProducerNrState>();
     public DbSet<IntermediaryScreenPermission> IntermediaryScreenPermissions => Set<IntermediaryScreenPermission>();
+    // SOTP-146: Client Rights are the screen_permissions rows with no group.
+    public IQueryable<ScreenPermissions> ClientScreenPermissions => ScreenPermissions.Where(p => p.GroupId == null);
     public DbSet<IntermediaryProducerAddress> IntermediaryProducerAddresses => Set<IntermediaryProducerAddress>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<PolicyAccount> PolicyAccounts => Set<PolicyAccount>();
@@ -254,7 +256,10 @@ public class InsureEdgeDbContext : DbContext
             e.ToTable("screen_permissions");
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.GroupId, x.ScreenId, x.ClientId }).IsUnique();
-            e.HasOne(x => x.Group).WithMany(g => g.GroupPermissions).HasForeignKey(x => x.GroupId);
+            // SOTP-146: Client Rights rows (group_id NULL), one per client and screen.
+            e.HasIndex(x => new { x.ClientId, x.ScreenId }).IsUnique()
+                .HasFilter("group_id IS NULL").HasDatabaseName("uix_screen_permissions_client_rights");
+            e.HasOne(x => x.Group).WithMany(g => g.GroupPermissions).HasForeignKey(x => x.GroupId).IsRequired(false);
             e.HasOne(x => x.Screen).WithMany().HasForeignKey(x => x.ScreenId);
         });
 

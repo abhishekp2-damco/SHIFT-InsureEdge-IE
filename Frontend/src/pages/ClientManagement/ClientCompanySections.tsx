@@ -5,6 +5,8 @@ import type {
   SaveAddressRequest, SaveCompanyRequest, SaveContactRequest,
 } from '../../types/ClientManagement';
 import { AddressEditor, type AddressForm, toAddressForm } from './AddressEditor';
+import { Toggle } from '../../components/PermissionMatrix/PermissionMatrix';
+import { JURISDICTION_MIN_ERROR, hasSubProducts, isLobSelected, jurisdictionCountry, productTotals } from './productAccess';
 import {
   ContactListEditor, ExtensionInput, Field, PHONE_CC_US, PhoneInput, Select, TextInput,
   emptyContact, formatPhoneWithFlag, toContactRequest, validateContactList,
@@ -338,36 +340,61 @@ const catalogOrder: Record<string, string[]> = {
   Specialty: ['E&S Homeowners'],
 };
 
-function JurisdictionDialog({ product, save, close }: { product: ProductAccessDto; save: (states: JurisdictionDto[]) => Promise<void>; close: () => void }) {
+// SOTP-191: Set Jurisdiction modal. Opens read-only (SOTP-184) with a pencil to edit. Lists the
+// states of the company's country (provinces for Canada), summarises the selection at the top
+// with an "X" per jurisdiction, offers Select All and search, and needs at least one on Add.
+function JurisdictionDialog({ product, companyCountry, save, close }: {
+  product: ProductAccessDto; companyCountry?: string | null;
+  save: (states: JurisdictionDto[]) => Promise<void>; close: () => void;
+}) {
+  const country = jurisdictionCountry(companyCountry);
   const [states, setStates] = useState<JurisdictionDto[]>([]); const [loadError, setLoadError] = useState('');
-  useEffect(() => { clientManagementApi.getJurisdictionStates()
+  useEffect(() => { clientManagementApi.getJurisdictionStates(country.code)
     .then(rows => setStates(rows.map(row => ({ stateCode: row.code, stateName: row.name }))))
-    .catch(cause => setLoadError(apiErrorMessage(cause, 'Unable to load states.'))); }, []);
+    .catch(cause => setLoadError(apiErrorMessage(cause, `Unable to load ${country.label.toLowerCase()}.`))); }, [country.code, country.label]);
+  const initial = () => new Set(product.jurisdictions.map(j => j.stateCode));
   const [editing, setEditing] = useState(false); const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState(() => new Set(product.jurisdictions.map(j => j.stateCode))); const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState(initial); const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const filtered = states.filter(state => state.stateName.toLowerCase().includes(search.trim().toLowerCase()));
-  const all = states.every(state => selected.has(state.stateCode));
-  const toggle = (code: string) => setSelected(current => { const next = new Set(current); next.has(code) ? next.delete(code) : next.add(code); return next; });
-  const add = async () => { setSaving(true); try { await save(states.filter(state => selected.has(state.stateCode))); close(); } finally { setSaving(false); } };
+  const all = states.length > 0 && states.every(state => selected.has(state.stateCode));
+  const chosen = states.filter(state => selected.has(state.stateCode));
+  const toggle = (code: string) => { setError(''); setSelected(current => { const next = new Set(current); if (next.has(code)) next.delete(code); else next.add(code); return next; }); };
+  const add = async () => {
+    if (chosen.length === 0) { setError(JURISDICTION_MIN_ERROR); return; }
+    setSaving(true);
+    try { await save(chosen); close(); } finally { setSaving(false); }
+  };
+  const cancel = () => { setSelected(initial()); setEditing(false); setError(''); };
   return <div style={{ position: 'fixed', inset: 0, zIndex: 1250, background: 'rgba(0,0,0,.42)', display: 'grid', placeItems: 'center' }}><div role="dialog" aria-modal="true" aria-labelledby="jurisdiction-title" style={{ width: 720, maxWidth: 'calc(100vw - 32px)', maxHeight: '82vh', background: '#fff', borderRadius: 6, padding: 22, display: 'flex', flexDirection: 'column' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}><h2 id="jurisdiction-title" style={{ fontSize: 16, margin: 0 }}>Set Jurisdiction of Line of Business/Sub-Products</h2><button aria-label="Close" onClick={close} style={{ border: 0, background: 'transparent', fontSize: 20 }}>×</button></div>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '16px 0 10px' }}><strong style={{ fontSize: 13 }}>Selected States ({selected.size})</strong>{!editing && <button aria-label="Edit jurisdictions" onClick={() => setEditing(true)} style={{ border: 0, background: 'transparent', color: blue }}><Pencil /></button>}</div>
-    <div style={{ position: 'relative', marginBottom: 10 }}><input type="search" aria-label="Search State By Name" placeholder="Search State By Name" value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', height: 34, boxSizing: 'border-box', padding: '0 72px 0 10px', border: `1px solid ${border}` }} />{search && <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 6, top: 4, height: 26, border: 0, background: 'transparent', color: blue }}>Clear</button>}</div>
-    <label style={{ display: 'flex', gap: 8, fontSize: 13, marginBottom: 10 }}><input type="checkbox" disabled={!editing} checked={all} onChange={e => setSelected(e.target.checked ? new Set(states.map(s => s.stateCode)) : new Set())} /> Select All</label>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '16px 0 8px' }}><strong style={{ fontSize: 13 }}>Selected {country.label} ({chosen.length})</strong>{!editing && <button aria-label="Edit jurisdictions" onClick={() => setEditing(true)} style={{ border: 0, background: 'transparent', color: blue }}><Pencil /></button>}</div>
+    <div aria-label={`Selected ${country.label}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 96, overflowY: 'auto', marginBottom: 10, minHeight: 24 }}>
+      {chosen.length === 0 && <span style={{ color: '#94a3b8', fontSize: 12 }}>No {country.label.toLowerCase()} selected</span>}
+      {chosen.map(state => <span key={state.stateCode} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 12, background: '#eaf4ff', color: '#0b3f73', fontSize: 12 }}>{state.stateName}{editing && <button type="button" aria-label={`Remove ${state.stateName}`} onClick={() => toggle(state.stateCode)} style={{ border: 0, background: 'transparent', color: '#0b3f73', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1 }}>×</button>}</span>)}
+    </div>
+    <div style={{ position: 'relative', marginBottom: 10 }}><input type="search" aria-label={`Search ${country.label} By Name`} placeholder={`Search ${country.label === 'States' ? 'State' : 'Province'} By Name`} value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', height: 34, boxSizing: 'border-box', padding: '0 72px 0 10px', border: `1px solid ${border}` }} />{search && <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 6, top: 4, height: 26, border: 0, background: 'transparent', color: blue }}>Clear</button>}</div>
+    <label style={{ display: 'flex', gap: 8, fontSize: 13, marginBottom: 10 }}><input type="checkbox" disabled={!editing || states.length === 0} checked={all} onChange={e => { setError(''); setSelected(e.target.checked ? new Set(states.map(s => s.stateCode)) : new Set()); }} /> Select All</label>
     {loadError && <div role="alert" style={{ color: '#dc2626', fontSize: 12, marginBottom: 8 }}>{loadError}</div>}
     <div style={{ overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, flex: 1 }}>{filtered.map(state => <label key={state.stateCode} style={{ padding: '7px 9px', background: '#f8fafc', display: 'flex', gap: 7, fontSize: 12 }}>
       {editing ? <input type="checkbox" checked={selected.has(state.stateCode)} onChange={() => toggle(state.stateCode)} /> : <span aria-hidden="true" style={{ color: selected.has(state.stateCode) ? '#16a34a' : '#94a3b8' }}>{selected.has(state.stateCode) ? '✓' : '⊘'}</span>}{state.stateName}
     </label>)}</div>
-    {editing && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}><button style={secondaryButton} onClick={() => { setSelected(new Set(product.jurisdictions.map(j => j.stateCode))); setEditing(false); }}>Cancel</button><button style={primaryButton} disabled={saving} onClick={add}>{saving ? 'Adding…' : 'Add'}</button></div>}
+    {error && <div role="alert" style={{ color: '#dc2626', fontSize: 12, marginTop: 10 }}>{error}</div>}
+    {editing && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}><button style={secondaryButton} onClick={cancel}>Cancel</button><button style={primaryButton} disabled={saving} onClick={add}>{saving ? 'Adding…' : 'Add'}</button></div>}
   </div></div>;
 }
 
+// SOTP-170 / 177 / 184 / 198: company list on the left (first company selected by default),
+// Personal / Commercial / Specialty tabs, the Line of Business list with sub-product and
+// jurisdiction counts, and the "<Line of Business> Product" panel: read-only with a pencil,
+// editable with an All Sub-Products toggle, Cancel and Save.
 export function ClientCompanyProducts({ client, toast }: { client: ClientDetail; toast: (message: string, ok?: boolean) => void }) {
   const [companyId, setCompanyId] = useState<number | null>(client.companies[0]?.id ?? null);
   const [category, setCategory] = useState<'Personal' | 'Commercial' | 'Specialty'>('Personal');
   const [products, setProducts] = useState<ProductAccessDto[]>([]); const [productId, setProductId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false); const [error, setError] = useState(''); const [collapsed, setCollapsed] = useState(false);
   const [editing, setEditing] = useState(false); const [draftIds, setDraftIds] = useState<Set<number>>(new Set()); const [saving, setSaving] = useState(false);
+  const [draftLobSelected, setDraftLobSelected] = useState(false);
   const [menu, setMenu] = useState<number | null>(null); const [jurisdiction, setJurisdiction] = useState<ProductAccessDto | null>(null);
   const load = useCallback(async (id: number, preserveProduct?: number | null) => {
     setLoading(true); setError('');
@@ -378,7 +405,12 @@ export function ClientCompanyProducts({ client, toast }: { client: ClientDetail;
   useEffect(() => { if (companyId != null) void load(companyId); else setProducts([]); }, [companyId, load]);
   const selectedCompany = client.companies.find(c => c.id === companyId); const selected = products.find(p => p.productId === productId);
   const filtered = products.filter(p => p.category === category).sort((a, b) => (catalogOrder[category].indexOf(a.productName) + 1 || 999) - (catalogOrder[category].indexOf(b.productName) + 1 || 999));
-  const chooseProduct = (product: ProductAccessDto) => { setProductId(product.productId); setEditing(false); setDraftIds(new Set(product.subProducts.filter(s => s.isSelected).map(s => s.id))); };
+  const totals = productTotals(products);
+  const resetDraft = (product?: ProductAccessDto) => {
+    setDraftIds(new Set(product?.subProducts.filter(s => s.isSelected).map(s => s.id) ?? []));
+    setDraftLobSelected(product ? isLobSelected(product) : false);
+  };
+  const chooseProduct = (product: ProductAccessDto) => { setProductId(product.productId); setEditing(false); resetDraft(product); };
   const saveAccess = async (product: ProductAccessDto, ids: number[], jurisdictions = product.jurisdictions) => {
     if (companyId == null) return; setSaving(true);
     try { await clientManagementApi.saveProductAccess(companyId, { productId: product.productId, subProductIds: ids, jurisdictions }); await load(companyId, product.productId); toast('Product access saved.'); setEditing(false); }
@@ -387,28 +419,49 @@ export function ClientCompanyProducts({ client, toast }: { client: ClientDetail;
   };
   const removeAccess = async (product: ProductAccessDto) => {
     if (companyId == null) return; setSaving(true);
-    try { await clientManagementApi.deleteProductAccess(companyId, product.productId); await load(companyId); toast('Product access removed.'); setProductId(null); setMenu(null); }
+    try { await clientManagementApi.deleteProductAccess(companyId, product.productId); await load(companyId, product.productId); toast('Product access removed.'); setEditing(false); setMenu(null); }
     catch (cause) { toast(apiErrorMessage(cause, 'Failed to remove product access.'), false); }
     finally { setSaving(false); }
   };
+  // A LOB without sub-products is saved as selected (access row) or removed.
+  const saveSelected = (product: ProductAccessDto) => {
+    if (hasSubProducts(product)) return saveAccess(product, [...draftIds]);
+    if (draftLobSelected) return saveAccess(product, []);
+    return isLobSelected(product) ? removeAccess(product) : Promise.resolve(setEditing(false));
+  };
+  const allSubProducts = !!selected && hasSubProducts(selected) && draftIds.size === selected.subProducts.length;
   if (client.companies.length === 0) return <div style={{ ...section, textAlign: 'center', color: '#64748b' }}>Add a saved company before configuring product access.</div>;
   return <div style={{ border: `1px solid ${border}`, borderRadius: 4, background: '#fff', minHeight: 540, display: 'flex', overflow: 'hidden' }}>
     <aside style={{ width: collapsed ? 46 : 220, borderRight: `1px solid ${border}`, transition: 'width .15s', flexShrink: 0 }}><div style={{ height: 45, display: 'flex', justifyContent: collapsed ? 'center' : 'space-between', alignItems: 'center', padding: '0 12px', background: '#f8fafc' }}>{!collapsed && <strong style={{ fontSize: 12 }}>List Of Companies</strong>}<button aria-label={collapsed ? 'Expand company list' : 'Collapse company list'} onClick={() => setCollapsed(v => !v)} style={{ border: 0, background: 'transparent' }}>{collapsed ? '›' : '‹'}</button></div>
-      {!collapsed && client.companies.map(company => <button key={company.id} onClick={() => { setCompanyId(company.id); setCategory('Personal'); setProductId(null); setEditing(false); }} style={{ width: '100%', padding: '12px', border: 0, borderBottom: '1px solid #eef2f7', background: company.id === companyId ? '#eaf4ff' : '#fff', textAlign: 'left', cursor: 'pointer' }}><strong style={{ fontSize: 13 }}>{company.companyName}</strong><div style={{ color: '#64748b', fontSize: 11 }}>{company.companyCode}</div></button>)}
+      {!collapsed && client.companies.map(company => <button key={company.id} aria-pressed={company.id === companyId} onClick={() => { setCompanyId(company.id); setCategory('Personal'); setProductId(null); setEditing(false); }} style={{ width: '100%', padding: '12px', border: 0, borderBottom: '1px solid #eef2f7', background: company.id === companyId ? '#eaf4ff' : '#fff', textAlign: 'left', cursor: 'pointer' }}><strong style={{ fontSize: 13 }}>{company.companyName}</strong><div style={{ color: '#64748b', fontSize: 11 }}>{company.companyCode}</div></button>)}
     </aside>
     <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '12px 16px', borderBottom: `1px solid ${border}`, fontWeight: 700, fontSize: 13 }}>{selectedCompany?.companyName} - Line of Business &amp; Product Access</div>
+      <div style={{ padding: '12px 16px', borderBottom: `1px solid ${border}`, fontWeight: 700, fontSize: 13 }}>{selectedCompany?.companyName} - Line of Business Product Access</div>
       <div style={{ display: 'flex', borderBottom: `1px solid ${border}` }}>{(['Personal','Commercial','Specialty'] as const).map(item => <button key={item} onClick={() => { setCategory(item); setProductId(null); setEditing(false); }} style={{ padding: '10px 20px', border: 0, borderBottom: category === item ? `2px solid ${blue}` : '2px solid transparent', background: '#fff', color: category === item ? blue : '#64748b', fontWeight: category === item ? 700 : 400 }}>{item}</button>)}</div>
       {loading ? <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center', color: '#64748b' }}>Loading product access…</div> : error ? <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}><div style={{ textAlign: 'center', color: '#dc2626' }}>{error}<div><button style={{ ...secondaryButton, marginTop: 12 }} onClick={() => companyId && load(companyId)}>Retry</button></div></div></div> : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(270px, .8fr) minmax(360px, 1.2fr)', flex: 1, minHeight: 0 }}>
-        <div style={{ borderRight: `1px solid ${border}`, overflowY: 'auto', background: '#f8fafc' }}>{filtered.map(product => <div key={product.productId} onClick={() => chooseProduct(product)} style={{ display: 'flex', alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #e8edf3', background: productId === product.productId ? '#eaf4ff' : 'transparent', cursor: 'pointer' }}><div style={{ flex: 1 }}><strong style={{ fontSize: 13 }}>{product.productName}</strong><div style={{ color: '#64748b', fontSize: 11 }}>Jurisdiction Count ({product.jurisdictionCount})</div></div><span style={{ fontSize: 12 }}>({product.selectedSubProductCount})</span><div style={{ position: 'relative' }}><button aria-label={`${product.productName} actions`} onClick={event => { event.stopPropagation(); setMenu(menu === product.productId ? null : product.productId); }} style={{ border: 0, background: 'transparent', fontSize: 18 }}>⋮</button>{menu === product.productId && <button onClick={event => { event.stopPropagation(); setJurisdiction(product); setMenu(null); }} style={{ position: 'absolute', right: 0, top: 25, zIndex: 10, width: 185, padding: 9, border: `1px solid ${border}`, background: '#fff', textAlign: 'left' }}>Set State Jurisdiction</button>}</div></div>)}{filtered.length === 0 && <div style={{ padding: 20, color: '#64748b' }}>No lines of business are available.</div>}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>{selected ? <><div style={{ padding: '12px 16px', borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between' }}><strong>{selected.productName} Sub-Products</strong>{!editing && <button aria-label="Edit sub-products" onClick={() => { setDraftIds(new Set(selected.subProducts.filter(s => s.isSelected).map(s => s.id))); setEditing(true); }} style={{ border: 0, background: 'transparent', color: blue }}><Pencil /></button>}</div><div style={{ padding: 16, flex: 1 }}>
-          {editing && <label style={{ display: 'flex', gap: 8, marginBottom: 12, fontSize: 13 }}><input type="checkbox" checked={draftIds.size === selected.subProducts.length && selected.subProducts.length > 0} onChange={event => setDraftIds(event.target.checked ? new Set(selected.subProducts.map(s => s.id)) : new Set())} /> All Access</label>}
-          {selected.subProducts.map(sub => <label key={sub.id} style={{ display: 'flex', gap: 10, padding: '10px 12px', borderBottom: '1px solid #eef2f7', fontSize: 13 }}>{editing ? <input type="checkbox" checked={draftIds.has(sub.id)} onChange={() => setDraftIds(current => { const next = new Set(current); next.has(sub.id) ? next.delete(sub.id) : next.add(sub.id); return next; })} /> : <span style={{ color: sub.isSelected ? '#16a34a' : '#94a3b8' }}>{sub.isSelected ? '✓' : '⊘'}</span>}{sub.subProductName}</label>)}
-          {editing && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button style={secondaryButton} disabled={saving} onClick={() => { setEditing(false); setDraftIds(new Set(selected.subProducts.filter(s => s.isSelected).map(s => s.id))); }}>Cancel</button><button style={primaryButton} disabled={saving} onClick={() => saveAccess(selected, [...draftIds])}>{saving ? 'Saving…' : 'Save'}</button></div>}
+        <div style={{ borderRight: `1px solid ${border}`, overflowY: 'auto', background: '#f8fafc' }}>
+          <div style={{ padding: '10px 14px', fontSize: 12, fontWeight: 700, color: '#374151', borderBottom: '1px solid #e8edf3' }}>Line of Business</div>
+          {filtered.map(product => { const lobSelected = isLobSelected(product); return <div key={product.productId} onClick={() => chooseProduct(product)} style={{ display: 'flex', alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #e8edf3', background: productId === product.productId ? '#eaf4ff' : 'transparent', cursor: 'pointer' }}>
+            <div style={{ flex: 1 }}><strong style={{ fontSize: 13 }}>{product.productName}</strong>{lobSelected && <span aria-label="Selected" title="Selected" style={{ marginLeft: 6, color: '#16a34a', fontSize: 12 }}>✓</span>}<div style={{ color: '#64748b', fontSize: 11 }}>Jurisdiction Count ({product.jurisdictionCount})</div></div>
+            <span title="Sub-products selected" style={{ fontSize: 12 }}>({product.selectedSubProductCount})</span>
+            <div style={{ position: 'relative' }}><button aria-label={`${product.productName} actions`} onClick={event => { event.stopPropagation(); setMenu(menu === product.productId ? null : product.productId); }} style={{ border: 0, background: 'transparent', fontSize: 18 }}>⋮</button>
+              {menu === product.productId && <button disabled={!lobSelected} title={lobSelected ? undefined : 'Select the Line of Business first'} onClick={event => { event.stopPropagation(); setJurisdiction(product); setMenu(null); }} style={{ position: 'absolute', right: 0, top: 25, zIndex: 10, width: 185, padding: 9, border: `1px solid ${border}`, background: '#fff', textAlign: 'left', color: lobSelected ? '#111827' : '#9ca3af', cursor: lobSelected ? 'pointer' : 'not-allowed' }}>Set Jurisdiction</button>}
+            </div></div>; })}
+          {filtered.length === 0 && <div style={{ padding: 20, color: '#64748b' }}>No lines of business are available.</div>}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>{selected ? <><div style={{ padding: '12px 16px', borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><strong>{selected.productName} Product</strong>{!editing && <button aria-label="Edit sub-products" onClick={() => { resetDraft(selected); setEditing(true); }} style={{ border: 0, background: 'transparent', color: blue }}><Pencil /></button>}</div><div style={{ padding: 16, flex: 1 }}>
+          {hasSubProducts(selected) ? <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}><span style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>Sub-Product</span>{editing && <Toggle label="All Sub-Products" checked={allSubProducts} disabled={saving} onChange={on => setDraftIds(on ? new Set(selected.subProducts.map(s => s.id)) : new Set())} />}</div>
+            {selected.subProducts.map(sub => <label key={sub.id} style={{ display: 'flex', gap: 10, padding: '10px 12px', borderBottom: '1px solid #eef2f7', fontSize: 13 }}>{editing ? <input type="checkbox" checked={draftIds.has(sub.id)} onChange={() => setDraftIds(current => { const next = new Set(current); if (next.has(sub.id)) next.delete(sub.id); else next.add(sub.id); return next; })} /> : <span style={{ color: sub.isSelected ? '#16a34a' : '#94a3b8' }}>{sub.isSelected ? '✓' : '⊘'}</span>}{sub.subProductName}</label>)}
+          </> : <>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748b' }}>This Line of Business doesn&apos;t have any sub-products.</p>
+            <label style={{ display: 'flex', gap: 10, padding: '10px 12px', border: '1px solid #eef2f7', fontSize: 13 }}>{editing ? <input type="checkbox" checked={draftLobSelected} onChange={e => setDraftLobSelected(e.target.checked)} /> : <span style={{ color: isLobSelected(selected) ? '#16a34a' : '#94a3b8' }}>{isLobSelected(selected) ? '✓' : '⊘'}</span>}Select {selected.productName}</label>
+          </>}
+          {editing && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button style={secondaryButton} disabled={saving} onClick={() => { setEditing(false); resetDraft(selected); }}>Cancel</button><button style={primaryButton} disabled={saving} onClick={() => void saveSelected(selected)}>{saving ? 'Saving…' : 'Save'}</button></div>}
         </div></> : <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: '#64748b' }}>Please select LOB to view the subproducts</div>}</div>
       </div>}
-      <footer style={{ padding: '10px 16px', background: '#f8fafc', borderTop: `1px solid ${border}`, display: 'flex', justifyContent: 'flex-end', gap: 24, fontSize: 12 }}><span>Total Line of Business Selected - <strong>{products.filter(p => p.selectedSubProductCount > 0).length}</strong></span><span>Total Sub Products Selected - <strong>{products.reduce((sum, p) => sum + p.selectedSubProductCount, 0)}</strong></span></footer>
+      <footer style={{ padding: '10px 16px', background: '#f8fafc', borderTop: `1px solid ${border}`, display: 'flex', justifyContent: 'flex-end', gap: 24, fontSize: 12 }}><span>Total Line of Business Selected - <strong>{totals.lineOfBusiness}</strong></span><span>Total Number of Sub-Products Selected - <strong>{totals.subProducts}</strong></span></footer>
     </main>
-    {jurisdiction && <JurisdictionDialog product={jurisdiction} close={() => setJurisdiction(null)} save={states => saveAccess(jurisdiction, jurisdiction.subProducts.filter(s => s.isSelected).map(s => s.id), states)} />}
+    {jurisdiction && <JurisdictionDialog product={jurisdiction} companyCountry={selectedCompany?.domicileCountry} close={() => setJurisdiction(null)} save={states => saveAccess(jurisdiction, jurisdiction.subProducts.filter(s => s.isSelected).map(s => s.id), states)} />}
   </div>;
 }

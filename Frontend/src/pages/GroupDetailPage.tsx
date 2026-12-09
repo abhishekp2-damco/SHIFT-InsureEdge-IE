@@ -23,6 +23,7 @@ import {
   Toggle,
   comparePermissionModules,
   isPermissionApplicable,
+  permissionUnavailableTitle,
   normalizePermissionSave,
   permissionSectionLabel,
   type PermissionKey,
@@ -413,7 +414,13 @@ function GroupRightsPanel({
   // Merge: start from allScreens, overlay saved permissions
   const mergedPermissions = useMemo<ScreenPermissionDto[]>(() => {
     const savedMap = new Map(savedPermissions.map(p => [p.screenId, p]));
-    return allScreens.map(s => savedMap.get(s.screenId) ?? { ...s, isViewPermission: false, isCreatePermission: false, isEditPermission: false, isDuplicatePermission: false, isUploadPermission: false, isDownloadPermission: false, isViewSensitiveInfo: false, isAccessSensitiveDoc: false, isApproveReject: false });
+    // SOTP-146: clientAllowed comes from the screen list, so saved rows carry the client limit too.
+    return allScreens.map(s => {
+      const saved = savedMap.get(s.screenId);
+      return saved
+        ? { ...saved, clientAllowed: s.clientAllowed }
+        : { ...s, isViewPermission: false, isCreatePermission: false, isEditPermission: false, isDuplicatePermission: false, isUploadPermission: false, isDownloadPermission: false, isViewSensitiveInfo: false, isAccessSensitiveDoc: false, isApproveReject: false };
+    });
   }, [allScreens, savedPermissions]);
 
   const [draft, setDraft] = useState<Record<number, ScreenPermissionSaveDto>>(() => {
@@ -590,7 +597,7 @@ function GroupRightsPanel({
                                 {!applicable ? (
                                   <span
                                     aria-label={`${s.screenName} ${col.label} not available`}
-                                    title="This permission does not apply to this screen"
+                                    title={permissionUnavailableTitle(s, col.key)}
                                     style={{ color: '#b8bec7', fontSize: 17, lineHeight: 1 }}
                                   >⊘</span>
                                 ) : editing ? (
@@ -654,7 +661,7 @@ export default function GroupDetailPage() {
   const allScreens = useMemo<ScreenPermissionDto[]>(() =>
     rawScreens.map(s => ({
       screenId: s.screenId, screenCode: s.screenCode, screenName: s.screenName,
-      moduleId: s.moduleId, moduleName: s.moduleName,
+      moduleId: s.moduleId, moduleName: s.moduleName, clientAllowed: s.clientAllowed,
       isViewPermission: false, isCreatePermission: false, isEditPermission: false,
       isDuplicatePermission: false, isUploadPermission: false, isDownloadPermission: false,
       isViewSensitiveInfo: false, isAccessSensitiveDoc: false, isApproveReject: false,

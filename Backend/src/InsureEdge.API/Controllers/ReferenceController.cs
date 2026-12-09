@@ -1,7 +1,9 @@
 ﻿using Dapper;
 using InsureEdge.API.Models;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -63,9 +65,19 @@ public class ReferenceController(InsureEdgeDbContext dbContext, ICurrentTenantSe
             @"SELECT s.Id AS id, s.ScreenCode AS screen_code, s.ScreenName AS screen_name, s.ModuleId AS module_id
               FROM [AppScreen] s JOIN [AppScreen_App] a ON a.Id = s.Id
               WHERE a.IsVisible = 1 ORDER BY s.Id")).ToList();
+        // SOTP-146: User Rights offer only what the client holds in Client Rights. No limit =
+        // ClientAllowed stays null (everything allowed).
+        var limit = await dbContext.LoadClientRightsLimitAsync(tenant.ClientId);
+        if (limit is not null)
+        {
+            foreach (var s in screens) s.ClientAllowed = ClientRightsLimit.AllowedKeys(limit.GetValueOrDefault(s.Id));
+            screens = screens.Where(s => s.ClientAllowed!.Count > 0).ToList();
+        }
         foreach (var m in modules)
             m.Screens = screens.Where(s => s.ModuleId == m.Id).ToList();
-        // Module also holds the OutSystems modules copied as reference data; list only modules with visible screens.
+        // A module none of whose screens the client holds is not offered at all.
+        // SQL Server: Module also holds the OutSystems modules copied as reference data, so modules with
+        // no visible screens are always left out.
         return Ok(modules.Where(m => m.Screens.Count > 0).ToList());
     }
 

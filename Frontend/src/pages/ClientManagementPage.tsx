@@ -23,6 +23,7 @@ import {
 } from './ClientManagement/ClientFormFields';
 import { OfficeLocations } from './ClientManagement/OfficeLocations';
 import { ClientCompanyInformation, ClientCompanyProducts } from './ClientManagement/ClientCompanySections';
+import { ClientRightsTab } from './ClientManagement/ClientRights';
 import {
   BUSINESS_DESCRIPTION_MAX, CANADA, COMPANY_TYPES, COUNTRIES, EST_DWP_OPTIONS, type Errors, US_STATES as US_STATE_NAMES,
   apiErrorMessage, changeDomicileCountry, clearDomicileErrors, digitsOnly, formatFederalTaxId, regionOptions, stateLabel, todayMmDdYyyy,
@@ -1228,7 +1229,7 @@ export default function ClientManagementPage() {
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'info' | 'companies' | 'products'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'rights' | 'companies' | 'products'>('info');
   const [viewResetKey, setViewResetKey] = useState(0);
   const [clientViewEditing, setClientViewEditing] = useState(false);
   const [companyDraftActive, setCompanyDraftActive] = useState(false);
@@ -1271,6 +1272,8 @@ export default function ClientManagementPage() {
 
   const TABS = [
     { key: 'info' as const, label: 'Client Information' },
+    // SOTP-146: same position as the Add Client wizard's "Assign Client Rights" step.
+    { key: 'rights' as const, label: 'Client Rights' },
     { key: 'companies' as const, label: 'Client Company Information' },
     { key: 'products' as const, label: 'Client Company Products' },
   ];
@@ -1305,6 +1308,7 @@ export default function ClientManagementPage() {
 
       {/* Tab content */}
       {activeTab === 'info' && <ClientInfoTab key={viewResetKey} client={client} onRefresh={load} showToast={showToast} onEditingChange={setClientViewEditing} />}
+      {activeTab === 'rights' && <ClientRightsTab client={client} toast={showToast} />}
       {activeTab === 'companies' && <ClientCompanyInformation client={client} refresh={load} toast={showToast} onDraftStateChange={setCompanyDraftActive} />}
       {activeTab === 'products' && <ClientCompanyProducts client={client} toast={showToast} />}
 

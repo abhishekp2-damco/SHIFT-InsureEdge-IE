@@ -76,6 +76,18 @@ function emptyPerm(screenId: number): PermissionInput {
   }
 }
 
+// SOTP-146: a permission the client's Client Rights do not include cannot be given to a user.
+export function isClientAllowed(screen: Pick<ScreenRow, 'clientAllowed'> | undefined, key: PermKey): boolean {
+  return !screen?.clientAllowed || screen.clientAllowed.includes(key)
+}
+
+function limited(p: PermissionInput, screen: ScreenRow | undefined): PermissionInput {
+  const out = { ...p }
+  for (const c of PERM_COLS) out[c.key] = out[c.key] && isClientAllowed(screen, c.key)
+  out.allAccess = PERM_COLS.every(c => out[c.key])
+  return out
+}
+
 function makeReadOnly(screenId: number): PermissionInput {
   return { ...emptyPerm(screenId), isViewPermission: true }
 }
@@ -116,14 +128,14 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
     if (!mod) return
     const screenIds = new Set(mod.screens.map(s => s.id))
     const updated = permissions.filter(p => !screenIds.has(p.screenId))
-    for (const s of mod.screens) updated.push(builder(s.id))
+    for (const s of mod.screens) updated.push(limited(builder(s.id), s))
     onChange(sanitizePermissions(updated))
   }
 
   // A module's switch is on when every screen holds exactly what that switch grants.
   function moduleMatches(mod: ModuleRow, builder: (id: number) => PermissionInput) {
     return mod.screens.length > 0 && mod.screens.every(s => {
-      const target = builder(s.id);
+      const target = limited(builder(s.id), s);
       const p = getPerm(s.id);
       return PERM_COLS.every(c => p[c.key] === target[c.key]);
     });
@@ -139,8 +151,10 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
 
   const filteredModules = useMemo(() => {
     const q = search.toLowerCase().trim()
-    if (!q) return modules
-    return modules.filter(m =>
+    // SOTP-146: a module with no screen left (outside the client's Client Rights) is not shown.
+    const offered = modules.filter(m => m.screens.length > 0)
+    if (!q) return offered
+    return offered.filter(m =>
       m.moduleName.toLowerCase().includes(q) ||
       m.screens.some(s => s.screenName.toLowerCase().includes(q))
     )
@@ -227,6 +241,7 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
                             </td>
                             {PERM_COLS.map(col => {
                               const val = p[col.key as PermKey]
+                              const allowed = isClientAllowed(screen, col.key)
                               return (
                                 <td key={col.key} style={{ textAlign: 'center', padding: '7px 4px' }}>
                                   {readOnly ? (
@@ -234,9 +249,11 @@ export default function PermissionsGrid({ modules, permissions, onChange, readOn
                                       {val ? '✓' : '–'}
                                     </span>
                                   ) : (
-                                    <input type="checkbox" checked={val}
+                                    <input type="checkbox" checked={val && allowed} disabled={!allowed}
+                                      aria-label={`${screen.screenName} ${col.label}`}
+                                      title={allowed ? undefined : 'This permission is not included in the Client Rights'}
                                       onChange={e => setPerm(screen.id, col.key as PermKey, e.target.checked)}
-                                      style={{ width: 15, height: 15, cursor: 'pointer', accentColor: '#0B5AA0' }} />
+                                      style={{ width: 15, height: 15, cursor: allowed ? 'pointer' : 'not-allowed', accentColor: '#0B5AA0' }} />
                                   )}
                                 </td>
                               )

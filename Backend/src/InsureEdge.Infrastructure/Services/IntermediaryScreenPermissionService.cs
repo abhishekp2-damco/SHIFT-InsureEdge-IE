@@ -1,6 +1,8 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
 using InsureEdge.Application.DTOs.Distribution;
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Application.Services;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -10,12 +12,19 @@ namespace InsureEdge.Infrastructure.Services;
 public class IntermediaryScreenPermissionService(InsureEdgeDbContext db, ICurrentTenantService tenant)
 {
     public async Task<List<ScreenListItemDto>> GetAllScreensAsync(bool includeHidden = false)
-        => await db.AppScreens
+    {
+        var screens = await db.AppScreens
             .Where(s => includeHidden || s.IsVisible)
             .Include(s => s.Module)
             .OrderBy(s => s.Module!.ModuleName).ThenBy(s => s.ScreenName)
-            .Select(s => new ScreenListItemDto(s.Id, s.ScreenCode, s.ScreenName, s.ModuleId, s.Module!.ModuleName))
+            .Select(s => new ScreenListItemDto(s.Id, s.ScreenCode, s.ScreenName, s.ModuleId, s.Module!.ModuleName, null))
             .ToListAsync();
+        // SOTP-146: tell the Assigned Rights screen what the client's Client Rights allow.
+        var limit = await db.LoadClientRightsLimitAsync(tenant.ClientId);
+        return limit is null
+            ? screens
+            : screens.Select(s => s with { ClientAllowed = ClientRightsLimit.AllowedKeys(limit.GetValueOrDefault(s.Id)) }).ToList();
+    }
 
     public async Task<List<IntermediaryScreenPermissionDto>?> GetByIntermediaryAsync(long intermediaryId)
     {
@@ -51,10 +60,30 @@ public class IntermediaryScreenPermissionService(InsureEdgeDbContext db, ICurren
             .ToListAsync();
         db.IntermediaryScreenPermissions.RemoveRange(existing);
 
-        var rowsToKeep = permissions.Where(p =>
+        // SOTP-146: never more than the client's Client Rights allow.
+        var limit = await db.LoadClientRightsLimitAsync(tenant.ClientId);
+        var rowsToKeep = permissions
+            .Select(p =>
+            {
+                if (limit is null) return p;
+                var allowed = ClientRightsLimit.Clamp(new ScreenPermissionSaveDto(p.ScreenId,
+                    p.IsViewPermission, p.IsCreatePermission, p.IsEditPermission, p.IsDuplicatePermission,
+                    p.IsUploadPermission, p.IsDownloadPermission, p.IsViewSensitiveInfo, p.IsAccessSensitiveDoc,
+                    p.IsApproveReject), limit.GetValueOrDefault(p.ScreenId));
+                return p with
+                {
+                    IsViewPermission = allowed.IsViewPermission, IsCreatePermission = allowed.IsCreatePermission,
+                    IsEditPermission = allowed.IsEditPermission, IsDuplicatePermission = allowed.IsDuplicatePermission,
+                    IsUploadPermission = allowed.IsUploadPermission, IsDownloadPermission = allowed.IsDownloadPermission,
+                    IsViewSensitiveInfo = allowed.IsViewSensitiveInfo, IsAccessSensitiveDoc = allowed.IsAccessSensitiveDoc,
+                    IsApproveReject = allowed.IsApproveReject,
+                };
+            })
+            .Where(p =>
             p.IsViewPermission || p.IsCreatePermission || p.IsEditPermission || p.IsDuplicatePermission ||
             p.IsUploadPermission || p.IsDownloadPermission || p.IsViewSensitiveInfo || p.IsAccessSensitiveDoc ||
-            p.IsApproveReject);
+            p.IsApproveReject)
+            .ToList();
 
         db.IntermediaryScreenPermissions.AddRange(rowsToKeep.Select(p => new IntermediaryScreenPermission
         {

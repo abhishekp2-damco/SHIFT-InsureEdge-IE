@@ -4,8 +4,10 @@ using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.API.Models;
+using InsureEdge.Application.DTOs.Group;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
+using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -360,11 +362,46 @@ public class UsersController(
         await dbContext.SaveChangesAsync();
     }
 
+    private static UserPermissionInput LimitToClientRights(UserPermissionInput p, ScreenPermissionSaveDto? limit)
+    {
+        var allowed = ClientRightsLimit.Clamp(new ScreenPermissionSaveDto(p.ScreenId,
+            p.IsViewPermission, p.IsCreatePermission, p.IsEditPermission, p.IsDuplicatePermission,
+            p.IsUploadPermission, p.IsDownloadPermission, p.IsViewSensitiveInfo, p.IsAccessSensitiveDoc,
+            p.IsApproveReject), limit);
+        return new UserPermissionInput
+        {
+            ScreenId = p.ScreenId,
+            IsViewPermission = allowed.IsViewPermission,
+            IsCreatePermission = allowed.IsCreatePermission,
+            IsEditPermission = allowed.IsEditPermission,
+            IsDuplicatePermission = allowed.IsDuplicatePermission,
+            IsUploadPermission = allowed.IsUploadPermission,
+            IsDownloadPermission = allowed.IsDownloadPermission,
+            IsViewSensitiveInfo = allowed.IsViewSensitiveInfo,
+            IsAccessSensitiveDoc = allowed.IsAccessSensitiveDoc,
+            IsApproveReject = allowed.IsApproveReject,
+            AllAccess = p.AllAccess && ClientRightsLimit.IsFull(allowed),
+        };
+    }
+
     // Legacy UserScreen has no unique (UserId, ScreenID) key, so permissions are replaced wholesale.
     private async Task ReplacePermissionsAsync(long userId, List<UserPermissionInput> permissions)
     {
         var conn = await OpenConnectionAsync();
         var tx = dbContext.Database.CurrentTransaction?.GetDbTransaction();
+
+        // SOTP-146: a user never gets more than the user's client holds in Client Rights.
+        var clientId = await conn.ExecuteScalarAsync<long?>(
+            "SELECT ClientId FROM [User] WHERE Id = @userId", new { userId }, tx) ?? tenant.ClientId;
+        var limit = await dbContext.LoadClientRightsLimitAsync(clientId);
+        if (limit is not null)
+            permissions = permissions
+                .Select(p => LimitToClientRights(p, limit.GetValueOrDefault(p.ScreenId)))
+                .Where(p => p.IsViewPermission || p.IsCreatePermission || p.IsEditPermission ||
+                            p.IsDuplicatePermission || p.IsUploadPermission || p.IsDownloadPermission ||
+                            p.IsViewSensitiveInfo || p.IsAccessSensitiveDoc || p.IsApproveReject)
+                .ToList();
+
         await conn.ExecuteAsync("DELETE FROM [UserScreen] WHERE UserId = @userId", new { userId }, tx);
         foreach (var p in permissions.GroupBy(p => p.ScreenId).Select(g => g.Last()))
             await conn.ExecuteAsync(
