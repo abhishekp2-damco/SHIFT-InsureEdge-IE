@@ -284,9 +284,12 @@ public class UsersController(
     [HttpPost("{id:int}/reset-password")]
     public async Task<IActionResult> ResetPassword(int id)
     {
-        var conn = GetConnection();
+        var conn = await OpenConnectionAsync();
         var target = await conn.QuerySingleOrDefaultAsync<ResetTarget>(
-            @"SELECT email AS Email, client_id AS ClientId, is_active AS IsActive FROM ""user"" WHERE id = @id",
+            // SQL Server: legacy User (synonym) plus its User_App companion; active = the same rule as the user list.
+            $@"SELECT u.Email AS Email, ISNULL(u.ClientId, 0) AS ClientId,
+                      CAST(CASE WHEN {StatusExpr} = N'Active' THEN 1 ELSE 0 END AS bit) AS IsActive
+               FROM [User] u LEFT JOIN [User_App] ua ON ua.Id = u.Id WHERE u.Id = @id",
             new { id });
         if (target is null) return NotFound(new { error = "User not found" });
         if (!target.IsActive)

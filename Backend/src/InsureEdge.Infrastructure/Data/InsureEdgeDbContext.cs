@@ -1506,6 +1506,23 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
                 b.Property(x => x.UpdatedBy).HasColumnType("bigint");
                 b.Property(x => x.UpdatedOn).HasColumnType("datetimeoffset");
             });
+            // Tranzpay (SHIFT, Backend/db/059_tranzpay_integration.sql): the reconciliation columns live in the
+            // PolicyPaymentTransaction_App companion (database/mssql-app/014_tranzpay_columns.sql). The PostgreSQL unique index on
+            // (client_id, customer_reference_id) cannot exist here: ClientId is in the companion, CustomerReferenceId in the legacy table.
+            modelBuilder.Entity<PolicyPaymentTransaction>(b =>
+            {
+                b.SplitToTable("PolicyPaymentTransaction_App", t =>
+                {
+                    t.Property(x => x.TranzpayLastCheckedOn).HasColumnName("TranzpayLastCheckedOn");
+                    t.Property(x => x.TranzpayCallbackReceivedOn).HasColumnName("TranzpayCallbackReceivedOn");
+                    t.Property(x => x.TranzpayVerificationAttempts).HasColumnName("TranzpayVerificationAttempts");
+                });
+                b.Property(x => x.TranzpayLastCheckedOn).HasColumnType("datetime2");
+                b.Property(x => x.TranzpayCallbackReceivedOn).HasColumnType("datetime2");
+                b.Property(x => x.TranzpayVerificationAttempts).HasColumnType("int");
+                var tranzpayIndex = b.Metadata.GetIndexes().FirstOrDefault(i => i.GetDatabaseName() == "ux_policy_payment_transaction_tranzpay_reference");
+                if (tranzpayIndex is not null) b.Metadata.RemoveIndex(tranzpayIndex);
+            });
             // SOTP-177: sub-products list in the LOB master order (013_lob_sub_products_master.sql).
             modelBuilder.Entity<InsuranceSubProduct>().Property(x => x.DisplayOrder).HasColumnName("DisplayOrder").HasColumnType("int");
         }
