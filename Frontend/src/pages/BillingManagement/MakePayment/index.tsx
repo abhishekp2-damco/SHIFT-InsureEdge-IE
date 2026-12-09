@@ -11,6 +11,9 @@ interface PaymentHeader {
   mortgagee:             string;
   total_premium:         number;
   total_installment_due: number;
+  gateway_status?:        string | null;
+  gateway_reference_id?:  string | null;
+  is_paid?:               boolean;
 }
 
 interface PaymentTransaction {
@@ -76,6 +79,9 @@ export default function MakePaymentPage() {
   const [showMismatch, setShowMismatch] = useState(false);
   const [showSuccess,  setShowSuccess]  = useState(false);
   const [submitting,   setSubmitting]   = useState(false);
+  const [gatewaySubmitting, setGatewaySubmitting] = useState(false);
+  const [gatewayStatus, setGatewayStatus] = useState<string | null>(null);
+  const [gatewayPaid, setGatewayPaid] = useState(false);
   const [apiError,     setApiError]     = useState<string | null>(null);
   const [countdown,    setCountdown]    = useState(8);
 
@@ -88,6 +94,8 @@ export default function MakePaymentPage() {
     billingApi.getPaymentDetail(Number(id))
       .then((data: any) => {
         setHeader(data.header);
+        setGatewayStatus(data.header?.gateway_status ?? null);
+        setGatewayPaid(data.header?.is_paid === true);
         setTransactions(data.transactions ?? []);
         if (data.header?.total_installment_due != null) {
           setRefAmount(Number(data.header.total_installment_due).toFixed(2));
@@ -95,6 +103,22 @@ export default function MakePaymentPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    if (!id || new URLSearchParams(window.location.search).get('tranzpay') !== 'return') return;
+    let attempts = 0;
+    const check = async () => {
+      attempts += 1;
+      try {
+        const result = await billingApi.getTranzpayStatus(Number(id));
+        setGatewayStatus(result.status);
+        setGatewayPaid(result.is_paid);
+        if (result.is_paid || ['FAILED', 'DECLINED', 'CANCELLED', 'CREATE_FAILED'].includes(result.status.toUpperCase())) return;
+      } catch { /* reconciliation continues on the server */ }
+      if (attempts < 10) window.setTimeout(check, 3000);
+    };
+    void check();
   }, [id]);
 
   useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
@@ -141,6 +165,41 @@ export default function MakePaymentPage() {
       setApiError(err?.message ?? 'Failed to record payment. Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleTranzpay() {
+    if (!id) return;
+    setApiError(null);
+    setGatewaySubmitting(true);
+    try {
+      const result = await billingApi.initiateTranzpay(Number(id));
+      setGatewayStatus(result.status);
+      if (!result.redirectUrl) {
+        if (result.status.toUpperCase() === 'SUCCESS') setGatewayPaid(true);
+        else setApiError(result.message ?? 'Tranzpay did not return a payment page.');
+        return;
+      }
+      window.location.assign(result.redirectUrl);
+    } catch (err: any) {
+      setApiError(err?.response?.data?.error ?? err?.response?.data?.message ?? err?.message ?? 'Unable to start Tranzpay checkout.');
+    } finally {
+      setGatewaySubmitting(false);
+    }
+  }
+
+  async function downloadReceipt() {
+    if (!id) return;
+    try {
+      const blob = await billingApi.getReceipt(Number(id));
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `InsureEdge-Receipt-${id}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setApiError(err?.response?.data?.error ?? 'Unable to download the receipt.');
     }
   }
 
@@ -207,6 +266,28 @@ export default function MakePaymentPage() {
                 }
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Payment Entry Form */}
+        <div className="grid-wrapper" style={{ marginBottom: 16, padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1a2e', marginBottom: 4 }}>Secure online payment</div>
+            <div style={{ fontSize: 12, color: '#6b7280' }}>
+              Continue to Tranzpay's hosted checkout. InsureEdge does not collect or store card or bank-account details.
+            </div>
+            {gatewayStatus && (
+              <div style={{ marginTop: 8, fontSize: 12, color: gatewayPaid ? '#15803d' : '#475569' }}>
+                Tranzpay status: <strong>{gatewayStatus}</strong>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            {gatewayPaid && <button className="btn btn--outline" onClick={downloadReceipt}>Download Receipt</button>}
+            <button className="btn btn--primary" onClick={handleTranzpay} disabled={gatewaySubmitting || gatewayPaid}
+              style={{ opacity: gatewaySubmitting || gatewayPaid ? 0.65 : 1 }}>
+              {gatewayPaid ? 'Payment Complete' : gatewaySubmitting ? 'Connecting...' : 'Pay Now with Tranzpay'}
+            </button>
           </div>
         </div>
 

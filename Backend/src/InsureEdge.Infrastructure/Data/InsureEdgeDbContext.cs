@@ -1134,6 +1134,10 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
             e.Property(x => x.PaymentMethod).HasMaxLength(50);
             e.Property(x => x.ResponseCode).HasMaxLength(50);
             e.Property(x => x.ResponseJson).HasMaxLength(2000);
+            e.HasIndex(x => new { x.ClientId, x.CustomerReferenceId })
+                .IsUnique()
+                .HasFilter("customer_reference_id IS NOT NULL")
+                .HasDatabaseName("ux_policy_payment_transaction_tranzpay_reference");
         });
 
         modelBuilder.Entity<PolicyCommission>(e =>

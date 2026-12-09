@@ -99,6 +99,13 @@ builder.Services.AddScoped<InsureEdge.Infrastructure.Services.IntermediaryScreen
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IReportManagementService, ReportManagementService>();
 
+// Tranzpay hosted policy payments and pending-transaction reconciliation.
+builder.Services.AddHttpClient("tranzpay", c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<ITranzpayClient, TranzpayClient>();
+builder.Services.AddScoped<TranzpayPaymentService>();
+builder.Services.AddScoped<TranzpayReconciliationJob>();
+builder.Services.AddHostedService<TranzpayReconciliationHostedService>();
+
 // --- Background Jobs (Timer equivalent to OutSystems BPT) ---
 builder.Services.AddScoped<AutoRenewalTimerJob>();
 builder.Services.AddHostedService<AutoRenewalHostedService>();
