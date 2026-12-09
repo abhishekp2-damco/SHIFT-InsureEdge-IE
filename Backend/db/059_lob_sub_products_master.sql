@@ -6,7 +6,6 @@
 -- a company_product_access row.
 -- Safe to re-run. Renames keep existing selections; sub-products removed from the master also
 -- lose their company selections (company_product_sub_product has no ON DELETE CASCADE).
--- Run AFTER 057_client_screen_permissions.sql.
 
 BEGIN;
 
