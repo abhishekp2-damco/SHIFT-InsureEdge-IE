@@ -54,7 +54,7 @@ function RailIcon({ type }: { type: string }) {
   const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7 };
   if (type === 'money') return <svg {...common}><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/></svg>;
   if (type === 'doc') return <svg {...common}><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4"/><path d="M8 12h8M8 16h6"/></svg>;
-  if (type === 'user') return <svg {...common}><path d="M16 19c0-2.2-1.8-4-4-4s-4 1.8-4 4"/><circle cx="12" cy="8" r="3"/><path d="M19 8v6M16 11h6"/></svg>;
+  if (type === 'user') return <svg {...common}><circle cx="9" cy="7.5" r="3.5"/><path d="M3 20c0-3.6 2.7-6.2 6-6.2 1.2 0 2.2.3 3.1.8"/><path d="M19 10l-4 6h3.2l-2.4 5.5L21 14.5h-3.2L19.5 10z" strokeLinejoin="round" strokeLinecap="round"/></svg>;
   if (type === 'group') return <svg {...common}><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2"/><path d="M3 19c0-2.8 2.4-5 6-5s6 2.2 6 5"/><path d="M15 15c2.5.2 4 1.8 4 4"/></svg>;
   if (type === 'flow') return <svg {...common}><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12H5v5M12 12h7v5"/></svg>;
   if (type === 'list') return <svg {...common}><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>;
@@ -175,14 +175,14 @@ export default function AppShell({ children }: Props) {
       {moduleMenuOpen && <ModuleDrawer currentPath={location.pathname} isProducer={isProducer === true} onClose={() => setModuleMenuOpen(false)} />}
 
       <div style={{ display: 'flex', height: 'calc(100vh - 56px)', overflow: 'hidden' }}>
-        <aside style={{ width: 52, background: '#f8fafc', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12, gap: 10 }}>
+        <aside style={{ position: 'relative', zIndex: 40, width: 52, background: '#f8fafc', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12, gap: 10 }}>
           {railIcons.map(type => {
             const target = type === 'grid' ? '/dashboard' : type === 'money' ? '/claims' : type === 'group' ? '/groups' : type === 'building' ? '/client-management' : type === 'user' ? '/users' : type === 'flow' ? '/distribution' : type === 'list' ? '/billing' : type === 'doc' ? '/quotes-policies/individual/nb-quotes' : type === 'chart' ? '/reports' : undefined;
             // D1-25: producers only see Dashboard, Quotes & Policies and Claims.
             if (isProducer && (!target || !isProducerPath(target))) return null;
             const isUsers = location.pathname.startsWith('/users');
             const active = (isDashboard && type === 'grid') || (isClaims && type === 'money') || (location.pathname.startsWith('/groups') && type === 'group') || (isClientMgmt && type === 'building') || (isUsers && type === 'user') || (isDistribution && type === 'flow') || (isBilling && type === 'list') || (isQuotesPolicies && type === 'doc') || (isReports && type === 'chart');
-            return <button key={type} title={railLabels[type]} aria-label={railLabels[type]} onClick={() => target && navigate(target)} style={{ width: 34, height: 34, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 2, background: active ? '#0B5AA0' : 'transparent', color: active ? '#fff' : '#2f3742' }}><RailIcon type={type} /></button>;
+            return <button key={type} className="rail-btn" data-tip={railLabels[type]} aria-label={railLabels[type]} onClick={() => target && navigate(target)} style={{ width: 34, height: 34, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 2, background: active ? '#0B5AA0' : 'transparent', color: active ? '#fff' : '#2f3742' }}><RailIcon type={type} /></button>;
           })}
         </aside>
 

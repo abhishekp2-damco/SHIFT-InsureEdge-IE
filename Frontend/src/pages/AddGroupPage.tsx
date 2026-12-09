@@ -1,7 +1,7 @@
 // US-002: Add new group — 3-panel form: Group Info + Members + Permission Matrix
 // VR-001..VR-004: inline validation before submit
 // BR-001: GroupCode previewed on create and authoritatively assigned by backend
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import GroupInformationPanel, { type GroupInfoValues } from '../components/GroupForm/GroupInformationPanel';
@@ -27,6 +27,14 @@ export default function AddGroupPage() {
   const [permissions, setPermissions] = useState<ScreenPermissionSaveDto[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [rightsSearch, setRightsSearch] = useState('');
+  const topRef = useRef<HTMLDivElement>(null);
+  const [showTop, setShowTop] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => { const t = e.target as HTMLElement | Document; const y = t instanceof Document ? t.documentElement.scrollTop : (t as HTMLElement).scrollTop; setShowTop(y > 300); };
+    document.addEventListener('scroll', h, true);
+    return () => document.removeEventListener('scroll', h, true);
+  }, []);
 
   const { data: users = [], isLoading: usersLoading, isError: usersFailed } = useQuery({
     queryKey: ['users'],
@@ -117,59 +125,91 @@ export default function AddGroupPage() {
   };
 
   return (
-    <div className="app-page" style={{ padding: 9 }}>
-      <div style={{ marginBottom: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#252a31' }}>Add User Group</h1>
-        <div style={{ marginTop: 7, fontSize: 9, color: '#7b8491' }}>
-          User Group Management <span style={{ color: '#252a31' }}>/ Add User Group</span>
+    <div ref={topRef} className="vu-page" style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#fff' }}>
+      <div style={{ padding: '16px 20px 12px' }}>
+        <div style={{ fontSize: 22, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>Add User Group</div>
+        <div style={{ fontSize: 12, color: '#111827', marginTop: 5 }}>
+          <span style={{ color: '#6b7280' }}>User Group Management</span> / Add User Group
         </div>
       </div>
 
       {submitError && (
-        <div style={{ background: '#fee2e2', color: 'var(--color-danger)', padding: '12px 16px',
-          borderRadius: 6, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ margin: '0 16px 12px', background: '#fee2e2', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: 6, fontSize: 14 }}>
           {submitError}
         </div>
       )}
 
-      <div className="app-section-grid add-group-top-grid">
-        <GroupInformationPanel
-          values={info}
-          onChange={handleInfoChange}
-          errors={infoErrors}
-          users={users}
-          groupCode={nextCode?.groupCode}
-          showStatus
-        />
-        <GroupMembersPanel
-          selectedIds={memberIds}
-          users={users}
-          onChange={setMemberIds}
-          isLoading={usersLoading}
-          loadError={usersFailed ? 'Unable to load eligible users. Please try again.' : null}
-        />
-      </div>
-
-      <div className="card" style={{ padding: 13, border: '1px solid #d9dde4', borderRadius: 6, boxShadow: 'none' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Group Rights</h3>
-          <InfoTooltip text={GROUP_RIGHTS_TOOLTIP} />
+      <div style={{ flex: 1, padding: 16 }}>
+        {/* One connected container: group information on the left, members on the right (as in legacy) */}
+        <div style={{
+          display: 'grid', gridTemplateColumns: '1fr 2fr', background: '#fff',
+          border: '1px solid #e5e7eb', borderRadius: 6, marginBottom: 16,
+          boxShadow: '0 1px 3px rgba(15,23,42,0.06)', alignItems: 'stretch',
+        }}>
+          <div style={{ borderRight: '1px solid #e5e7eb', minWidth: 0 }}>
+            <GroupInformationPanel
+              values={info}
+              onChange={handleInfoChange}
+              errors={infoErrors}
+              users={users}
+              groupCode={nextCode?.groupCode}
+              showStatus
+            />
+          </div>
+          <GroupMembersPanel
+            selectedIds={memberIds}
+            users={users}
+            onChange={setMemberIds}
+            isLoading={usersLoading}
+            loadError={usersFailed ? 'Unable to load eligible users. Please try again.' : null}
+          />
         </div>
-        <p style={{ margin: '0 0 13px', fontSize: 11, color: '#252a31' }}>
-          You can grant access to the system module and their sub-module for the user group
-        </p>
-        <PermissionMatrix
-          permissions={allScreens}
-          onChange={setPermissions}
-        />
+
+        {/* Group Rights */}
+        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 6, boxShadow: '0 1px 3px rgba(15,23,42,0.06)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '18px 20px 12px' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 19, fontWeight: 700, color: '#111827' }}>Group Rights</span>
+                <InfoTooltip text={GROUP_RIGHTS_TOOLTIP} />
+              </div>
+              <div style={{ fontSize: 13, color: '#111827', marginTop: 4 }}>
+                You can grant access to the system module and their sub-module for the user group
+              </div>
+            </div>
+            <div style={{ position: 'relative', width: 450, maxWidth: '100%' }}>
+              <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#4b5563', display: 'flex' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ display: 'block' }} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+              </span>
+              <input type="search" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
+                placeholder="Enter module or feature name" aria-label="Search modules or features"
+                style={{ width: '100%', height: 35, padding: '0 12px 0 36px', fontSize: 14, boxSizing: 'border-box', border: '1px solid #9aa3ad', borderRadius: 4, background: '#fff', outline: 'none' }} />
+            </div>
+          </div>
+          <div style={{ padding: '6px 20px 22px' }}>
+            <PermissionMatrix
+              permissions={allScreens}
+              onChange={setPermissions}
+              searchQuery={rightsSearch}
+            />
+          </div>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-        <button className="btn-secondary" onClick={handleCancel}>Cancel</button>
+      {showTop && (
+        <button type="button" className="vu-top" onClick={() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} aria-label="Back to top">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 11 6-6 6 6M6 18l6-6 6 6" /></svg>
+          <span>Top</span>
+        </button>
+      )}
+
+      <div style={{ background: '#fff', borderTop: '1px solid #e5e7eb', padding: '12px 20px', display: 'flex', justifyContent: 'flex-end', gap: 12, position: 'sticky', bottom: 0, zIndex: 5 }}>
+        <button className="btn-secondary" onClick={handleCancel} style={{ fontSize: 14, height: 38, minWidth: 120, padding: '0 20px' }}>Cancel</button>
         <button
           className="btn-primary"
           onClick={handleSubmit}
           disabled={createGroup.isPending}
+          style={{ fontSize: 14, height: 38, minWidth: 120, padding: '0 20px' }}
         >
           {createGroup.isPending ? 'Saving...' : 'Save'}
         </button>
@@ -185,6 +225,3 @@ export default function AddGroupPage() {
     </div>
   );
 }
-
-
-

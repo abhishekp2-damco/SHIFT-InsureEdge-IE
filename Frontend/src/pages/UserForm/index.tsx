@@ -8,8 +8,9 @@ import { GROUP_RIGHTS_TOOLTIP as RIGHTS_TOOLTIP, InfoTooltip } from '../../compo
 import PermissionsGrid from './PermissionsGrid';
 import { AddressFields, type AddressFieldName, type AddressFieldsValue } from '../../components/address/AddressFields';
 import * as fv from '../../utils/fieldValidation';
+import PhoneCountrySelect, { PHONE_COUNTRY_US } from '../../components/ui/PhoneCountrySelect';
 
-const GENDERS = ['Male', 'Female', 'Non-Binary', 'Prefer not to say'];
+const GENDERS = ['Male', 'Female', 'Non-Binary', 'Unknown/Unspecified'];
 const DEPARTMENTS = [
   'Operations', 'Fraud_SIU', 'ProgramManagement', 'VendorManagement',
   'CatastropheManagement', 'UserExperience', 'Underwriting', 'ProductManagement',
@@ -82,24 +83,25 @@ function validateUser(f: FormState, countryName?: string): fv.Errors {
 }
 
 function FieldError({ msg }: { msg?: string }) {
-  return msg ? <div style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{msg}</div> : null;
+  return msg ? <div style={{ fontSize: 13, color: '#dc2626', marginTop: 4 }}>{msg}</div> : null;
 }
 
 function UploadIcon() {
-  return <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>;
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
 }
 
-function SectionHeader({ title }: { title: string }) {
+function SectionHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div style={{ padding: '12px 20px', borderBottom: '1px solid #e5e7eb', marginBottom: 20 }}>
-      <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>{title}</span>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 12px', minHeight: 36 }}>
+      <span style={{ fontSize: 19, fontWeight: 700, color: '#111827' }}>{title}</span>
+      {children}
     </div>
   );
 }
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <div style={{ fontSize: 12, color: '#374151', fontWeight: 500, marginBottom: 5 }}>
+    <div style={{ fontSize: 13, color: '#111827', marginBottom: 5 }}>
       {required && <span style={{ color: '#ef4444', marginRight: 2 }}>*</span>}
       {children}
     </div>
@@ -107,9 +109,9 @@ function Label({ children, required }: { children: React.ReactNode; required?: b
 }
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '7px 10px', fontSize: 13,
-  border: '1px solid #d1d5db', borderRadius: 4,
-  outline: 'none', background: '#fff', boxSizing: 'border-box',
+  width: '100%', padding: '0 12px', height: 35, fontSize: 14,
+  border: '1px solid #adb5c0', borderRadius: 4,
+  outline: 'none', background: '#f2f4f8', boxSizing: 'border-box',
 };
 
 function RadioGroup({ name, value, onChange, options }: {
@@ -119,17 +121,31 @@ function RadioGroup({ name, value, onChange, options }: {
 }) {
   const [yes, no] = options ?? ['Yes', 'No'];
   return (
-    <div style={{ display: 'flex', gap: 24, marginTop: 4 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+    <div style={{ display: 'flex', gap: 44, marginTop: 6 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
         <input type="radio" name={name} checked={value === true} onChange={() => onChange(true)}
-          style={{ accentColor: '#0B5AA0', width: 15, height: 15 }} />
+          style={{ accentColor: '#0B5AA0', width: 18, height: 18 }} />
         {yes}
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
         <input type="radio" name={name} checked={value === false} onChange={() => onChange(false)}
-          style={{ accentColor: '#0B5AA0', width: 15, height: 15 }} />
+          style={{ accentColor: '#0B5AA0', width: 18, height: 18 }} />
         {no}
       </label>
+    </div>
+  );
+}
+
+function PhoneInput({ value, onChange, hasError, placeholder }: { value: string; onChange: (v: string) => void; hasError?: boolean; placeholder?: string }) {
+  const [country, setCountry] = useState(PHONE_COUNTRY_US);
+  return (
+    <div style={{ display: 'flex' }} className="vu-phone">
+      <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #adb5c0', borderRight: 'none', borderRadius: '4px 0 0 4px', background: '#e6ecf4', flexShrink: 0 }}>
+        <PhoneCountrySelect value={country} onChange={setCountry} />
+      </div>
+      <input value={value} onChange={e => onChange(fv.formatPhone(e.target.value))}
+        placeholder={placeholder} maxLength={14}
+        style={{ ...inputStyle, borderColor: hasError ? '#dc2626' : '#adb5c0', borderRadius: '0 4px 4px 0', flex: 1, width: 'auto', minWidth: 0 }} />
     </div>
   );
 }
@@ -143,6 +159,13 @@ export default function UserForm() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const [showTop, setShowTop] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => { const t = e.target as HTMLElement | Document; const y = t instanceof Document ? t.documentElement.scrollTop : (t as HTMLElement).scrollTop; setShowTop(y > 300); };
+    document.addEventListener('scroll', h, true);
+    return () => document.removeEventListener('scroll', h, true);
+  }, []);
 
   const [countries, setCountries] = useState<CountryRow[]>([]);
   const [states, setStates] = useState<StateRow[]>([]);
@@ -352,24 +375,19 @@ export default function UserForm() {
     if (userKey) set(userKey, value as never);
   };
 
-  const card: React.CSSProperties = {
-    background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8,
-    boxShadow: '0 1px 3px rgba(15,23,42,0.07)', overflow: 'hidden', marginBottom: 16,
-  };
-  const cardBody: React.CSSProperties = { padding: '0 20px 20px' };
-  const row2: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 };
-  const row3: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14, marginBottom: 14 };
-  const field: React.CSSProperties = { marginBottom: 14 };
+  const row2: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 };
+  const field: React.CSSProperties = { marginBottom: 16 };
+  const body: React.CSSProperties = { padding: '2px 20px 20px' };
   const fieldStyle = (key: string): React.CSSProperties =>
     errors[key] ? { ...inputStyle, borderColor: '#dc2626' } : inputStyle;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#f5f7fa' }}>
+    <div ref={topRef} className="vu-page" style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#fff' }}>
 
       {/* Page header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '12px 20px' }}>
-        <div style={{ fontSize: 18, fontWeight: 700, color: '#111827' }}>{isEdit ? 'Edit User' : 'Add User'}</div>
-        <div style={{ fontSize: 12, color: '#9ca3af', marginTop: 2 }}>User Management / {isEdit ? 'Edit User' : 'Add User'}</div>
+      <div style={{ background: '#fff', padding: '16px 20px 12px' }}>
+        <div style={{ fontSize: 22, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>{isEdit ? 'Edit User' : 'Add User'}</div>
+        <div style={{ fontSize: 12, color: '#111827', marginTop: 5 }}><span style={{ color: '#6b7280' }}>User Management</span> / {isEdit ? 'Edit User' : 'Add User'}</div>
       </div>
 
       {error && (
@@ -380,38 +398,39 @@ export default function UserForm() {
 
       {/* noValidate: use the standard inline messages instead of the browser's own pop-ups (D1-18). */}
       <form id="user-form" onSubmit={handleSubmit} noValidate style={{ flex: 1, padding: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
+        {/* One connected container: primary info on the left, address + contact on the right (as in legacy) */}
+        <div style={{
+          display: 'grid', gridTemplateColumns: '2fr 3fr', background: '#fff',
+          border: '1px solid #e5e7eb', borderRadius: 6, marginBottom: 16,
+          boxShadow: '0 1px 3px rgba(15,23,42,0.06)', alignItems: 'stretch',
+        }}>
 
           {/* LEFT: User Primary Information */}
-          <div style={card}>
-            <SectionHeader title="User Primary Information" />
-            <div style={cardBody}>
+          <div style={{ borderRight: '1px solid #e5e7eb', minWidth: 0 }}>
+            <SectionHead title="User Primary Information" />
+            <div style={body}>
 
               {/* User ID badge */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, padding: '8px 12px', marginBottom: 14 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#15803d' }}>User ID - {isEdit ? userCode : 'IE0001'}</span>
-                <span style={{ fontSize: 11, color: '#16a34a' }}>Auto Generated</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#e6f7ee', borderRadius: 4, padding: '10px 12px', marginBottom: 16 }}>
+                <span style={{ fontSize: 14, color: '#14532d' }}>User ID -{isEdit ? userCode : 'IE0001'}</span>
+                <span style={{ fontSize: 11, color: '#1f2937' }}>Auto Generated</span>
               </div>
 
               {/* Status toggle */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>Status :</span>
-                <button type="button" onClick={() => set('status', !form.status)}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>Status :</span>
+                <button type="button" onClick={() => set('status', !form.status)} aria-pressed={form.status}
                   style={{
-                    position: 'relative', display: 'inline-flex', width: 40, height: 22,
+                    position: 'relative', display: 'inline-flex', width: 44, height: 24,
                     borderRadius: 999, border: 'none', cursor: 'pointer',
-                    background: form.status ? '#0B5AA0' : '#d1d5db', transition: 'background 0.2s',
-                    padding: 0, flexShrink: 0,
+                    background: form.status ? '#0B5AA0' : '#d1d5db', transition: 'background 0.2s', padding: 0, flexShrink: 0,
                   }}>
                   <span style={{
-                    position: 'absolute', top: 3, left: form.status ? 20 : 3,
-                    width: 16, height: 16, borderRadius: '50%', background: '#fff',
+                    position: 'absolute', top: 3, left: form.status ? 23 : 3,
+                    width: 18, height: 18, borderRadius: '50%', background: '#fff',
                     boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.2s',
                   }} />
                 </button>
-                <span style={{ fontSize: 12, color: form.status ? '#0B5AA0' : '#9ca3af', fontWeight: 500 }}>
-                  {form.status ? 'Active' : 'Inactive'}
-                </span>
               </div>
 
               {/* Profile image upload */}
@@ -427,10 +446,8 @@ export default function UserForm() {
                   }}
                   onClick={() => fileRef.current?.click()}
                   style={{
-                    border: `2px dashed ${dragging ? '#0B5AA0' : '#d1d5db'}`,
-                    borderRadius: 8, padding: '20px 16px',
-                    background: dragging ? '#eff6ff' : '#fafafa',
-                    cursor: 'pointer', textAlign: 'center',
+                    border: `1px dashed ${dragging ? '#0B5AA0' : '#d1d5db'}`, borderRadius: 4, padding: '18px 16px 16px',
+                    background: dragging ? '#eff6ff' : '#fafafa', cursor: 'pointer', textAlign: 'center',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                   }}
                 >
@@ -438,16 +455,11 @@ export default function UserForm() {
                     <img src={imageUrl} alt="" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }} />
                   ) : (
                     <>
-                      <UploadIcon />
-                      <div style={{ fontSize: 12, color: '#374151', fontWeight: 500 }}>Drag and Drop File Here or Select a File</div>
-                      <div style={{ fontSize: 11, color: '#9ca3af' }}>Supported formats are PNG, JPEG &amp; GIF.</div>
-                      <div style={{ fontSize: 11, color: '#9ca3af' }}>File size : 10 KB - 10 MB</div>
-                      <button type="button"
-                        onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}
-                        className="btn-secondary"
-                        style={{ fontSize: 12, padding: '5px 14px', marginTop: 4 }}>
-                        Browse File
-                      </button>
+                      <div style={{ fontSize: 14, color: '#111827', fontWeight: 600 }}>Drag and Drop File Here or Select a File</div>
+                      <div style={{ fontSize: 12, color: '#4b5563' }}>Supported formats are PNG, JPEG &amp; GIF.</div>
+                      <div style={{ fontSize: 12, color: '#4b5563' }}>File size : 10 KB-10 MB</div>
+                      <button type="button" onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}
+                        className="vi-dz__btn"><UploadIcon /> Browse File</button>
                     </>
                   )}
                 </div>
@@ -462,21 +474,21 @@ export default function UserForm() {
 
               <div style={row2}>
                 <div><Label required>Last Name</Label><input value={form.lastName} onChange={e => set('lastName', e.target.value)} style={fieldStyle('lastName')} /><FieldError msg={errors.lastName} /></div>
-                <div><Label>Suffix</Label><input value={form.suffix} onChange={e => set('suffix', e.target.value)} placeholder="e.g. Jr." style={inputStyle} /></div>
+                <div><Label>Suffix</Label><input value={form.suffix} onChange={e => set('suffix', e.target.value)} style={inputStyle} /></div>
               </div>
 
               <div style={row2}>
                 <div>
                   <Label>Date of Birth</Label>
                   {/* UM-03 / D1-19/20: calendar picker or typed MM-DD-YYYY, 01-01-1900 to today */}
-                  <DatePicker value={form.dateOfBirth} onChange={v => set('dateOfBirth', fv.formatDateInput(v))}
+                  <DatePicker large value={form.dateOfBirth} onChange={v => set('dateOfBirth', fv.formatDateInput(v))}
                     hasError={Boolean(errors.dateOfBirth)} />
                   <FieldError msg={errors.dateOfBirth} />
                 </div>
                 <div>
                   <Label required>Gender</Label>
-                  <SearchableSelect value={form.gender} onChange={v => set('gender', v)} placeholder="Select..."
-                    options={GENDERS.map(g => ({ value: g, label: g }))} />
+                  <SearchableSelect value={form.gender} onChange={v => set('gender', v)} placeholder="Select" appearance="user-reference" searchable={false}
+                    options={[{ value: '', label: 'Select' }, ...GENDERS.map(g => ({ value: g, label: g }))]} />
                   <FieldError msg={errors.gender} />
                 </div>
               </div>
@@ -489,23 +501,23 @@ export default function UserForm() {
 
               <div style={field}>
                 <Label required>Office Location</Label>
-                <SearchableSelect appearance="user-reference" options={officeOpts} value={form.officeLocation} onChange={v => set('officeLocation', v)} placeholder="Select..." />
+                <SearchableSelect appearance="user-reference" options={officeOpts} value={form.officeLocation} onChange={v => set('officeLocation', v)} placeholder="Select..." clearable />
                 <FieldError msg={errors.officeLocation} />
               </div>
 
               <div style={field}>
                 <Label required>Group</Label>
-                <SearchableSelect appearance="user-reference" options={groupOpts} value={form.groupId} onChange={v => set('groupId', v)} placeholder="Select..." />
+                <SearchableSelect appearance="user-reference" options={groupOpts} value={form.groupId} onChange={v => set('groupId', v)} placeholder="Select..." clearable />
                 <FieldError msg={errors.groupId} />
               </div>
 
               <div style={field}>
                 <Label required>Department / Function</Label>
-                <SearchableSelect appearance="user-reference" options={DEPARTMENTS} value={form.department} onChange={v => set('department', v)} placeholder="Select..." />
+                <SearchableSelect appearance="user-reference" options={DEPARTMENTS} value={form.department} onChange={v => set('department', v)} placeholder="Select..." clearable />
                 <FieldError msg={errors.department} />
               </div>
 
-              <div style={row2}>
+              <div style={{ ...row2, marginBottom: 0 }}>
                 <div>
                   <Label required>Is a Manager</Label>
                   <RadioGroup name="manager" value={form.isManager} onChange={v => set('isManager', v)} />
@@ -513,71 +525,52 @@ export default function UserForm() {
                 <div>
                   {/* D1-22: mandatory when the user is not a manager */}
                   <Label required={!form.isManager}>Reports To</Label>
-                  <SearchableSelect value={form.reportsTo} onChange={v => set('reportsTo', v)} placeholder="Select..." options={managerOpts} />
+                  <SearchableSelect appearance="user-reference" value={form.reportsTo} onChange={v => set('reportsTo', v)} placeholder="Select..." options={managerOpts} clearable />
                   <FieldError msg={errors.reportsTo} />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* RIGHT column */}
-          <div>
+          {/* RIGHT: Address + Contact Details */}
+          <div style={{ minWidth: 0 }}>
+            <SectionHead title="Address" />
+            <div style={body}>
+              {/* Same as office */}
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.sameAsOffice}
+                  onChange={e => {
+                    set('sameAsOffice', e.target.checked);
+                    // No office chosen yet: say so straight away rather than doing nothing.
+                    if (e.target.checked && !form.officeLocation) {
+                      setErrors(prev => ({ ...prev, officeLocation: fv.required('Office Location') }));
+                    }
+                  }}
+                  style={{ accentColor: '#0B5AA0', width: 18, height: 18 }} />
+                <span style={{ fontSize: 14, color: '#111827' }}>Same as Office Location</span>
+              </label>
 
-            {/* Address */}
-            <div style={card}>
-              <SectionHeader title="Address" />
-              <div style={cardBody}>
-
-                {/* Same as office */}
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={form.sameAsOffice}
-                    onChange={e => {
-                      set('sameAsOffice', e.target.checked);
-                      // No office chosen yet: say so straight away rather than doing nothing.
-                      if (e.target.checked && !form.officeLocation) {
-                        setErrors(prev => ({ ...prev, officeLocation: fv.required('Office Location') }));
-                      }
-                    }}
-                    style={{ accentColor: '#0B5AA0', width: 14, height: 14 }} />
-                  <span style={{ fontSize: 13, color: '#374151' }}>Same as Office Location</span>
-                </label>
-
-                <AddressFields
-                  value={addressValue}
-                  onChange={setAddress}
-                  countryOptions={countryOpts}
-                  stateOptions={stateOpts}
-                  disabled={addrDisabled}
-                  countyRequired={false}
-                  coordinatesReadOnly={false}
-                  errors={errors}
-                  stateLabel={fv.stateLabel(countryName(form.country))}
-                  zipLabel={fv.zipLabel(countryName(form.country))}
-                />
-              </div>
+              <AddressFields
+                value={addressValue}
+                onChange={setAddress}
+                countryOptions={countryOpts}
+                stateOptions={stateOpts}
+                disabled={addrDisabled}
+                countyRequired={false}
+                coordinatesReadOnly={false}
+                errors={errors}
+                stateLabel={fv.stateLabel(countryName(form.country))}
+                zipLabel={fv.zipLabel(countryName(form.country))}
+              />
             </div>
 
-            {/* Contact Details */}
-            <div style={card}>
-              <SectionHeader title="Contact Details" />
-              <div style={cardBody}>
-
+            <div style={{ borderTop: '1px solid #e5e7eb' }}>
+              <SectionHead title="Contact Details" />
+              <div style={body}>
                 <div style={row2}>
                   <div>
                     <Label required>Telephone Number</Label>
-                    <div style={{ display: 'flex' }}>
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 4,
-                        padding: '7px 8px', border: '1px solid #d1d5db', borderRight: 'none',
-                        borderRadius: '4px 0 0 4px', background: '#f9fafb', flexShrink: 0,
-                      }}>
-                        <span style={{ fontSize: 16, lineHeight: 1 }}>🇺🇸</span>
-                        <span style={{ color: '#9ca3af', fontSize: 11 }}>·</span>
-                      </div>
-                      <input value={form.telephone} onChange={e => set('telephone', fv.formatPhone(e.target.value))}
-                        placeholder="(###) ###-####" maxLength={14}
-                        style={{ ...fieldStyle('telephone'), borderRadius: '0 4px 4px 0', flex: 1, width: 'auto' }} />
-                    </div>
+                    <PhoneInput value={form.telephone} onChange={v => set('telephone', v)} hasError={Boolean(errors.telephone)} placeholder="(###) ###-####" />
                     <FieldError msg={errors.telephone} />
                   </div>
                   <div>
@@ -589,22 +582,10 @@ export default function UserForm() {
                   </div>
                 </div>
 
-                <div style={row2}>
+                <div style={{ ...row2, marginBottom: 0 }}>
                   <div>
                     <Label>Alternative Telephone Number</Label>
-                    <div style={{ display: 'flex' }}>
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 4,
-                        padding: '7px 8px', border: '1px solid #d1d5db', borderRight: 'none',
-                        borderRadius: '4px 0 0 4px', background: '#f9fafb', flexShrink: 0,
-                      }}>
-                        <span style={{ fontSize: 16, lineHeight: 1 }}>🇺🇸</span>
-                        <span style={{ color: '#9ca3af', fontSize: 11 }}>·</span>
-                      </div>
-                      <input value={form.altTelephone} onChange={e => set('altTelephone', fv.formatPhone(e.target.value))}
-                        placeholder="(###) ###-####" maxLength={14}
-                        style={{ ...fieldStyle('altTelephone'), borderRadius: '0 4px 4px 0', flex: 1, width: 'auto' }} />
-                    </div>
+                    <PhoneInput value={form.altTelephone} onChange={v => set('altTelephone', v)} hasError={Boolean(errors.altTelephone)} placeholder="(###) ###-####" />
                     <FieldError msg={errors.altTelephone} />
                   </div>
                   <div>
@@ -619,12 +600,12 @@ export default function UserForm() {
         </div>
 
         {/* User Rights */}
-        <div style={{ ...card, marginBottom: 0 }}>
+        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 6, boxShadow: '0 1px 3px rgba(15,23,42,0.06)' }}>
           {/* UM-11: search on the header row, info tooltip, helper text below. */}
-          <div style={{ padding: '12px 20px', borderBottom: '1px solid #e5e7eb' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '18px 20px 12px' }}>
+            <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>User – Rights</span>
+                <span style={{ fontSize: 19, fontWeight: 700, color: '#111827' }}>User - Rights</span>
                 <InfoTooltip text={RIGHTS_TOOLTIP} />
                 {permissionsFromGroup && (
                   <span style={{ fontSize: 11, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 999, padding: '3px 10px', marginLeft: 6 }}>
@@ -632,19 +613,20 @@ export default function UserForm() {
                   </span>
                 )}
               </div>
-              <div style={{ position: 'relative', width: 300, maxWidth: '100%' }}>
-                <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: 14 }}>⌕</span>
-                <input type="search" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
-                  placeholder="Enter module or feature name" aria-label="Search rights"
-                  style={{ ...inputStyle, paddingLeft: 28 }} />
+              <div style={{ fontSize: 13, color: '#111827', marginTop: 4 }}>
+                You can grant access to the system module and their sub-module for the user
               </div>
             </div>
-            <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
-              You can grant access to the system module and their sub-module for the user
+            <div style={{ position: 'relative', width: 450, maxWidth: '100%' }}>
+              <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#4b5563', display: 'flex' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ display: 'block' }} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg></span>
+              <input type="search" value={rightsSearch} onChange={e => setRightsSearch(e.target.value)}
+                placeholder="Enter module or feature name" aria-label="Search rights"
+                style={{ ...inputStyle, paddingLeft: 36, background: '#fff', borderColor: '#9aa3ad' }} />
             </div>
           </div>
-          <div style={{ padding: 20 }}>
+          <div style={{ padding: '6px 20px 22px' }}>
             <PermissionsGrid
+              legacy
               modules={modules}
               permissions={permissions}
               onChange={setPermissions}
@@ -655,12 +637,19 @@ export default function UserForm() {
         </div>
       </form>
 
+      {showTop && (
+        <button type="button" className="vu-top" onClick={() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} aria-label="Back to top">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 11 6-6 6 6M6 18l6-6 6 6" /></svg>
+          <span>Top</span>
+        </button>
+      )}
+
       {/* Footer actions */}
-      <div style={{ background: '#fff', borderTop: '1px solid #e5e7eb', padding: '12px 20px', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-        <button type="button" onClick={() => navigate('/users')} className="btn-secondary" style={{ fontSize: 13, padding: '8px 20px' }}>
+      <div style={{ background: '#fff', borderTop: '1px solid #e5e7eb', padding: '12px 20px', display: 'flex', justifyContent: 'flex-end', gap: 12, position: 'sticky', bottom: 0, zIndex: 5 }}>
+        <button type="button" onClick={() => navigate('/users')} className="btn-secondary" style={{ fontSize: 14, height: 38, minWidth: 120, padding: '0 20px' }}>
           Cancel
         </button>
-        <button type="submit" form="user-form" disabled={saving} className="btn-primary" style={{ fontSize: 13, padding: '8px 20px' }}>
+        <button type="submit" form="user-form" disabled={saving} className="btn-primary" style={{ fontSize: 14, height: 38, minWidth: 120, padding: '0 20px' }}>
           {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Save'}
         </button>
       </div>

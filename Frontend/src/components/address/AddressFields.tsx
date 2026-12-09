@@ -127,7 +127,7 @@ export function AddressFields({
       <div className="fc"><label className="fl"><span className="req">*</span> Address Line 1</label>
         <input className={`fi${errors.addressLine1 ? ' fi--err' : ''}${entryDisabled ? ' fi--disabled' : ''}`} value={value.addressLine1} onChange={event => changeText('addressLine1', event.target.value)} disabled={entryDisabled} maxLength={limits.addressLine1} />
         <ErrorText message={errors.addressLine1} /></div>
-      <div className="fc"><label className="fl">Address Line 2 <span className="fi-info">ⓘ</span></label>
+      <div className="fc"><label className="fl">Address Line 2 <span className="fi-info" tabIndex={0} data-tip="Address Line 2 can store additional information including: PO Box, Suite/Apartment Number, Community Name, etc.">ⓘ</span></label>
         <input className={`fi${errors.addressLine2 ? ' fi--err' : ''}${entryDisabled ? ' fi--disabled' : ''}`} value={value.addressLine2} onChange={event => changeText('addressLine2', event.target.value)} disabled={entryDisabled} maxLength={limits.addressLine2} />
         <ErrorText message={errors.addressLine2} /></div>
     </div>

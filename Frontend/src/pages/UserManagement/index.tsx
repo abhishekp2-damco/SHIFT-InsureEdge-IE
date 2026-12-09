@@ -27,7 +27,7 @@ const ALL_COLS: ColDef[] = [
   { key: 'contact',  label: 'Contact Number',    locked: false, width: 130 },
   { key: 'email',    label: 'Email Id',          locked: false, width: 200 },
   { key: 'office',   label: 'Office Location',   locked: false, width: 160 },
-  { key: 'address',  label: 'Address',           locked: false },
+  { key: 'address',  label: 'Address',           locked: false, width: 260 },
   { key: 'status',   label: 'Status',            locked: true,  width: 110, sortable: true },
 ];
 
@@ -62,7 +62,7 @@ function ColumnsIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 6h10M8 12h10M8 18h10" /><path d="M5 6h.01M5 12h.01M5 18h.01" /></svg>;
 }
 function FilterIcon({ active }: { active: boolean }) {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={active ? '#0B5AA0' : '#9ca3af'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16l-6 7v5l-4 2v-7L4 5z" /></svg>;
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 5h17L14.5 12v7.5h-5V12z" fill={active ? 'currentColor' : 'none'} /></svg>;
 }
 function EyeIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>;
@@ -210,11 +210,6 @@ export default function UserManagementPage() {
 
   const renderedCols = colOrder.map(k => ALL_COLS.find(c => c.key === k)!).filter(c => visibleCols.has(c.key));
 
-  const SortCaret = ({ col }: { col: string }) => {
-    if (sortBy !== col) return null;
-    return <span style={{ marginLeft: 4, fontSize: 10, color: '#0B5AA0' }}>{sortDir === 'asc' ? '^' : 'v'}</span>;
-  };
-
   return (
     <div style={{ padding: 16, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, minHeight: 'calc(100vh - 88px)', boxShadow: '0 1px 3px rgba(15,23,42,0.10)' }}>
       {/* Title */}
@@ -226,16 +221,16 @@ export default function UserManagementPage() {
       <StatCards total={kpi.totalUsers} activeCount={kpi.active} inactiveCount={kpi.inactive} />
 
       {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 -16px 6px', padding: '16px', borderTop: '1px solid #dde1e7', borderBottom: '1px solid #dde1e7' }}>
         <div style={{ position: 'relative', width: 290 }}>
-          <span style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none', lineHeight: 1 }}>
+          <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#6b7a90', pointerEvents: 'none', lineHeight: 1 }}>
             <SearchSmallIcon />
           </span>
-          <input type="search"
+          <input type="search" className="um-search"
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Search by Keyword"
-            style={{ paddingLeft: 36, fontSize: 13, width: 290, height: 34, borderRadius: 3, borderColor: '#aeb7c2' }}
+            style={{ paddingLeft: 38, fontSize: 14, width: 290, height: 40 }}
           />
         </div>
 
@@ -293,8 +288,8 @@ export default function UserManagementPage() {
                     key={col.key}
                     {...headerProps(col.key)}
                     style={{
-                      padding: '10px 12px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb',
-                      fontWeight: 600, fontSize: 12, color: '#374151', whiteSpace: 'nowrap',
+                      padding: '4px 4px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb',
+                      fontWeight: 600, fontSize: 13, color: '#111827', whiteSpace: 'nowrap',
                       width: col.width, cursor: col.sortable ? 'pointer' : 'grab',
                       userSelect: 'none', opacity: draggingCol === col.key ? 0.5 : 1,
                     }}
@@ -304,9 +299,8 @@ export default function UserManagementPage() {
                       else if (col.key === 'status') handleSort('status');
                     }}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <span className="um-th-inner" title={col.label}>
                       {col.label}
-                      {col.sortable && <SortCaret col={col.key === 'userName' ? 'first_name' : col.key === 'userId' ? 'user_code' : 'status'} />}
                       {/* Filter icon */}
                       <span
                         onClick={e => {
@@ -319,12 +313,8 @@ export default function UserManagementPage() {
                             setOpenFilterCol(col.key);
                           }
                         }}
-                        style={{
-                          marginLeft: 4, cursor: 'pointer',
-                          color: hasFilter(col.key) ? '#0B5AA0' : '#9ca3af',
-                          display: 'inline-flex', alignItems: 'center',
-                        }}
-                        title="Filter"
+                        className={`um-filter-btn${hasFilter(col.key) || openFilterCol === col.key ? ' um-filter-btn--on' : ''}`}
+                        
                       >
                         <FilterIcon active={hasFilter(col.key)} />
                       </span>

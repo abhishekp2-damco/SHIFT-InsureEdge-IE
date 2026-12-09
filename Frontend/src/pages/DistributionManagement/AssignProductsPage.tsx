@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
+import WizardShell from './WizardShell';
 import { distributionApi as api } from '../../api/distribution';
 import { SEEDED_SPECIALTY_PRODUCTS, SPECIALTY_INSURANCE_TYPE } from './ProductReferenceData';
 import { useSessionState } from '../../hooks/useSessionState';
@@ -787,33 +788,13 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
 
   return (
     <>
-      {/* Wizard bar */}
-      <div className="rgt-wiz-bar" style={{ padding: '20px 28px 0' }}>
-        {WIZARD_STEPS.map((step, i) => (
-          <React.Fragment key={step.n}>
-            {i > 0 && <div className={`rgt-wiz-connector${step.n <= 3 ? ' rgt-wiz-connector--done' : ''}`} />}
-            <div className="rgt-wiz-step">
-              <div className={`rgt-wiz-circle${step.n < 3 ? ' rgt-wiz-circle--done' : step.n === 3 ? ' rgt-wiz-circle--active' : ''}`}>
-                {step.n < 3 ? '✓' : step.n}
-              </div>
-              <div className={`rgt-wiz-lbl${step.n === 3 ? ' rgt-wiz-lbl--active' : ''}`}>
-                <span>{step.l1}</span><span>{step.l2}</span>
-              </div>
-            </div>
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* Page heading */}
-      <div className="ap-heading">
-        <h1 className="ap-title">Add Intermediary / Pragya Jha</h1>
-        <p className="ap-breadcrumb">
-          <span className="ap-breadcrumb__link">Distribution Management</span>
-          {' / '}
-          <span className="ap-breadcrumb__cur">Add Intermediary</span>
-        </p>
-      </div>
-
+    <WizardShell activeStep={3} onBack={onBack} footer={<>
+      <button type="button" className="btn-secondary" onClick={onBack}>‹ Previous</button>
+      <button type="button" className="btn-primary" onClick={() => {
+        try { sessionStorage.setItem('shift_step3', JSON.stringify(rows)); } catch { /* ignore */ }
+        onNext();
+      }}>Save &amp; Next ›</button>
+    </>}>
       {/* Content card: sidebar + panel */}
       <div className="ap-content">
         {/* Client companies sidebar */}
@@ -851,7 +832,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
             </div>
             <div className="ap-panel__actions">
               <div className="ap-search-wrap">
-                <span className="ap-search-icon">🔍</span>
+                <span className="ap-search-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></span>
                 <input type="search" className="ap-search" placeholder="Search by Keyword"
                   value={keyword} onChange={e => setKeyword(e.target.value)} />
               </div>
@@ -883,7 +864,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
                           }
                           {col.filterable && (
                             <button className={`ap-filter-btn${isFiltered ? ' ap-filter-btn--active' : ''}`}
-                              title="Filter" onClick={e => openFilter(col.key, e)}>⊽</button>
+                              title="Filter" onClick={e => openFilter(col.key, e)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5L3 4z" /></svg></button>
                           )}
                         </div>
                       </th>
@@ -891,7 +872,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
                   })}
                   <th className="ap-th ap-th--trail">
                     <button className={`ap-filter-btn${!!appliedFilters['states_trail'] ? ' ap-filter-btn--active' : ''}`}
-                      title="Filter" onClick={e => openFilter('states', e)}>⊽</button>
+                      title="Filter" onClick={e => openFilter('states', e)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5L3 4z" /></svg></button>
                   </th>
                 </tr>
               </thead>
@@ -919,14 +900,7 @@ export default function AssignProductsPage({ onBack, onNext }: { onBack: () => v
         </div>
       </div>
 
-      {/* Fixed footer */}
-      <div className="rgt-footer">
-        <button type="button" className="btn btn--outline" onClick={onBack}>‹ Previous</button>
-        <button type="button" className="btn btn--primary" onClick={() => {
-          try { sessionStorage.setItem('shift_step3', JSON.stringify(rows)); } catch { /* ignore */ }
-          onNext();
-        }}>Save &amp; Next ›</button>
-      </div>
+    </WizardShell>
 
       {(modalMode === 'add' || modalMode === 'edit') && (
         <ProductModal initial={modalMode === 'edit' ? getEditInitial() : null}

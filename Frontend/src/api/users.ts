@@ -165,6 +165,9 @@ export const usersApi = {
   update: async (id: number, data: CreateUserRequest) =>
     api.put<{ success: boolean }>(`/users/${id}`, await prepareUserRequest(data)).then(r => r.data),
 
+  resetPassword: (id: number) =>
+    api.post<{ success: boolean }>(`/users/${id}/reset-password`).then(r => r.data),
+
   updateStatus: (id: number, status: 'Active' | 'Inactive') =>
     api.patch<{ success: boolean }>(`/users/${id}/status`, { status }).then(r => r.data),
 };

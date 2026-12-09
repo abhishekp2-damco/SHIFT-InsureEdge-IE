@@ -35,13 +35,15 @@ interface ColDef { key: ColKey; label: string; locked?: boolean; width?: number;
 const ALL_COLS: ColDef[] = [
   { key: 'groupName',    label: 'Group Name',        locked: true,  width: 180, sortable: true },
   { key: 'groupCode',    label: 'Group ID',           locked: false, width: 100, sortable: true },
-  { key: 'memberCount',  label: 'Group Member',       locked: false, width: 110, sortable: true },
+  { key: 'memberCount',  label: 'Group Member',       locked: true,  width: 110, sortable: true },
   { key: 'createdByName',label: 'Created By',         locked: false, width: 170, sortable: true },
   { key: 'groupEmailId', label: 'Group Email ID',     locked: false, width: 180, sortable: false },
   { key: 'createdOn',    label: 'Created On',         locked: false, width: 110, sortable: true },
   { key: 'groupDesc',    label: 'Group Description',  locked: false, sortable: false },
   { key: 'status',       label: 'Status',             locked: true,  width: 110, sortable: true },
 ];
+// Order of the Modify Columns Display list (legacy).
+const PANEL_ORDER: ColKey[] = ['groupName', 'groupCode', 'memberCount', 'createdByName', 'createdOn', 'groupDesc', 'groupEmailId', 'status'];
 const COL_BY_KEY = Object.fromEntries(ALL_COLS.map(c => [c.key, c])) as Record<ColKey, ColDef>;
 
 // Text a column filter matches against — what the cell shows.
@@ -71,7 +73,7 @@ function ColumnsIcon() {
 }
 
 function FilterIcon({ active }: { active: boolean }) {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={active ? '#0B5AA0' : '#4b5563'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16l-6 7v5l-4 2v-7L4 5z" /></svg>;
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 5h17L14.5 12v7.5h-5V12z" fill={active ? 'currentColor' : 'none'} /></svg>;
 }
 
 function CaretDownIcon() {
@@ -125,31 +127,27 @@ function ModifyColumnsPanel({
       top: anchorRect.bottom + 4,
       left: anchorRect.left,
       zIndex: 9999,
-      background: '#fff', border: '1px solid #d1d5db', borderRadius: 8,
-      boxShadow: '0 8px 24px rgba(0,0,0,0.14)', width: 280,
+      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 4, padding: '14px 16px 16px', textAlign: 'left',
+      boxShadow: '0 6px 18px rgba(15,23,42,0.18)', width: 330,
     }}>
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid #e5e7eb', fontWeight: 700, fontSize: 14, color: '#111827' }}>
+      <div style={{ fontWeight: 600, fontSize: 15, color: '#111827', marginBottom: 12 }}>
         Modify Columns Display
       </div>
-      <div style={{ padding: '8px 0' }}>
-        {ALL_COLS.map(col => {
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {/* Action is always shown, as in legacy */}
+        <label className="mc-row mc-row--locked">
+          <input type="checkbox" className="gl-chk" checked disabled readOnly />
+          <span>Action</span>
+        </label>
+        {PANEL_ORDER.map(key => {
+          const col = COL_BY_KEY[key];
           const checked = visibleCols.has(col.key);
-          const locked = col.locked;
+          const locked = Boolean(col.locked);
           return (
-            <label key={col.key} style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              padding: '8px 16px', cursor: locked ? 'default' : 'pointer',
-              background: checked ? '#eff6ff' : 'transparent',
-              opacity: locked ? 0.7 : 1,
-            }}>
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={locked}
-                onChange={() => !locked && onToggle(col.key)}
-                style={{ width: 15, height: 15, accentColor: '#0B5AA0' }}
-              />
-              <span style={{ fontSize: 13, color: '#374151' }}>{col.label}</span>
+            <label key={col.key} className={`mc-row${locked ? ' mc-row--locked' : ''}`}>
+              <input type="checkbox" className="gl-chk" checked={checked || locked} disabled={locked}
+                onChange={() => !locked && onToggle(col.key)} />
+              <span>{col.label}</span>
             </label>
           );
         })}
@@ -228,7 +226,8 @@ export default function GroupListPage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<ColKey>('groupCode');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [sortTouched, setSortTouched] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -295,6 +294,7 @@ export default function GroupListPage() {
 
 
   const handleSort = (field: ColKey) => {
+    setSortTouched(true);
     if (sortBy === field) setSortOrder(o => o === 'asc' ? 'desc' : 'asc');
     else { setSortBy(field); setSortOrder('asc'); }
     setPage(1);
@@ -333,8 +333,8 @@ export default function GroupListPage() {
   const hasFilter = (key: ColKey) => !!filters[key];
 
   const SortIcon = ({ field }: { field: ColKey }) =>
-    sortBy === field
-      ? <span style={{ marginLeft: 4, fontSize: 10, color: '#0B5AA0' }}>{sortOrder === 'asc' ? '^' : 'v'}</span>
+    sortTouched && sortBy === field
+      ? <span style={{ marginLeft: 4, fontSize: 9, color: '#0B5AA0' }}>{sortOrder === 'asc' ? '\u25B2' : '\u25BC'}</span>
       : null;
 
   return (
@@ -351,19 +351,20 @@ export default function GroupListPage() {
 
       {/* Toolbar */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22,
+        display: 'flex', alignItems: 'center', gap: 12, margin: '0 -16px 6px', padding: '16px',
+        borderTop: '1px solid #dde1e7', borderBottom: '1px solid #dde1e7',
       }}>
         {/* Search */}
         <div style={{ position: 'relative', width: 290 }}>
           <span style={{
-            position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)',
-            color: '#9ca3af', fontSize: 14, pointerEvents: 'none', lineHeight: 1,
+            position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)',
+            color: '#6b7a90', pointerEvents: 'none', lineHeight: 1,
           }}><SearchSmallIcon /></span>
-          <input type="search"
+          <input type="search" className="um-search"
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Search by Keyword"
-            style={{ paddingLeft: 36, fontSize: 13, width: 290, height: 34, borderRadius: 3, borderColor: '#aeb7c2' }}
+            style={{ paddingLeft: 38, fontSize: 14, width: 290, height: 40 }}
           />
         </div>
 
@@ -372,14 +373,13 @@ export default function GroupListPage() {
         {/* Download split button */}
         {perms.download && (
           <div ref={exportMenuRef} style={{ position: 'relative' }}>
-            <div style={{ display: 'flex', border: '1px solid #d1d5db', borderRadius: 6, overflow: 'hidden' }}>
-              <button className="btn-secondary" style={{ border: 'none', borderRadius: 0, padding: '7px 14px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 5 }}
+            <div className="gl-split">
+              <button className="gl-btn gl-btn--bare"
                 onClick={() => handleExport('CSV', false)} disabled={exporting}>
-                <DownloadIcon />
                 Download
               </button>
-              <button className="btn-secondary" style={{ border: 'none', borderLeft: '1px solid #d1d5db', borderRadius: 0, padding: '7px 8px', fontSize: 11 }}
-                onClick={() => setExportOpen(o => !o)} disabled={exporting}><CaretDownIcon /></button>
+              <button className="gl-btn gl-btn--bare gl-split__caret"
+                onClick={() => setExportOpen(o => !o)} disabled={exporting} aria-label="Download options"><CaretDownIcon /></button>
             </div>
             {exportOpen && (
               <div style={{
@@ -403,8 +403,7 @@ export default function GroupListPage() {
 
         {/* Import Group */}
         {perms.upload && (
-          <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '7px 14px' }}
-            onClick={() => setImportOpen(true)}>
+          <button className="gl-btn" onClick={() => setImportOpen(true)}>
             <UploadIcon />
             Import Group
           </button>
@@ -412,9 +411,8 @@ export default function GroupListPage() {
 
         {/* Add User Group */}
         {perms.add && (
-          <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '7px 16px', whiteSpace: 'nowrap' }}
-            onClick={() => navigate('/groups/new')}>
-            + Add User Group
+          <button className="gl-btn gl-btn--primary" onClick={() => navigate('/groups/new')}>
+            <span style={{ fontSize: 20, lineHeight: 1, marginTop: -2 }}>+</span> Add User Group
           </button>
         )}
       </div>
@@ -424,12 +422,12 @@ export default function GroupListPage() {
         background: '#fff', borderRadius: 0,
       }}>
         <div style={{ overflowX: 'auto', overflowY: 'visible' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <table className="gl-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
             <thead>
               <tr style={{ background: '#fff' }}>
 
                 {/* Modify columns icon */}
-                <th style={{ width: 42, padding: '10px 10px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb' }}>
+                <th style={{ width: 52, padding: '10px 10px', borderBottom: '1px solid #e5e7eb' }}>
                   <div ref={modifyColsRef} style={{ display: 'inline-block' }}>
                     <button
                       onClick={e => {
@@ -440,7 +438,7 @@ export default function GroupListPage() {
                       title="Modify Columns"
                       style={{
                         background: 'none', border: 'none', cursor: 'pointer',
-                        padding: 4, color: '#6b7280', fontSize: 16, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                        padding: 4, color: '#111827', fontSize: 16, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                         borderRadius: 4,
                       }}
                     ><ColumnsIcon /></button>
@@ -456,15 +454,14 @@ export default function GroupListPage() {
                 </th>
 
                 {/* Checkbox */}
-                <th style={{ width: 38, padding: '10px 8px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb', textAlign: 'center' }}>
-                  <input type="checkbox"
+                <th style={{ width: 50, padding: '10px 8px', borderBottom: '1px solid #e5e7eb', textAlign: 'center' }}>
+                  <input type="checkbox" className="gl-chk"
                     checked={filtered.length > 0 && selectedIds.length === filtered.length}
-                    onChange={toggleAll}
-                    style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#0B5AA0' }} />
+                    onChange={toggleAll} />
                 </th>
 
                 {/* Action */}
-                <th style={{ width: 70, padding: '10px 12px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb', fontWeight: 600, fontSize: 12, color: '#374151' }}>
+                <th style={{ width: 90, padding: '10px 12px', borderBottom: '1px solid #e5e7eb', fontWeight: 500, fontSize: 15, color: '#111827' }}>
                   Action
                 </th>
 
@@ -474,16 +471,16 @@ export default function GroupListPage() {
                     key={col.key}
                     {...headerProps(col.key)}
                     style={{
-                      padding: '10px 12px', borderBottom: '2px solid #e5e7eb', borderRight: '1px solid #e5e7eb',
-                      fontWeight: 600, fontSize: 12, color: '#374151', whiteSpace: 'nowrap',
+                      padding: '4px 4px', borderBottom: '1px solid #e5e7eb',
+                      background: filtered.length > 0 && selectedIds.length === filtered.length ? '#dfe8f3' : undefined,
+                      fontWeight: 500, fontSize: 15, color: sortTouched && sortBy === col.key ? '#0B5AA0' : '#111827', whiteSpace: 'nowrap',
                       width: col.width, cursor: col.sortable ? 'pointer' : 'grab',
                       userSelect: 'none', opacity: dragCol === col.key ? 0.5 : 1,
                     }}
                     onClick={() => col.sortable && handleSort(col.key)}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                      {col.label}
-                      {col.sortable && <SortIcon field={col.key} />}
+                    <span className="um-th-inner gl-th-inner" title={col.label}>
+                      <span>{col.label}{col.sortable && <SortIcon field={col.key} />}</span>
                       {/* Filter icon */}
                       <span
                         onClick={e => {
@@ -496,12 +493,7 @@ export default function GroupListPage() {
                             setOpenFilterCol(col.key);
                           }
                         }}
-                        style={{
-                          marginLeft: 4, cursor: 'pointer', fontSize: 12,
-                          color: hasFilter(col.key) ? '#0B5AA0' : '#9ca3af',
-                          display: 'inline-flex', alignItems: 'center',
-                        }}
-                        title="Filter"
+                        className={`um-filter-btn${hasFilter(col.key) || openFilterCol === col.key ? ' um-filter-btn--on' : ''}`}
                       >
                         <FilterIcon active={hasFilter(col.key)} />
                       </span>
@@ -535,36 +527,35 @@ export default function GroupListPage() {
                 <tr
                   key={row.id}
                   style={{
-                    borderBottom: '1px solid #f3f4f6',
-                    background: selectedIds.includes(row.id) ? '#eff6ff' : idx % 2 === 1 ? '#fafafa' : '#fff',
+                    borderBottom: '1px solid #e9ecf0',
+                    background: '#fff',
                   }}
                 >
                   {/* Row number */}
-                  <td style={{ padding: '10px 10px', textAlign: 'center', color: '#9ca3af', fontSize: 12, borderRight: '1px solid #f3f4f6' }}>
+                  <td style={{ padding: '14px 10px', textAlign: 'center', color: '#111827', fontSize: 15 }}>
                     {(page - 1) * pageSize + idx + 1}
                   </td>
                   {/* Checkbox */}
-                  <td style={{ padding: '10px 8px', textAlign: 'center', borderRight: '1px solid #f3f4f6' }}>
-                    <input type="checkbox" checked={selectedIds.includes(row.id)} onChange={() => toggleSelect(row.id)}
-                      style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#0B5AA0' }} />
+                  <td style={{ padding: '14px 8px', textAlign: 'center' }}>
+                    <input type="checkbox" className="gl-chk" checked={selectedIds.includes(row.id)} onChange={() => toggleSelect(row.id)} />
                   </td>
                   {/* Action */}
-                  <td style={{ padding: '10px 12px', textAlign: 'center', borderRight: '1px solid #f3f4f6' }}>
+                  <td style={{ padding: '14px 12px', textAlign: 'center', background: selectedIds.includes(row.id) ? '#f1f1f1' : undefined }}>
                     <button
                       onClick={() => navigate(`/groups/${row.id}`)}
                       title="View"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#111827', padding: 4 }}
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
                       </svg>
                     </button>
                   </td>
                   {/* Dynamic cells */}
                   {renderedCols.map(col => (
-                    <td key={col.key} style={{ padding: '10px 12px', borderRight: '1px solid #f3f4f6', maxWidth: col.key === 'groupDesc' ? 200 : undefined }}>
+                    <td key={col.key} style={{ padding: '14px 12px', textAlign: 'center', fontSize: 15, background: selectedIds.includes(row.id) ? '#f1f1f1' : undefined, maxWidth: col.key === 'groupDesc' ? 200 : undefined }}>
                       {col.key === 'groupName' ? (
-                        <span style={{ color: '#0B5AA0', fontWeight: 500, cursor: 'pointer' }}
+                        <span style={{ color: '#111827', cursor: 'pointer' }}
                           onClick={() => navigate(`/groups/${row.id}`)}>
                           {row.groupName}
                         </span>
@@ -572,15 +563,15 @@ export default function GroupListPage() {
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           <span className="grid-avatar" style={{
                             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                            width: 24, height: 24, borderRadius: '50%', background: '#dbeafe',
-                            color: '#1d4ed8', fontSize: 10, fontWeight: 700, flexShrink: 0,
+                            width: 32, height: 32, borderRadius: '50%', background: '#e3f1fb',
+                            color: '#0B5AA0', fontSize: 12, fontWeight: 600, flexShrink: 0,
                           }}>
                             {(row.createdByName ?? '').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U'}
                           </span>
                           {row.createdByName}
                         </span>
                       ) : col.key === 'createdOn' ? (
-                        <span style={{ color: '#374151', whiteSpace: 'nowrap' }}>
+                        <span style={{ color: '#111827', whiteSpace: 'nowrap' }}>
                           {row.createdOn ? format(parseISO(row.createdOn), 'MM-dd-yyyy') : '-'}
                         </span>
                       ) : col.key === 'status' ? (
@@ -588,11 +579,11 @@ export default function GroupListPage() {
                           <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#008c55' }} />{row.status}
                         </span>
                       ) : col.key === 'groupDesc' ? (
-                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200, color: '#6b7280' }}>
+                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200, margin: '0 auto', color: '#111827' }}>
                           {row.groupDesc || '-'}
                         </span>
                       ) : (
-                        <span style={{ color: '#374151' }}>
+                        <span style={{ color: '#111827' }}>
                           {(row[col.key as keyof GroupListDto] ?? '-') as string}
                         </span>
                       )}

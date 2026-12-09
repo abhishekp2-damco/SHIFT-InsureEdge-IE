@@ -552,10 +552,15 @@ function DetailsTab({ record, onRecordChange }: {
             <div className="vi-card__hdr">
               <span className="vi-card__title">Primary Information</span>
               <div className="vi-card__hdr-actions">
-                {!editPrimary && (
+                {!editPrimary ? (
                   <button className="vi-icon-btn" title="Edit" onClick={() => { setPrimForm({ ...primFormRef.current }); setEditPrimary(true); }}>
                     <PencilIcon />
                   </button>
+                ) : (
+                  <>
+                    <button className="vi-btn-cancel" onClick={cancelPrimary}>Cancel</button>
+                    <button className="vi-btn-save"   onClick={savePrimary}>Save</button>
+                  </>
                 )}
               </div>
             </div>
@@ -631,11 +636,9 @@ function DetailsTab({ record, onRecordChange }: {
                 </>
               ) : (
                 <>
-                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 14px', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: '#166534' }}>
-                      Intermediary ID - {String(record.id).padStart(5, '0')}
-                    </span>
-                    <span style={{ fontSize: 11, color: '#6b7280' }}>Auto Generated</span>
+                  <div className="vi-id-banner">
+                    <span>Intermediary ID -{String(record.id).padStart(5, '0')}</span>
+                    <small>Auto Generated</small>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 16 }}>
                     <div className="vi-field">
@@ -661,17 +664,7 @@ function DetailsTab({ record, onRecordChange }: {
                     </div>
                   </div>
 
-                  <div style={{ marginBottom: 14 }}>
-                    <span className="vi-label" style={{ display: 'block', marginBottom: 6 }}>Upload Logo</span>
-                    <div style={{ border: '2px dashed #d1d5db', borderRadius: 6, padding: '16px', textAlign: 'center', background: '#fafafa' }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Drag and Drop File Here or Select a File</div>
-                      <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 10 }}>Supported formats are PNG, JPEG &amp; GIF. File size: 10 KB-10 MB</div>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #d1d5db', borderRadius: 4, padding: '6px 14px', fontSize: 12, fontWeight: 500, cursor: 'pointer', color: '#374151' }}>
-                        📎 Browse File
-                        <input type="file" accept="image/png,image/jpeg,image/gif" style={{ display: 'none' }} onChange={() => {}} />
-                      </label>
-                    </div>
-                  </div>
+                  <LogoDropzone label="Upload Logo" />
 
                   <div className="vi-field-grid">
                     <div className="vi-field">
@@ -741,11 +734,6 @@ function DetailsTab({ record, onRecordChange }: {
                       <input className="vi-input" value={primForm.commEmail || ''} onChange={e => fp('commEmail')(e.target.value)} />
                     </div>
                   </div>
-
-                  <div className="vi-edit-actions">
-                    <button className="vi-btn-cancel" onClick={cancelPrimary}>Cancel</button>
-                    <button className="vi-btn-save"   onClick={savePrimary}>Save</button>
-                  </div>
                 </>
               )}
             </div>
@@ -760,10 +748,15 @@ function DetailsTab({ record, onRecordChange }: {
             <div className="vi-card__hdr">
               <span className="vi-card__title">Home Office / Legal Address</span>
               <div className="vi-card__hdr-actions">
-                {!editAddr && (
+                {!editAddr ? (
                   <button className="vi-icon-btn" title="Edit" onClick={() => { setAddrForm({ ...addrFormRef.current }); setAddrErrors({}); setEditAddr(true); }}>
                     <PencilIcon />
                   </button>
+                ) : (
+                  <>
+                    <button className="vi-btn-cancel" onClick={cancelAddr}>Cancel</button>
+                    <button className="vi-btn-save"   onClick={saveAddr}>Save</button>
+                  </>
                 )}
               </div>
             </div>
@@ -859,10 +852,6 @@ function DetailsTab({ record, onRecordChange }: {
                     <input className="vi-input" value={addrForm.longitude || ''} onChange={e => fa('longitude')(e.target.value)} />
                   </div>
                   </>}
-                  <div className="vi-edit-actions" style={{ gridColumn: '1 / -1' }}>
-                    <button className="vi-btn-cancel" onClick={cancelAddr}>Cancel</button>
-                    <button className="vi-btn-save"   onClick={saveAddr}>Save</button>
-                  </div>
                 </div>
               )}
             </div>
@@ -873,10 +862,15 @@ function DetailsTab({ record, onRecordChange }: {
             <div className="vi-card__hdr">
               <span className="vi-card__title">Contact Details</span>
               <div className="vi-card__hdr-actions">
-                {!editContact && (
+                {!editContact ? (
                   <button className="vi-icon-btn" title="Edit" onClick={startEditContacts}>
                     <PencilIcon />
                   </button>
+                ) : (
+                  <>
+                    <button className="vi-btn-cancel" onClick={cancelContacts}>Cancel</button>
+                    <button className="vi-btn-save"   onClick={saveContacts}>Save</button>
+                  </>
                 )}
               </div>
             </div>
@@ -1000,10 +994,6 @@ function DetailsTab({ record, onRecordChange }: {
                       </div>
                     </>
                   )}
-                  <div className="vi-edit-actions">
-                    <button className="vi-btn-cancel" onClick={cancelContacts}>Cancel</button>
-                    <button className="vi-btn-save"   onClick={saveContacts}>Save</button>
-                  </div>
                 </>
               )}
             </div>
@@ -1069,6 +1059,35 @@ function DetailsTab({ record, onRecordChange }: {
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Legacy-style upload area (Intermediary logo / Producer profile picture): dashed box, bold title, two hint lines
+// and a blue outlined Browse File button. The chosen image is previewed in the page only; no upload endpoint exists yet.
+function LogoDropzone({ label }: { label: string }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState('');
+  const pick = (file?: File | null) => {
+    if (file && /^image\/(png|jpe?g|gif)$/.test(file.type)) setUrl(previous => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(file); });
+  };
+  return (
+    <div className="vi-dz">
+      <span className="vi-dz__label">{label}</span>
+      <div className="vi-dz__zone"
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}
+        onClick={() => fileRef.current?.click()}>
+        {url && <img className="vi-dz__preview" src={url} alt="Selected file preview" />}
+        <p className="vi-dz__title">Drag and Drop File Here or Select a File</p>
+        <p className="vi-dz__hint">Supported formats are PNG, JPEG &amp; GIF.</p>
+        <p className="vi-dz__hint">File size : 10 KB-10 MB</p>
+        <button type="button" className="vi-dz__btn" onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></svg>
+          Browse File
+        </button>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
     </div>
   );
@@ -1188,7 +1207,7 @@ function RightsTab({ record, onRecordChange: _onRecordChange }: {
         </div>
         <div className="vi-rights-tools">
           <div className="rgt-search-wrap vi-rights-search">
-            <span className="rgt-search-icon">⌕</span>
+            <span className="rgt-search-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ display: 'block' }} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg></span>
             <input type="search" className={`rgt-search-input${search ? ' has-clear' : ''}`} placeholder="Enter module or feature name"
               value={search} onChange={e => setSearch(e.target.value)} />
             <SearchClear value={search} onClear={() => setSearch('')} />
@@ -1972,17 +1991,39 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
           <div className="vi-producer-section">
             <div className="vi-card__hdr">
               <span className="vi-card__title">Producer Primary Information</span>
-              {!editPrim && (
+              {!editPrim ? (
                 <button className="vi-icon-btn" aria-label="Edit producer information" onClick={e => { e.stopPropagation(); setPrimForm({ ...f }); setPrimErrors({}); setEditPrim(true); }}>
                   <Pencil size={14} strokeWidth={1.4} />
                 </button>
+              ) : (
+                <div className="vi-card__hdr-actions">
+                  <button className="vi-btn-cancel" onClick={() => setEditPrim(false)}>Cancel</button>
+                  <button className="vi-btn-save" onClick={savePrimaryInformation}>Save</button>
+                </div>
               )}
             </div>
-            <div className="vi-prod-profile-row">
-              <div className="vi-producer-portrait">
-                {f.profilePicUrl ? <img src={f.profilePicUrl} alt={`${name} profile`} /> : <UserRound size={64} strokeWidth={0} fill="currentColor" aria-hidden="true" />}
+            {!editPrim ? (
+              <div className="vi-prod-profile-row">
+                <div className="vi-producer-portrait">
+                  {f.profilePicUrl ? <img src={f.profilePicUrl} alt={`${name} profile`} /> : <UserRound size={64} strokeWidth={0} fill="currentColor" aria-hidden="true" />}
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="vi-id-banner">
+                  <span>Producer ID -{producer.code || producer.id}</span>
+                  <small>Auto Generated</small>
+                </div>
+                <div className="vi-status-row">
+                  <span className="vi-status-row__lbl">Status :</span>
+                  <label className="vi-toggle">
+                    <input type="checkbox" checked={!!primForm.status} onChange={e => fp('status')(e.target.checked)} />
+                    <span className="vi-toggle-slider" />
+                  </label>
+                </div>
+                <LogoDropzone label="Upload Producer Profile Picture" />
+              </>
+            )}
 
             {!editPrim ? (
               <div className="vi-field-grid">
@@ -2017,16 +2058,6 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
                 <div className="vi-field"><span className="vi-label">Middle / Initial Name</span><input className="vi-input" value={primForm.middleName || ''} onChange={e => fp('middleName')(e.target.value)} /></div>
                 <div className="vi-field"><span className="vi-label">Last Name</span><input className="vi-input" value={primForm.lastName || ''} onChange={e => fp('lastName')(e.target.value)} /></div>
                 <div className="vi-field"><span className="vi-label">Suffix</span><input className="vi-input" value={primForm.suffix || ''} onChange={e => fp('suffix')(e.target.value)} /></div>
-                <div className="vi-field">
-                  <span className="vi-label">Status</span>
-                  <label className="vi-toggle-wrap">
-                    <label className="vi-toggle">
-                      <input type="checkbox" checked={!!primForm.status} onChange={e => fp('status')(e.target.checked)} />
-                      <span className="vi-toggle-slider" />
-                    </label>
-                    <span className="vi-toggle-label">{primForm.status ? 'Active' : 'Inactive'}</span>
-                  </label>
-                </div>
                 <div className="vi-field"><span className="vi-label">Country</span><input className="vi-input" value={primForm.country || ''} onChange={e => fp('country')(e.target.value)} /></div>
                 <div className="vi-field">
                   <span className="vi-label">Residential State</span>
@@ -2065,10 +2096,6 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
                     {otherProducers.map(p => <option key={p.id} value={p.id}>{producerDisplayName(p.form)}</option>)}
                   </select>
                 </div>
-                <div className="vi-edit-actions" style={{ gridColumn: '1 / -1' }}>
-                  <button className="vi-btn-cancel" onClick={() => setEditPrim(false)}>Cancel</button>
-                  <button className="vi-btn-save" onClick={savePrimaryInformation}>Save</button>
-                </div>
               </div>
             )}
             <div className="vi-producer-reset">
@@ -2084,10 +2111,15 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
           <div className="vi-producer-section">
             <div className="vi-card__hdr">
               <span className="vi-card__title">Contact Details</span>
-              {!editContact && (
+              {!editContact ? (
                 <button className="vi-icon-btn" aria-label="Edit contact details" onClick={e => { e.stopPropagation(); setContactForm({ ...f }); setEditContact(true); }}>
                   <Pencil size={14} strokeWidth={1.4} />
                 </button>
+              ) : (
+                <div className="vi-card__hdr-actions">
+                  <button className="vi-btn-cancel" onClick={() => setEditContact(false)}>Cancel</button>
+                  <button className="vi-btn-save" onClick={saveContactInformation}>Save</button>
+                </div>
               )}
             </div>
             {!editContact ? (
@@ -2103,18 +2135,19 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
                 <div className="vi-field"><span className="vi-label">Extension</span><input className="vi-input" value={contactForm.extension || ''} onChange={e => fc('extension')(e.target.value)} /></div>
                 <div className="vi-field"><span className="vi-label">Alternative Telephone Number</span><input className="vi-input" value={contactForm.altPhone || ''} onChange={e => fc('altPhone')(e.target.value)} />{contactErrors.altPhone && <span className="vi-producer-error">{contactErrors.altPhone}</span>}</div>
                 <div className="vi-field"><span className="vi-label">Email ID</span><input className="vi-input" value={contactForm.email || ''} onChange={e => fc('email')(e.target.value)} /></div>
-                <div className="vi-edit-actions" style={{ gridColumn: '1 / -1' }}>
-                  <button className="vi-btn-cancel" onClick={() => setEditContact(false)}>Cancel</button>
-                  <button className="vi-btn-save" onClick={saveContactInformation}>Save</button>
-                </div>
               </div>
             )}
 
             <div className="vi-card__hdr vi-producer-address-heading"><span className="vi-card__title">Office Address</span>
-              {!editAddr && (
+              {!editAddr ? (
                 <button className="vi-icon-btn" aria-label="Edit office address" onClick={e => { e.stopPropagation(); setAddrForm({ ...f, googleSearch: '', enterManually: false }); setEditAddr(true); }}>
                   <Pencil size={14} strokeWidth={1.4} />
                 </button>
+              ) : (
+                <div className="vi-card__hdr-actions">
+                  <button className="vi-btn-cancel" onClick={() => setEditAddr(false)}>Cancel</button>
+                  <button className="vi-btn-save" disabled={savingAddress} onClick={saveAddress}>{savingAddress ? 'Saving...' : 'Save'}</button>
+                </div>
               )}
             </div>
             {addressError && <p className="vi-producer-error" role="status">{addressError}</p>}
@@ -2147,10 +2180,6 @@ function ProducerCard({ producer, allProducers, onUpdate, intermediaryId }: {
                 <div className="vi-field"><span className="vi-label">Zip Code</span><input className="vi-input" value={addrForm.zipCode || ''} onChange={e => fa('zipCode')(e.target.value)} /></div>
                 <div className="vi-field"><span className="vi-label">Latitude</span><input className="vi-input" value={addrForm.latitude || ''} onChange={e => fa('latitude')(e.target.value)} /></div>
                 <div className="vi-field"><span className="vi-label">Longitude</span><input className="vi-input" value={addrForm.longitude || ''} onChange={e => fa('longitude')(e.target.value)} /></div>
-                <div className="vi-edit-actions" style={{ gridColumn: '1 / -1' }}>
-                  <button className="vi-btn-cancel" onClick={() => setEditAddr(false)}>Cancel</button>
-                  <button className="vi-btn-save" disabled={savingAddress} onClick={saveAddress}>{savingAddress ? 'Saving...' : 'Save'}</button>
-                </div>
               </div>
             )}
           </div>

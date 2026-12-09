@@ -199,6 +199,8 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
   ]);
   const [nrStates, setNrStates] = useState<NRState[]>([]);
   const [nrSearch, setNrSearch] = useState('');
+  const [nrSort, setNrSort] = useState<{ key: 'state' | 'license'; dir: 1 | -1 } | null>(null);
+  const [editNrId, setEditNrId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
@@ -298,6 +300,8 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
     s.state.toLowerCase().includes(nrSearch.toLowerCase()) ||
     s.license.toLowerCase().includes(nrSearch.toLowerCase())
   );
+  const sortedNR = nrSort ? [...filteredNR].sort((a, b) => a[nrSort.key].localeCompare(b[nrSort.key]) * nrSort.dir) : filteredNR;
+  const toggleNrSort = (key: 'state' | 'license') => setNrSort(p => (p && p.key === key ? { key, dir: p.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
 
   const saveExistingStep1 = async (id: number) => {
     await api.intermediaries.update(id, {
@@ -310,7 +314,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
       residential_state: form.residentState,
       license: form.licenseNumber,
       allow_full_producer_visibility: form.allowFPV,
-      commission_disburse_business_name: form.businessName,
+      commission_disburse_business_name: form.enterManually ? form.name : form.businessName,
       commission_disburse_email: form.disbursementEmail,
       status: form.status ? 'Active' : 'Inactive',
       status_toggle: form.status,
@@ -385,7 +389,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
       fv.checkPhone(e, `${p}_altPhone`, c.altPhone, 'Alternative Telephone Number');
       fv.checkPhonesDiffer(e, `${p}_phone`, `${p}_altPhone`, c.phone, c.altPhone);
     });
-    req('businessName', form.businessName, 'Business Name');
+    if (!form.enterManually) req('businessName', form.businessName, 'Business Name');
     fv.checkEmail(e, 'disbursementEmail', form.disbursementEmail, 'Email', true);
     return e;
   };
@@ -433,14 +437,15 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
     if (!modalNR.state) me['state'] = fv.required('State');
     if (!modalNR.license.trim()) me['license'] = fv.required('License Number');
     else if (!LICENSE_PATTERN.test(modalNR.license)) me['license'] = fv.invalid('License Number');
-    if (modalNR.state && nrStates.some(s => s.state === modalNR.state)) me['state'] = 'This state is already added.';
+    if (modalNR.state && nrStates.some(s => s.state === modalNR.state && s.id !== editNrId)) me['state'] = 'This state is already added.';
     setModalErr(me);
     if (Object.keys(me).length) return;
-    setNrStates(p => [...p, { id: String(Date.now()), ...modalNR }]);
-    setModalNR({ state: '', license: '' }); setModalErr({}); setShowAddState(false);
+    if (editNrId) setNrStates(p => p.map(s => (s.id === editNrId ? { ...s, ...modalNR } : s)));
+    else setNrStates(p => [...p, { id: String(Date.now()), ...modalNR }]);
+    setModalNR({ state: '', license: '' }); setModalErr({}); setShowAddState(false); setEditNrId(null);
   };
 
-  const closeAddState = () => { setShowAddState(false); setModalNR({ state: '', license: '' }); setModalErr({}); };
+  const closeAddState = () => { setShowAddState(false); setEditNrId(null); setModalNR({ state: '', license: '' }); setModalErr({}); };
 
   return (
     <>
@@ -629,7 +634,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
           {/* ── RIGHT CARD ── */}
           <div className="card distribution-form-card">
             <h2 className="wi-sec-title">Home Office / Legal Address</h2>
-            <IntermediaryAddressFields value={form} errors={errors} onChange={sf} />
+            <IntermediaryAddressFields value={form} errors={errors} onChange={sf} coordinatesReadOnly={false} />
 
             {/* Contact Details */}
             <div className="contact-divider" />
@@ -641,7 +646,7 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
                   <h3 className="contact-name">{idx === 0 ? 'Primary Contact' : `Secondary Contact ${idx}`}</h3>
                   {idx > 0 && (
                     <button className="contact-del" type="button"
-                      onClick={() => setContacts(p => p.filter(x => x.id !== c.id))}>🗑</button>
+                      aria-label="Delete contact" onClick={() => setContacts(p => p.filter(x => x.id !== c.id))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
                   )}
                 </div>
                 <label className="producer-chk">
@@ -710,8 +715,8 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
           <div className="fg-disburse">
             <div className="fc">
               <label className="fl"><span className="req">*</span> Business Name</label>
-              <input className={`fi${errors.businessName ? ' fi--err' : ''}`}
-                value={form.businessName} onChange={e => sf('businessName', e.target.value)} />
+              <input className={`fi${errors.businessName ? ' fi--err' : ''}${form.enterManually ? ' fi--disabled' : ''}`}
+                disabled={form.enterManually} value={form.enterManually ? form.name : form.businessName} onChange={e => sf('businessName', e.target.value)} />
               <Err msg={errors.businessName} />
             </div>
             <div className="fc">
@@ -739,16 +744,19 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
             ? <div className="nr-empty">No Data Available</div>
             : (
               <table className="nr-table">
-                <thead><tr><th>Non-Resident State</th><th>License Number</th><th /></tr></thead>
+                <thead><tr><th className="nr-th-act">Actions</th>
+                  <th><span className="nr-th-sort">State Name<button type="button" className="nr-sortbtn" aria-label="Sort by state" onClick={() => toggleNrSort('state')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg></button></span></th>
+                  <th><span className="nr-th-sort">License Number<button type="button" className="nr-sortbtn" aria-label="Sort by license" onClick={() => toggleNrSort('license')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg></button></span></th></tr></thead>
                 <tbody>
-                  {filteredNR.map(r => (
+                  {sortedNR.map(r => (
                     <tr key={r.id}>
+                      <td className="nr-act">
+                        <button className="nr-ibtn" type="button" aria-label="Edit state" onClick={() => { setEditNrId(r.id); setModalNR({ state: r.state, license: r.license }); setModalErr({}); setShowAddState(true); }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM14 7l3 3" /></svg></button>
+                        <button className="nr-ibtn" type="button" aria-label="Delete state"
+                          onClick={() => setNrStates(p => p.filter(s => s.id !== r.id))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
+                      </td>
                       <td>{r.state}</td>
                       <td>{r.license}</td>
-                      <td>
-                        <button className="nr-del" type="button"
-                          onClick={() => setNrStates(p => p.filter(s => s.id !== r.id))}>🗑</button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -795,13 +803,13 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
 
       {/* Add State modal */}
       {showAddState && (
-        <div className="overlay" onClick={closeAddState}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal__hdr">
-              <h3 className="modal__title">Add Non-Resident State(s)</h3>
-              <button className="modal__close" onClick={closeAddState}>×</button>
+        <div className="nrm-overlay" onClick={closeAddState}>
+          <div className="nrm" onClick={e => e.stopPropagation()}>
+            <div className="nrm__hdr">
+              <h3 className="nrm__title">{editNrId ? 'Edit' : 'Add'} Non-Resident State(s)</h3>
+              <button className="nrm__close" type="button" aria-label="Close" onClick={closeAddState}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
             </div>
-            <div className="modal__body-pad">
+            <div className="nrm__body">
               <div className="fc fg-mb">
                 <label className="fl"><span className="req">*</span> Non-Resident State</label>
                 <div className="sw">
@@ -821,9 +829,9 @@ export default function AddIntermediaryPage({ onBack, onNext }: { onBack: () => 
                 <Err msg={modalErr.license} />
               </div>
             </div>
-            <div className="modal__foot">
-              <button className="modal-btn modal-btn--outline" onClick={closeAddState}>Cancel</button>
-              <button className="modal-btn modal-btn--navy" onClick={handleAddStateSave}>Save</button>
+            <div className="nrm__foot">
+              <button className="nrm-btn nrm-btn--outline" type="button" onClick={closeAddState}>Cancel</button>
+              <button className="nrm-btn nrm-btn--primary" type="button" onClick={handleAddStateSave}>Save</button>
             </div>
           </div>
         </div>

@@ -14,7 +14,18 @@
 .shared-date-picker__popup > div:first-child > div:last-child { gap: 8px !important; }
 .shared-date-picker__popup > div:first-child > div:last-child button { width: 20px !important; height: 24px !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: #075fa8 !important; font-size: 0 !important; }
 .shared-date-picker__popup > div:first-child > div:last-child button::before { font-size: 22px; line-height: 20px; }
-.shared-date-picker__popup > div:first-child > div:last-child button:first-child::before { content: '\2039'; }
-.shared-date-picker__popup > div:first-child > div:last-child button:last-child::before { content: '\203A'; }
+.shared-date-picker__popup > div:first-child > div:last-child button[aria-label='Previous month']::before { content: '\2039'; }
+.shared-date-picker__popup > div:first-child > div:last-child button[aria-label='Next month']::before { content: '\203A'; }
 .shared-date-picker__popup > div:nth-child(2) div { color: #727b86 !important; font-size: 10px !important; font-weight: 400 !important; }
 .shared-date-picker__popup > div:nth-child(3) button { font-size: 11px !important; }
+
+/* Large (legacy-size) calendar used on the User pages */
+.shared-date-picker__popup.shared-date-picker__popup--large { width: 312px !important; padding: 14px !important; border-radius: 4px !important; box-shadow: 0 8px 24px rgba(0,0,0,.15) !important; background: #fff !important; }
+.shared-date-picker__popup--large > div:first-child { min-height: 28px; margin-bottom: 2px !important; }
+.shared-date-picker__popup--large > div:first-child > div:first-child { gap: 18px; font-size: 16px !important; font-weight: 600 !important; padding: 0 6px; }
+.shared-date-picker__popup--large > div:first-child > div:last-child { gap: 12px !important; }
+.shared-date-picker__popup--large > div:first-child > div:last-child button { width: 24px !important; height: 24px !important; }
+.shared-date-picker__popup--large > div:first-child > div:last-child button::before { font-size: 26px; line-height: 22px; }
+.shared-date-picker__popup--large > div:nth-child(2) div { font-size: 13px !important; color: #4b5563 !important; }
+.shared-date-picker__popup--large > div:nth-child(3) button { font-size: 14px !important; }
+.shared-date-picker__popup--large > div:nth-child(3) button:disabled { color: #c4c8ce !important; }

@@ -139,22 +139,18 @@ export function ColumnFilterPopup({
       aria-label={`Filter ${title}`}
       style={{
         position: 'fixed', top: anchorRect.bottom + 4, left, zIndex: 9999,
-        background: '#fff', border: '1px solid #d1d5db', borderRadius: 8,
-        boxShadow: '0 8px 24px rgba(0,0,0,0.14)', width: 340, maxWidth: 'calc(100vw - 16px)',
+        background: '#fff', border: '1px solid #e5e7eb', borderRadius: 4, padding: '14px 16px 16px',
+        boxShadow: '0 6px 18px rgba(15,23,42,0.18)', width: 340, maxWidth: 'calc(100vw - 16px)',
         fontWeight: 400, textAlign: 'left', whiteSpace: 'normal', cursor: 'default',
       }}
       onClick={e => e.stopPropagation()}
       onDragStart={e => e.stopPropagation()}
     >
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid #f3f4f6', fontWeight: 600, fontSize: 13, color: '#111827' }}>
-        {title}
-      </div>
-
-      <div style={{ display: 'flex', borderBottom: '1px solid #e5e7eb' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid #d9dde3', marginBottom: 14 }}>
         {(['condition', 'value'] as const).map(t => (
           <button key={t} type="button" onClick={() => setTab(t)} style={{
-            flex: 1, padding: '9px 0', border: 'none', background: 'none', fontSize: 13,
-            fontWeight: tab === t ? 600 : 400, color: tab === t ? '#0B5AA0' : '#6b7280',
+            flex: 1, padding: '9px 0', border: 'none', background: 'none', fontSize: 14,
+            fontWeight: tab === t ? 500 : 400, color: tab === t ? '#0B5AA0' : '#4b5563',
             borderBottom: tab === t ? '2px solid #0B5AA0' : '2px solid transparent', cursor: 'pointer',
           }}>
             {t === 'condition' ? 'Filter by Condition' : 'Filter by Value'}
@@ -163,13 +159,14 @@ export function ColumnFilterPopup({
       </div>
 
       {tab === 'condition' ? (
-        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontSize: 14, color: '#111827' }}>Show items where the value</div>
           <ConditionRow cond={cond1} onChange={setCond1} autoFocus />
-          <div role="radiogroup" aria-label="Combine conditions" style={{ display: 'flex', gap: 20, fontSize: 13, color: '#374151' }}>
+          <div role="radiogroup" aria-label="Combine conditions" style={{ display: 'flex', justifyContent: 'space-around', fontSize: 14, color: '#111827' }}>
             {(['And', 'Or'] as const).map(l => (
               <label key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', margin: 0 }}>
                 <input type="radio" name="filter-logic" checked={logic === l} onChange={() => setLogic(l)}
-                  style={{ width: 14, height: 14, accentColor: '#0B5AA0' }} />
+                  style={{ width: 20, height: 20, accentColor: '#0B5AA0' }} />
                 {l}
               </label>
             ))}
@@ -178,24 +175,22 @@ export function ColumnFilterPopup({
         </div>
       ) : (
         <>
-          <div style={{ padding: '10px 14px 6px' }}>
-            <input type="search" autoFocus placeholder="Search" value={search} onChange={e => setSearch(e.target.value)}
-              style={{ fontSize: 13, padding: '7px 10px', width: '100%', boxSizing: 'border-box' }} />
+          <div style={{ marginBottom: 10 }}>
+            <input type="text" autoFocus placeholder="Search" value={search} onChange={e => setSearch(e.target.value)}
+              className="cf-input" style={{ width: '100%', boxSizing: 'border-box' }} />
           </div>
-          <div style={{ maxHeight: 200, overflowY: 'auto', padding: '4px 0' }}>
+          <div style={{ height: 232, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
             {loading ? (
               <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>Loading…</div>
-            ) : visible.length === 0 ? (
-              <div style={{ padding: '12px 14px', color: '#9ca3af', fontSize: 13 }}>{search.trim() && values.length > 0 ? 'No match found !' : 'No Data Available'}</div>
             ) : (
               <>
                 <label style={valueRow(allVisibleTicked, 500)}>
-                  <input type="checkbox" checked={allVisibleTicked} onChange={toggleAll} style={checkboxStyle} />
+                  <input type="checkbox" className="gl-chk" checked={allVisibleTicked} onChange={toggleAll} disabled={visible.length === 0} />
                   Select All
                 </label>
                 {visible.map(v => (
                   <label key={v} style={valueRow(ticked.has(v))}>
-                    <input type="checkbox" checked={ticked.has(v)} onChange={() => toggle(v)} style={checkboxStyle} />
+                    <input type="checkbox" className="gl-chk" checked={ticked.has(v)} onChange={() => toggle(v)} />
                     {v === '' ? '(Blank)' : formatValue(v)}
                   </label>
                 ))}
@@ -205,10 +200,10 @@ export function ColumnFilterPopup({
         </>
       )}
 
-      <div style={{ display: 'flex', gap: 8, padding: '10px 14px', borderTop: '1px solid #f3f4f6' }}>
-        <button type="button" className="btn-primary" style={{ flex: 1, padding: '8px 0', fontSize: 13 }} onClick={apply}>Apply</button>
-        <button type="button" className="btn-secondary" style={{ padding: '8px 14px', fontSize: 13 }} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn-secondary" style={{ padding: '8px 14px', fontSize: 13 }} onClick={clear}>Clear</button>
+      <div style={{ display: 'flex', gap: 10, paddingTop: 16 }}>
+        <button type="button" className="cf-btn cf-btn--primary" disabled={(tab === 'condition' && !isSet(cond1) && !isSet(cond2)) || (tab === 'value' && visible.length === 0)} onClick={apply}>Apply</button>
+        <button type="button" className="cf-btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="cf-btn" onClick={clear}>Clear</button>
       </div>
     </div>,
     document.body,
@@ -218,23 +213,23 @@ export function ColumnFilterPopup({
 function ConditionRow({ cond, onChange, autoFocus }: { cond: Condition; onChange: (c: Condition) => void; autoFocus?: boolean }) {
   const noValue = !cond.op || NO_VALUE_OPS.includes(cond.op as ConditionOp);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <select value={cond.op} autoFocus={autoFocus} aria-label="Condition"
         onChange={e => onChange({ ...cond, op: e.target.value as Condition['op'] })}
-        style={{ fontSize: 13, width: '100%' }}>
-        <option value="">(Not set)</option>
+        className="cf-input" style={{ width: '100%' }}>
+        <option value="">(not set)</option>
         {CONDITION_OPS.map(op => <option key={op} value={op}>{op}</option>)}
       </select>
-      <input type="search" placeholder="Value..." aria-label="Condition value" value={cond.value} disabled={noValue}
+      <input type="text" aria-label="Condition value" value={cond.value} disabled={noValue}
         onChange={e => onChange({ ...cond, value: e.target.value })}
-        style={{ fontSize: 13, width: '100%', opacity: noValue ? 0.5 : 1 }} />
+        className="cf-input cf-input--tall" style={{ width: '100%' }} />
     </div>
   );
 }
 
 const checkboxStyle: React.CSSProperties = { width: 15, height: 15, accentColor: '#0B5AA0', flexShrink: 0 };
 const valueRow = (on: boolean, fontWeight = 400): React.CSSProperties => ({
-  display: 'flex', alignItems: 'center', gap: 8, margin: 0,
-  padding: '7px 14px', cursor: 'pointer', fontSize: 13, fontWeight,
-  background: on ? '#eff6ff' : 'transparent',
+  display: 'flex', alignItems: 'center', gap: 12, margin: 0, flexShrink: 0,
+  padding: '0 10px', height: 40, cursor: 'pointer', fontSize: 15, fontWeight, color: '#111827',
+  background: on ? '#dff0fb' : 'transparent',
 });
