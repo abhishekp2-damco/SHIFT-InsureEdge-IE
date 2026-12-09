@@ -1,5 +1,5 @@
 // SOTP-146: Client Rights are the upper limit for what the client's User Groups can be granted.
-//   - A client that has never saved Client Rights (no client_screen_permissions rows) has no limit.
+//   - A client that has never saved Client Rights (no screen_permissions rows with group_id NULL) has no limit.
 //   - Once saved, a group can hold a permission on a screen only if the client holds it too.
 //   - View on every "Client Management" screen is always part of Client Rights, so an admin can
 //     never remove the client's own way back to the Client Rights screen. It also means a saved

@@ -510,7 +510,7 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
         var rights = screens.Select(s =>
         {
             granted.TryGetValue(s.Id, out var p);
-            bool Has(Func<ClientScreenPermission, bool> flag) => configured ? p is not null && flag(p) : true;
+            bool Has(Func<ScreenPermissions, bool> flag) => configured ? p is not null && flag(p) : true;
             var view = Has(x => x.IsViewPermission) || ClientRightsLimit.IsAlwaysViewModule(s.Module?.ModuleName);
             return new ScreenPermissionDto(
                 s.Id, s.ScreenCode ?? "", s.ScreenName, s.ModuleId, s.Module?.ModuleName ?? "",
@@ -548,12 +548,13 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
         await using var tx = await db.Database.BeginTransactionAsync();
 
         var existing = await db.ClientScreenPermissions.Where(p => p.ClientId == clientId).ToListAsync();
-        db.ClientScreenPermissions.RemoveRange(existing);
+        db.ScreenPermissions.RemoveRange(existing);
         await db.SaveChangesAsync();
 
         var now = DateTimeOffset.UtcNow;
-        db.ClientScreenPermissions.AddRange(rights.Select(p => new ClientScreenPermission
+        db.ScreenPermissions.AddRange(rights.Select(p => new ScreenPermissions
         {
+            GroupId = null, // a Client Right, not a group right
             ClientId = clientId,
             ScreenId = p.ScreenId,
             IsViewPermission = p.IsViewPermission,
@@ -579,7 +580,8 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
     // Removes from the client's group grants everything the new Client Rights no longer allow.
     private async Task<int> TrimGroupPermissionsAsync(long clientId, Dictionary<long, ScreenPermissionSaveDto> limit)
     {
-        var groupRows = await db.ScreenPermissions.Where(sp => sp.ClientId == clientId).ToListAsync();
+        // Group rows only: Client Rights live in the same table with no group.
+        var groupRows = await db.ScreenPermissions.Where(sp => sp.ClientId == clientId && sp.GroupId != null).ToListAsync();
         var changedGroups = new HashSet<long>();
         foreach (var row in groupRows)
         {
@@ -590,7 +592,7 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
             var allowed = ClientRightsLimit.Clamp(current, limit.GetValueOrDefault(row.ScreenId));
             if (allowed == current) continue;
 
-            changedGroups.Add(row.GroupId);
+            changedGroups.Add(row.GroupId!.Value);
             if (!ClientRightsLimit.HasAny(allowed))
             {
                 db.ScreenPermissions.Remove(row);
