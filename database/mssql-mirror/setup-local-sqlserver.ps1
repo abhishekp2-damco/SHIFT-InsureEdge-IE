@@ -45,6 +45,7 @@ Invoke-SqlFile $app "$root\mssql-app\001_synonyms.sql"
 Invoke-SqlFile $app "$root\mssql-app\002_app_schema.sql"
 Invoke-SqlFile $app "$root\mssql-app\004_raw_sql_tables.sql"
 Invoke-SqlFile $app "$root\mssql-app\008_upgrade_worksheet.sql"
+Invoke-SqlFile $app "$root\mssql-app\014_tranzpay_columns.sql"   # Tranzpay columns on PolicyPaymentTransaction_App
 # Report catalogue seed lives in the API project (embedded there and re-applied at API startup).
 Invoke-SqlFile $app "$(Split-Path $root)\Backend\src\InsureEdge.API\Database\005_report_catalog_seed.sql"
 
