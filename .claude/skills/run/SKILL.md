@@ -1,26 +1,30 @@
 ---
-description: Launch InsureEdge locally — .NET 8 API (Backend) + Vite/React frontend (Frontend), backed by a local PostgreSQL database. Use whenever asked to run, start, or smoke-test the InsureEdge app.
+description: Launch InsureEdge locally — .NET 8 API (Backend) + Vite/React frontend (Frontend), backed by local SQL Server databases. Use whenever asked to run, start, or smoke-test the InsureEdge app.
 ---
 
 # Running InsureEdge locally
 
-Two long-running processes, plus a PostgreSQL database that must already
-be up and provisioned.
+Two long-running processes, plus local SQL Server databases that must already
+be built.
 
 ## 0. Prerequisites (one-time / environment check)
 
-- PostgreSQL running locally on port 5432, with databases `insuredge`
-  (and `insuredge_dev`) already created, owned by user `postgres`.
-  Credentials and connection string live in `Backend/.env`
-  (`DATABASE_URL=Host=localhost;Database=insuredge;Username=postgres;Password=userpass`)
-  and are loaded via `DotNetEnv.Env.TraversePath().Load()` in
-  `Backend/src/InsureEdge.API/Program.cs` before config binds.
-- Schema is NOT managed by EF Core migrations — it's a numbered set of
-  raw SQL scripts in `Backend/db/*.sql` (001_initial_schema.sql onward).
-  Only run these if the `insuredge` database is missing tables (check
-  with `psql -h localhost -U postgres -d insuredge -c "\dt"` — on this
-  machine `psql` lives at `/c/Program Files/PostgreSQL/18/bin/psql.exe`,
-  not on PATH). If tables already exist, skip straight to running the app.
+- SQL Server (Express is fine) running locally with three databases:
+  `InsureEdge_DEV` and `InsureEdge_System_DEV` (exact copies of the OutSystems
+  databases; never change their structure) and `InsureEdge_App_DEV` (the
+  app's own tables plus synonyms to the two copies).
+- If they are missing, build them with the scripts in `database/mssql-mirror`
+  (see its README): `setup-local-sqlserver.ps1`, then `copy-server-data.ps1`.
+  Settings come from `database/mssql-mirror/.env.mssql` (git-ignored; copy
+  `.env.mssql.example`).
+- Schema is NOT managed by EF Core migrations. Changes are numbered T-SQL
+  scripts in `database/mssql-app/*.sql`. `Backend/db/*.sql` and
+  `Backend/src/InsureEdge.Infrastructure/Migrations` are old PostgreSQL files
+  kept only as a reference while team branches are merged; never run them.
+- `Backend/.env` must set
+  `DATABASE_URL=Server=.\SQLEXPRESS;Database=InsureEdge_App_DEV;...;TrustServerCertificate=True`
+  (see `Backend/.env.example`). It is loaded by
+  `DotNetEnv.Env.TraversePath().Load()` in `Backend/src/InsureEdge.API/Program.cs`.
 - `dotnet` (net8.0 SDK), `node`, `npm` must be on PATH.
 
 ## 1. Build the backend
@@ -31,55 +35,37 @@ dotnet build InsureEdge.sln
 ```
 
 Expect "Build succeeded" with only NuGet vulnerability warnings
-(MailKit/MimeKit advisories) — those are pre-existing, not blockers.
+(MailKit/MimeKit advisories). Those are pre-existing, not blockers.
 
 ## 2. Start the API (background, port 5000)
 
-Background bash tasks reset cwd to filesystem root, so use an absolute
-path and an absolute log path:
+Background bash tasks reset cwd, so use absolute paths (adjust to your clone):
 
 ```bash
-cd "/d/SHIFT-InsureEdge-feature-insure-edge/SHIFT-InsureEdge-feature-insure-edge/Backend/src/InsureEdge.API" \
+cd "<repo>/Backend/src/InsureEdge.API" \
   && dotnet run --no-build --urls http://localhost:5000 \
-  > /d/SHIFT-InsureEdge-feature-insure-edge/SHIFT-InsureEdge-feature-insure-edge/api.log 2>&1
+  > "<repo>/api.log" 2>&1
 ```
 
-Run this via a backgrounded Bash call (`run_in_background: true`).
-Success looks like this in the log:
+Run it as a background task. Success looks like this in the log:
 
 ```
 Now listening on: http://localhost:5000
 Application started. Press Ctrl+C to shut down.
 ```
 
-Runs in "Production" hosting environment by default (no
-`ASPNETCORE_ENVIRONMENT` set) — cookie `SecurePolicy` still resolves to
-`None` for HTTP dev because the code checks `builder.Environment.IsDevelopment()`,
-which is false here, so in practice you'll want `ASPNETCORE_ENVIRONMENT=Development`
-set if you hit secure-cookie issues during login testing. Not needed
-just to boot the API.
+Set `ASPNETCORE_ENVIRONMENT=Development` if you hit secure-cookie issues
+during login testing over HTTP.
 
 ## 3. Start the frontend (background, port 3000)
 
 ```bash
-cd "/d/SHIFT-InsureEdge-feature-insure-edge/SHIFT-InsureEdge-feature-insure-edge/Frontend" \
-  && npm run dev \
-  > /d/SHIFT-InsureEdge-feature-insure-edge/SHIFT-InsureEdge-feature-insure-edge/frontend.log 2>&1
+cd "<repo>/Frontend" && npm run dev > "<repo>/frontend.log" 2>&1
 ```
 
-Vite dev server listens on `:3000` and proxies `/api/*` to
-`http://localhost:5000` (see `Frontend/vite.config.ts`). The frontend's
-axios client (`Frontend/src/api/client.ts`) calls relative `/api` paths
-with `withCredentials: true` for the HttpOnly auth cookie — always go
-through the frontend origin (`:3000`), not the API origin, when testing
-authenticated flows in a browser.
-
-Success looks like:
-
-```
-VITE v5.x  ready in ...ms
-➜  Local:   http://localhost:3000/
-```
+The Vite dev server listens on `:3000` and proxies `/api/*` to
+`http://localhost:5000` (see `Frontend/vite.config.ts`). Always test
+authenticated flows through `:3000` (HttpOnly auth cookie).
 
 ## 4. Smoke test
 
@@ -88,15 +74,12 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/                 
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/auth/me/permissions        # 401 (expected, unauthenticated)
 ```
 
-A 401 on the permissions endpoint confirms the proxy → API → auth
-pipeline is wired correctly (not an error state). For a real UI check,
-open `http://localhost:3000/` in a browser and log in.
+A 401 on the permissions endpoint means the proxy, API and auth pipeline
+are wired correctly. To log in, use `admin@insureedge.local` with the
+`SEED_ADMIN_PASSWORD` from `.env.mssql`.
 
 ## Notes
 
-- CORS on the API is locked to `localhost:3000`/`:3001` (see
-  `Program.cs`) — don't move the frontend to another port without
-  updating `AddDefaultPolicy`.
-- Email sending uses MailKit SMTP configured via `Backend/.env`
-  (`SMTP_*` vars) — defaults point at a fake `smtp.example.com` and will
-  fail if any flow actually tries to send mail.
+- CORS on the API is locked to `localhost:3000`/`:3001` (see `Program.cs`).
+- Do not enable Tranzpay, SMTP or DisburseCloud credentials against copied
+  server data.
