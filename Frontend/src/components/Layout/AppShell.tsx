@@ -175,14 +175,14 @@ export default function AppShell({ children }: Props) {
       {moduleMenuOpen && <ModuleDrawer currentPath={location.pathname} isProducer={isProducer === true} onClose={() => setModuleMenuOpen(false)} />}
 
       <div style={{ display: 'flex', height: 'calc(100vh - 56px)', overflow: 'hidden' }}>
-        <aside style={{ width: 52, background: '#f8fafc', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12, gap: 10 }}>
+        <aside style={{ position: 'relative', zIndex: 40, width: 52, background: '#f8fafc', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12, gap: 10 }}>
           {railIcons.map(type => {
             const target = type === 'grid' ? '/dashboard' : type === 'money' ? '/claims' : type === 'group' ? '/groups' : type === 'building' ? '/client-management' : type === 'user' ? '/users' : type === 'flow' ? '/distribution' : type === 'list' ? '/billing' : type === 'doc' ? '/quotes-policies/individual/nb-quotes' : type === 'chart' ? '/reports' : undefined;
             // D1-25: producers only see Dashboard, Quotes & Policies and Claims.
             if (isProducer && (!target || !isProducerPath(target))) return null;
             const isUsers = location.pathname.startsWith('/users');
             const active = (isDashboard && type === 'grid') || (isClaims && type === 'money') || (location.pathname.startsWith('/groups') && type === 'group') || (isClientMgmt && type === 'building') || (isUsers && type === 'user') || (isDistribution && type === 'flow') || (isBilling && type === 'list') || (isQuotesPolicies && type === 'doc') || (isReports && type === 'chart');
-            return <button key={type} title={railLabels[type]} aria-label={railLabels[type]} onClick={() => target && navigate(target)} style={{ width: 34, height: 34, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 2, background: active ? '#0B5AA0' : 'transparent', color: active ? '#fff' : '#2f3742' }}><RailIcon type={type} /></button>;
+            return <button key={type} className="rail-btn" data-tip={railLabels[type]} aria-label={railLabels[type]} onClick={() => target && navigate(target)} style={{ width: 34, height: 34, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 2, background: active ? '#0B5AA0' : 'transparent', color: active ? '#fff' : '#2f3742' }}><RailIcon type={type} /></button>;
           })}
         </aside>
 

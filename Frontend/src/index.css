@@ -9265,3 +9265,73 @@ input.has-clear { padding-right: 84px !important; }
 .ss-search-row .ss-search-input { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; font-size: 15px; color: #111827; padding: 0 28px 0 0; }
 .ss-search-row .ss-search-input::placeholder { color: #6b7280; }
 .ss-search-row .ss-search-clear { right: 12px; }
+
+/* Sidebar rail: legacy dark tooltip */
+.rail-btn { position: relative; cursor: pointer; border: 0; }
+.rail-btn::after { content: attr(data-tip); position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); background: #202328; color: #fff; font-size: 13px; line-height: 1; white-space: nowrap; padding: 11px 14px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 400; }
+.rail-btn::before { content: ''; position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); border: 5px solid transparent; border-right-color: #1f2329; border-left-width: 0; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 400; }
+.rail-btn:hover::after, .rail-btn:hover::before { opacity: 1; }
+
+/* User Group list: legacy buttons, checkbox, header */
+.gl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; font-size: 15px; color: #0B5AA0; background: #fff; border: 1px solid #0B5AA0; border-radius: 3px; cursor: pointer; white-space: nowrap; }
+.gl-btn:hover { background: #f0f6fb; }
+.gl-btn--primary { background: #0B5AA0; color: #fff; font-weight: 500; }
+.gl-btn--primary:hover { background: #094a85; }
+.gl-btn--bare { border: 0; border-radius: 0; background: transparent; height: 38px; }
+.gl-split { display: flex; border: 1px solid #0B5AA0; border-radius: 3px; overflow: hidden; background: #fff; }
+.gl-split__caret { border-left: 1px solid #0B5AA0; padding: 0 12px; }
+.gl-chk { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; vertical-align: middle; border: 1.5px solid #4b5563; border-radius: 3px; background: #fff; cursor: pointer; display: inline-block; position: relative; }
+.gl-chk:checked { background: #0B5AA0; border-color: #0B5AA0; }
+.gl-chk:checked::after { content: ''; position: absolute; left: 50%; top: 46%; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: translate(-50%, -55%) rotate(45deg); }
+.gl-table .gl-th-inner { justify-content: center; gap: 14px; }
+
+/* Checkbox: fixed size even inside table cells (global input rules made it stretch) */
+input.gl-chk { width: 20px !important; height: 20px !important; min-width: 20px; padding: 0 !important; flex: none; }
+
+.gl-table th, .gl-table td { vertical-align: middle; }
+
+/* Column filter popup (legacy look) */
+.cf-input { height: 38px; padding: 0 12px; font-size: 14px; color: #111827; border: 1px solid #adb5c0; border-radius: 3px; background: #f2f4f8; outline: none; box-sizing: border-box; }
+.cf-input:focus { border-color: #0B5AA0; background: #fff; box-shadow: none; }
+.cf-input:disabled { background: #f2f4f8; opacity: 1; }
+.cf-input--tall { height: 54px; }
+.cf-btn { height: 38px; padding: 0 20px; font-size: 14px; color: #0B5AA0; background: #fff; border: 1px solid #0B5AA0; border-radius: 3px; cursor: pointer; }
+.cf-btn:hover { background: #f0f6fb; }
+.cf-btn--primary { background: #0B5AA0; color: #fff; font-weight: 600; flex: 1; }
+.cf-btn--primary:hover { background: #094a85; }
+.cf-btn--primary:disabled { background: #7fa9cf; border-color: #7fa9cf; cursor: default; }
+
+/* Modify Columns Display panel (legacy): locked columns are ticked and greyed out */
+.mc-row { display: flex; align-items: center; gap: 10px; height: 35px; padding: 0 10px; margin: 0; background: #e3f4fd; color: #0B5AA0; font-size: 13px; font-weight: 400; text-align: left; cursor: pointer; }
+.mc-row .gl-chk { width: 17px !important; height: 17px !important; min-width: 17px; }
+.mc-row .gl-chk:checked::after { width: 4.5px; height: 9px; }
+.mc-row--locked { cursor: default; color: #8fb3d1; }
+input.gl-chk:disabled { cursor: default; }
+input.gl-chk:disabled:checked { background: #e5e7eb; border-color: #cfd4da; }
+input.gl-chk:disabled:checked::after { border-color: #9ca3af; }
+
+/* Add / Edit group: legacy-size dropzone-free form helpers */
+.vu-page textarea.vu-textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 14px; border: 1px solid #adb5c0; border-radius: 4px; background: #f2f4f8; outline: none; resize: none; font-family: inherit; }
+.vu-page textarea.vu-textarea:focus { border-color: #0B5AA0; }
+.vu-page textarea.vu-textarea:disabled { background: #dfe1e5; border-color: #cdd1d6; color: #7b8089; }
+
+.vu-page textarea.vu-textarea { background: #f3f5fa; border-color: #b4bccb; }
+
+/* Group members avatars: true circles, legacy initials */
+.gm-avatar {
+  border-radius: 50% !important;
+  aspect-ratio: 1 / 1;
+  background: #dcf0fb !important;
+  color: #0B5AA0 !important;
+  -webkit-text-fill-color: #0B5AA0 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+/* View Group: legacy pencil edit button with dark "Edit" tooltip */
+.gd-edit { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 3px; color: #111827; cursor: pointer; flex: 0 0 auto; }
+.gd-edit:hover { color: #0B5AA0; border-color: #0B5AA0; background: #eaf4fc; }
+.gd-edit::after { content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); background: #1f2933; color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 4px; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 30; }
+.gd-edit:hover::after { opacity: 1; visibility: visible; }
