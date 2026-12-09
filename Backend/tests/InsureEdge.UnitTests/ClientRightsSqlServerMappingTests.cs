@@ -60,6 +60,24 @@ public class ClientRightsSqlServerMappingTests
     }
 
     [Fact]
+    public void Tranzpay_columns_map_to_the_payment_companion_and_the_cross_table_index_is_dropped()
+    {
+        using var db = NewContext();
+        var entity = db.Model.FindEntityType(typeof(PolicyPaymentTransaction))!;
+        var legacy = StoreObjectIdentifier.Table("PolicyPaymentTransaction", null);
+        var companion = StoreObjectIdentifier.Table("PolicyPaymentTransaction_App", null);
+
+        foreach (var name in new[] { nameof(PolicyPaymentTransaction.TranzpayLastCheckedOn),
+                     nameof(PolicyPaymentTransaction.TranzpayCallbackReceivedOn),
+                     nameof(PolicyPaymentTransaction.TranzpayVerificationAttempts) })
+        {
+            entity.FindProperty(name)!.GetColumnName(companion).Should().Be(name);
+            entity.FindProperty(name)!.GetColumnName(legacy).Should().BeNull();
+        }
+        entity.GetIndexes().Should().NotContain(i => i.GetDatabaseName() == "ux_policy_payment_transaction_tranzpay_reference");
+    }
+
+    [Fact]
     public void SubProduct_display_order_maps_to_the_app_table()
     {
         using var db = NewContext();
