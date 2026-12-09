@@ -28,8 +28,23 @@ public class PermissionResolver : IPermissionResolver
         _tenant = tenant;
     }
 
+    // SQL Server: the PostgreSQL schema seeded extra hidden screens (db/010) that the OutSystems screen
+    // catalogue does not have. Controllers still check them, so resolve them as the catalogue screen they
+    // stood for (same mapping as database/mssql-app/006 uses for the Producers group grant).
+    private static readonly Dictionary<string, string> LegacyScreenAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["NBQUOTESSCREEN"] = "NEWBUSINESSINDIVIDUAL",
+        ["RENEWALSSCREEN"] = "RENEWALINDIVIDUAL",
+    };
+
+    public static string MapScreenCode(string screenCode)
+        => LegacyScreenAliases.TryGetValue(screenCode, out var mapped) ? mapped : screenCode;
+
     public async Task<EffectivePermissions> ResolveAsync(long userId, long clientId, string screenCode)
-        => await LimitToClientRightsAsync(clientId, screenCode, await ResolveGrantsAsync(userId, clientId, screenCode));
+    {
+        screenCode = MapScreenCode(screenCode);
+        return await LimitToClientRightsAsync(clientId, screenCode, await ResolveGrantsAsync(userId, clientId, screenCode));
+    }
 
     private async Task<EffectivePermissions> LimitToClientRightsAsync(long clientId, string screenCode, EffectivePermissions p)
     {
