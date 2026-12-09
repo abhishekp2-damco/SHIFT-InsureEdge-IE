@@ -68,6 +68,9 @@ if (-not $SkipSeed) {
         # New-app screen catalogue + Administrators/Producers groups (option A, local dev only). Idempotent.
         Invoke-SqlFile $app "$root\mssql-app\006_local_screens_and_admin.sql"
     }
+    # SOTP-146/177: Client Rights companion rows (after every ScreenPermissions insert above) and the LOB master (after 007).
+    Invoke-SqlFile $app "$root\mssql-app\012_client_rights.sql"
+    Invoke-SqlFile $app "$root\mssql-app\013_lob_sub_products_master.sql"
 }
 
 if (-not $SkipVerify) {

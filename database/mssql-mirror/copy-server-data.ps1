@@ -118,5 +118,8 @@ if (-not $SkipRebuild) {
     }
     Invoke-SqlFile $app "$root\mssql-app\006_local_screens_and_admin.sql"
     Invoke-SqlFile $app "$root\mssql-app\011_server_data_logins.sql"
+    # SOTP-146/177: Client Rights companion rows (after every ScreenPermissions insert above) and the LOB master (after 007).
+    Invoke-SqlFile $app "$root\mssql-app\012_client_rights.sql"
+    Invoke-SqlFile $app "$root\mssql-app\013_lob_sub_products_master.sql"
 }
 Write-Host ("Done in {0:N0} s." -f $sw.Elapsed.TotalSeconds)

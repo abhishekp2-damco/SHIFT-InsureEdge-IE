@@ -22,7 +22,13 @@ so one EF context reads and writes the real legacy tables.
 - Full per-entity detail: `mapping-report.md`.
 
 **Rule:** a legacy row needs its companion row, or EF will not see it (the split uses an inner join).
-Rows created by the app get one automatically; for rows created any other way run `mssql-app/003_sync_companions.sql`.
+Rows created by the app get one automatically; for rows created any other way run `mssql-app/003_sync_companions.sql`
+(and `mssql-app/012_client_rights.sql` for `ScreenPermissions`).
+
+**Client Rights (SOTP-146).** A Client Right is a `ScreenPermissions` row with no group **and** no intermediary or
+adjuster: OutSystems keeps intermediary/adjuster rights in the same table with no group (`AdjusterId` 0 = none).
+`InsureEdgeDbContext.ClientScreenPermissions` applies that filter. `UpdatedBy`/`UpdatedOn` live in
+`ScreenPermissions_App` (012). The LOB / sub-product master with `DisplayOrder` is 013.
 
 ## Set up
 
@@ -82,7 +88,8 @@ What it does:
 3. Rebuilds: report and product catalogues, companion rows (003) with `ClientId` taken from the parent policy, claim
    or intermediary (010), `admin@insureedge.local` on the chosen client, the new app's screens and the
    Administrators/Producers groups (006), and `paula.producer@insureedge.local` linked to the producer with the most
-   policies (011).
+   policies (011), the `ScreenPermissions_App` companion rows for Client Rights (012) and the LOB / sub-product
+   master (013).
 
 The shared test data (009) and its logins are replaced; only the admin and the producer login exist afterwards.
 Only these local rows differ from the server: 63 screens, 12 modules, 2 groups, 2 users and their rights rows.
