@@ -101,7 +101,10 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<ProducerNrState> ProducerNrStates => Set<ProducerNrState>();
     public DbSet<IntermediaryScreenPermission> IntermediaryScreenPermissions => Set<IntermediaryScreenPermission>();
     // SOTP-146: Client Rights are the screen_permissions rows with no group.
-    public IQueryable<ScreenPermissions> ClientScreenPermissions => ScreenPermissions.Where(p => p.GroupId == null);
+    // SQL Server: the legacy ScreenPermissions table also holds OutSystems intermediary/adjuster rights with no
+    // group (AdjusterId 0 = none), so those are left out too. IntermediaryId/AdjusterId are shadow properties.
+    public IQueryable<ScreenPermissions> ClientScreenPermissions => ScreenPermissions.Where(p => p.GroupId == null
+        && (EF.Property<long?>(p, "IntermediaryId") ?? 0) == 0 && (EF.Property<long?>(p, "AdjusterId") ?? 0) == 0);
     public DbSet<IntermediaryProducerAddress> IntermediaryProducerAddresses => Set<IntermediaryProducerAddress>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<PolicyAccount> PolicyAccounts => Set<PolicyAccount>();
@@ -1484,6 +1487,23 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
             modelBuilder.Entity<Domain.Entities.Policy>().Property(x => x.PolicyType).HasConversion(LegacyConverters.PolicyTypeFromOutSystems);
             modelBuilder.Entity<Domain.Entities.Policy>().Property(x => x.PolicyStatus).HasConversion(LegacyConverters.PolicyStatusFromOutSystems);
             modelBuilder.Entity<Domain.Entities.Account>().Property(x => x.AccountType).HasConversion(LegacyConverters.AccountTypeFromOutSystems);
+            // SOTP-146 on SQL Server: the legacy ScreenPermissions table is not changed. Its intermediary/adjuster
+            // columns are read as shadow properties (see ClientScreenPermissions); UpdatedBy/UpdatedOn live in the
+            // ScreenPermissions_App companion (database/mssql-app/012_client_rights.sql).
+            modelBuilder.Entity<ScreenPermissions>(b =>
+            {
+                b.Property<long?>("IntermediaryId").HasColumnName("IntermediaryId").HasColumnType("bigint");
+                b.Property<long?>("AdjusterId").HasColumnName("AdjusterId").HasColumnType("bigint");
+                b.SplitToTable("ScreenPermissions_App", t =>
+                {
+                    t.Property(x => x.UpdatedBy).HasColumnName("UpdatedBy");
+                    t.Property(x => x.UpdatedOn).HasColumnName("UpdatedOn");
+                });
+                b.Property(x => x.UpdatedBy).HasColumnType("bigint");
+                b.Property(x => x.UpdatedOn).HasColumnType("datetimeoffset");
+            });
+            // SOTP-177: sub-products list in the LOB master order (013_lob_sub_products_master.sql).
+            modelBuilder.Entity<InsuranceSubProduct>().Property(x => x.DisplayOrder).HasColumnName("DisplayOrder").HasColumnType("int");
         }
     }
 

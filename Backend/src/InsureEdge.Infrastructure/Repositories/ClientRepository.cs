@@ -614,40 +614,48 @@ public class ClientRepository(InsureEdgeDbContext db) : IClientRepository
 
     // User Management "User Rights" (user_screen, no EF entity): cut the client's users down to the
     // stored Client Rights. Screens Client Rights do not list (hidden, Client Management) are left alone.
+    // SQL Server: same statement in T-SQL on the legacy UserScreen/User/AppScreen tables. A Client Right is a
+    // ScreenPermissions row with no group, intermediary or adjuster (OutSystems keeps intermediary rights there too).
     private Task TrimUserRightsAsync(long clientId) => db.Database.ExecuteSqlRawAsync(
         """
         WITH lim AS (
-            SELECT s.id AS screen_id,
-                   COALESCE(c.is_view_permission, false) AS v, COALESCE(c.is_create_permission, false) AS cr,
-                   COALESCE(c.is_edit_permission, false) AS ed, COALESCE(c.is_duplicate_permission, false) AS du,
-                   COALESCE(c.is_upload_permission, false) AS up, COALESCE(c.is_download_permission, false) AS dl,
-                   COALESCE(c.is_view_sensitive_info, false) AS vs, COALESCE(c.is_access_sensitive_doc, false) AS ad,
-                   COALESCE(c.is_approve_reject, false) AS ar
-            FROM app_screen s
-            LEFT JOIN module m ON m.id = s.module_id
-            LEFT JOIN screen_permissions c ON c.screen_id = s.id AND c.client_id = {0} AND c.group_id IS NULL
-            WHERE s.is_visible AND LOWER(TRIM(COALESCE(m.module_name, ''))) <> LOWER({1})
+            SELECT s.Id AS ScreenId,
+                   ISNULL(c.IsViewPermission, 0) AS v, ISNULL(c.IsCreatePermission, 0) AS cr,
+                   ISNULL(c.IsEditPermission, 0) AS ed, ISNULL(c.IsDuplicatePermission, 0) AS du,
+                   ISNULL(c.IsUploadPermission, 0) AS up, ISNULL(c.IsDownloadPermission, 0) AS dl,
+                   ISNULL(c.IsViewSensitiveInfo, 0) AS vs, ISNULL(c.IsAccessSensitiveDoc, 0) AS ad,
+                   ISNULL(c.IsApproveReject, 0) AS ar
+            FROM [AppScreen] s
+            JOIN [AppScreen_App] sa ON sa.Id = s.Id
+            LEFT JOIN [Module] m ON m.Id = s.ModuleId
+            LEFT JOIN [ScreenPermissions] c ON c.ScreenID = s.Id AND c.ClientID = {0} AND c.GroupId IS NULL
+                 AND ISNULL(c.IntermediaryId, 0) = 0 AND ISNULL(c.AdjusterId, 0) = 0
+            WHERE sa.IsVisible = 1 AND LOWER(LTRIM(RTRIM(ISNULL(m.ModuleName, N'')))) <> LOWER({1})
         )
-        UPDATE user_screen us SET
-            is_view_permission      = us.is_view_permission      AND lim.v,
-            is_create_permission    = us.is_create_permission    AND lim.cr,
-            is_edit_permission      = us.is_edit_permission      AND lim.ed,
-            is_duplicate_permission = us.is_duplicate_permission AND lim.du,
-            is_upload_permission    = us.is_upload_permission    AND lim.up,
-            is_download_permission  = us.is_download_permission  AND lim.dl,
-            is_view_sensitive_info  = us.is_view_sensitive_info  AND lim.vs,
-            is_access_sensitive_doc = us.is_access_sensitive_doc AND lim.ad,
-            is_approve_reject       = us.is_approve_reject       AND lim.ar,
-            all_access              = us.all_access AND lim.v AND lim.cr AND lim.ed AND lim.du AND lim.up
-                                      AND lim.dl AND lim.vs AND lim.ad AND lim.ar
-        FROM lim, "user" u
-        WHERE lim.screen_id = us.screen_id AND u.id = us.user_id AND u.client_id = {0};
+        UPDATE us SET
+            IsViewPermission      = CASE WHEN lim.v  = 1 THEN us.IsViewPermission      ELSE 0 END,
+            IsCreatePermission    = CASE WHEN lim.cr = 1 THEN us.IsCreatePermission    ELSE 0 END,
+            IsEditPermission      = CASE WHEN lim.ed = 1 THEN us.IsEditPermission      ELSE 0 END,
+            IsDuplicatePermission = CASE WHEN lim.du = 1 THEN us.IsDuplicatePermission ELSE 0 END,
+            IsUploadPermission    = CASE WHEN lim.up = 1 THEN us.IsUploadPermission    ELSE 0 END,
+            IsDownloadPermission  = CASE WHEN lim.dl = 1 THEN us.IsDownloadPermission  ELSE 0 END,
+            IsViewSensitiveInfo   = CASE WHEN lim.vs = 1 THEN us.IsViewSensitiveInfo   ELSE 0 END,
+            IsAccessSensitiveDoc  = CASE WHEN lim.ad = 1 THEN us.IsAccessSensitiveDoc  ELSE 0 END,
+            IsApproveReject       = CASE WHEN lim.ar = 1 THEN us.IsApproveReject       ELSE 0 END,
+            AllAccess             = CASE WHEN lim.v = 1 AND lim.cr = 1 AND lim.ed = 1 AND lim.du = 1 AND lim.up = 1
+                                          AND lim.dl = 1 AND lim.vs = 1 AND lim.ad = 1 AND lim.ar = 1
+                                         THEN us.AllAccess ELSE 0 END
+        FROM [UserScreen] us
+        JOIN lim ON lim.ScreenId = us.ScreenID
+        JOIN [User] u ON u.Id = us.UserId
+        WHERE u.ClientId = {0};
 
-        DELETE FROM user_screen us USING "user" u
-        WHERE u.id = us.user_id AND u.client_id = {0}
-          AND NOT (us.is_view_permission OR us.is_create_permission OR us.is_edit_permission
-                   OR us.is_duplicate_permission OR us.is_upload_permission OR us.is_download_permission
-                   OR us.is_view_sensitive_info OR us.is_access_sensitive_doc OR us.is_approve_reject);
+        DELETE us FROM [UserScreen] us
+        JOIN [User] u ON u.Id = us.UserId
+        WHERE u.ClientId = {0}
+          AND NOT (us.IsViewPermission = 1 OR us.IsCreatePermission = 1 OR us.IsEditPermission = 1
+                   OR us.IsDuplicatePermission = 1 OR us.IsUploadPermission = 1 OR us.IsDownloadPermission = 1
+                   OR us.IsViewSensitiveInfo = 1 OR us.IsAccessSensitiveDoc = 1 OR us.IsApproveReject = 1);
         """, clientId, ClientRightsLimit.ExemptModuleName);
 
     // Removes from the client's group grants everything the new Client Rights no longer allow.
