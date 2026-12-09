@@ -1,7 +1,8 @@
 // SOTP-146: Client Rights are the upper limit for everything the client's users can be granted:
 // User Groups, User Rights (User Management), Distribution "Assigned Rights", and the effective
 // permissions resolved on every request.
-//   - A client that has never saved Client Rights (no client_screen_permissions rows) has no limit.
+//   - A client that has never saved Client Rights (no screen_permissions rows with group_id NULL)
+//     has no limit.
 //   - Once saved, a permission on a screen is allowed only if the client holds it too.
 //   - Screens that Client Rights do not list are outside the limit (always fully allowed): the
 //     "Client Management" module, which Shift keeps out of Client Rights so the client can never
