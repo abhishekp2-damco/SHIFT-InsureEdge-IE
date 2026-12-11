@@ -3295,9 +3295,12 @@ const PARTY_LABEL: Record<string, string> = {
   'INSURED': 'Insured', 'MORTGAGEE': 'Mortgagee',
 };
 
+/** File name of the generated Quote Proposal Package (DocumentPackageDefinition.QuoteProposalPackageFileName). */
+const QUOTE_PACKAGE_FILE_NAME = 'Quote Proposal Package.pdf';
+
 // ─── Quote document (Document ▾ → Download / Share / Preview Quote) ──────────
-// Renders the quote as a self-contained printable HTML document. Download uses the
-// browser print dialog (Save as PDF); Share emails this same HTML via the backend.
+// Renders the quote as a self-contained printable HTML document. No longer used by
+// Share Quote, which now attaches the generated Quote Proposal Package (SOTP-280).
 function buildQuoteDocumentHtml(rawForm: FormState): string {
   const form = applyPlanScenarioDefaults(rawForm);
   const planRows = calculatePlanAmounts(form);
@@ -5562,7 +5565,10 @@ export default function NewSubmission() {
       // whether a document actually landed — avoids a false "failed" when it didn't.
       try {
         const list = await api.get(`/submissions/${submissionId}/documents/generated`).then(r => r.data);
-        const latest = Array.isArray(list) && list.length > 0 ? list[0] : null;
+        // The list also holds the New Business Policy Package once the policy is issued.
+        const latest = Array.isArray(list)
+          ? list.find((d: { fileName?: string }) => d.fileName === QUOTE_PACKAGE_FILE_NAME) ?? null
+          : null;
         if (latest) {
           const bin = await api.get(`/submissions/${submissionId}/documents/generated/${latest.id}`, { responseType: 'blob' });
           const url = URL.createObjectURL(bin.data);
@@ -5589,11 +5595,11 @@ export default function NewSubmission() {
     if (!shareEmail.trim()) { setShareError('Enter a recipient email.'); return; }
     setShareState('sending'); setShareError('');
     try {
-      await api.post(`/submissions/${submissionId}/share-quote`, {
+      // SOTP-280: the email carries the generated Quote Proposal Package PDF.
+      await api.post(`/submissions/${submissionId}/documents/share-quote-package`, {
         toEmail: shareEmail.trim(),
         subject: `Insurance Quote ${scenarioForm.quoteNumber || submissionId}`,
-        html: buildQuoteDocumentHtml(scenarioForm),
-      });
+      }, { timeout: 180000 });
       setShareState('sent');
     } catch (err: any) {
       setShareState('error');
@@ -6477,6 +6483,9 @@ export default function NewSubmission() {
                             <Field label="Recipient Email" required>
                               <Input value={shareEmail} onChange={setShareEmail} placeholder="name@example.com" />
                             </Field>
+                            <div style={{ color: '#6b7280', fontSize: 12, marginTop: 6 }}>
+                              The Quote Proposal Package PDF is generated and attached. This can take up to a minute.
+                            </div>
                             {shareError && <div style={{ color: '#dc2626', fontSize: 12, marginTop: 6 }}>{shareError}</div>}
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
