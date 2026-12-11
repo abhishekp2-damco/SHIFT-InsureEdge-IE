@@ -9,8 +9,8 @@
 | WP-0 Foundation | (shared: state documents, package builder, policy emails, daily jobs) | `feature/golive-wp0-foundation` | Merged |
 | WP-1 Documents | SOTP-219, 228, 236, 244, 251, 259, 267, 280 (+ IN-2362) | `feature/golive-wp1-documents` | Merged |
 | WP-2 Cancellation | SOTP-274, 286, 292, 300 (+ IN-2504) | `feature/golive-wp2-cancellation` | Merged |
-| WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | Pushed, not merged |
-| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | — | Not started |
+| WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | Merged |
+| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | `feature/golive-wp4-pending-cancellation` | In progress |
 
 In Jira, the active stories are in **Dev Ready**. The SOTP workflow has no "In Progress" status.
 
