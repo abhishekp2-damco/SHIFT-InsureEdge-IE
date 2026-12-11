@@ -106,6 +106,28 @@ Run `database/tools/regenerate.ps1`. It regenerates `LegacyModelMapping.g.cs`, `
 `mssql-app/*.sql` scripts, and fails if the SQL Server model is invalid. Overrides (which legacy table an entity uses,
 legacy misspellings, converters, columns with a different meaning) live at the top of `tools/map-model.ps1`.
 
+Tables that need more than the EF model can say (default values, CHECK constraints, seed rows) also get their own
+numbered `mssql-app` script. The generated `002_app_schema.sql` creates the table first; the own script adds the
+rest, guarded, so either order gives the same result (see `015`–`017`).
+
+## Script numbers for parallel work
+
+To keep parallel branches from both creating script `0NN`, each Go-Live work package has its own range in
+`database/mssql-app` (add every new script to `copy-server-data.ps1` and `setup-local-sqlserver.ps1` too):
+
+| Range | Work package |
+|---|---|
+| 015–019 | WP-0 Go-Live foundation (015 state documents, 016 document package parts, 017 policy email templates) |
+| 020–029 | WP-1 Documents (quote and policy packages) |
+| 030–039 | WP-2 Cancellation |
+| 040–049 | WP-3 Do Not Renew |
+| 050–059 | WP-4 Pending Cancellation |
+
+Running several sessions at once (one git worktree each): give each its own API and Vite port, e.g.
+`dotnet run --urls http://localhost:5002` and `VITE_API_PROXY=http://localhost:5002 npm run dev -- --port 3002`.
+CORS already allows `localhost:3000`–`3004` (override with `CORS_ORIGINS`). All sessions share the same local
+databases, so apply each other's new scripts before testing.
+
 ## Conversion status (module by module)
 
 All code builds and the 274 unit tests pass; **nothing has been run against a SQL Server database yet**.

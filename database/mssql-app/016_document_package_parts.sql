@@ -30,6 +30,17 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_DocumentPackagePart_Order' AND object_id = OBJECT_ID(N'dbo.DocumentPackagePart'))
     CREATE UNIQUE INDEX [UX_DocumentPackagePart_Order] ON [dbo].[DocumentPackagePart] ([ClientId], [PackageCode], [SortOrder]);
 GO
+-- When 002_app_schema.sql (generated from the EF model) created the table first, add what it leaves out.
+IF OBJECT_ID(N'dbo.DF_DocumentPackagePart_IsRequired', N'D') IS NULL
+    ALTER TABLE [dbo].[DocumentPackagePart] ADD CONSTRAINT [DF_DocumentPackagePart_IsRequired] DEFAULT 1 FOR [IsRequired];
+IF OBJECT_ID(N'dbo.DF_DocumentPackagePart_IsActive', N'D') IS NULL
+    ALTER TABLE [dbo].[DocumentPackagePart] ADD CONSTRAINT [DF_DocumentPackagePart_IsActive] DEFAULT 1 FOR [IsActive];
+IF OBJECT_ID(N'dbo.CK_DocumentPackagePart_Type', N'C') IS NULL
+    ALTER TABLE [dbo].[DocumentPackagePart] ADD CONSTRAINT [CK_DocumentPackagePart_Type] CHECK (
+           ([PartType] = N'Plumsail'      AND [ProductDocumentName] IS NOT NULL)
+        OR ([PartType] = N'Static'        AND [BlobPath] IS NOT NULL)
+        OR ([PartType] = N'StateDocument' AND [StateDocumentKind] IS NOT NULL));
+GO
 -- Quote Proposal Package: Quote Proposal Declaration (required) + UW Specific Change Endorsement
 -- (optional until its Plumsail template is configured). Same as the code's built-in default.
 INSERT INTO [dbo].[DocumentPackagePart] ([ClientId], [PackageCode], [SortOrder], [PartType], [ProductDocumentName], [IsRequired])

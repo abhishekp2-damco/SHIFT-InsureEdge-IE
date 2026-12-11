@@ -1078,6 +1078,22 @@ internal static class LegacyModelMapping
             b.Property("UserId").HasColumnName("UserId").HasColumnType("bigint");
         });
 
+        // DocumentPackagePart: App -> APP.DocumentPackagePart  (no legacy twin)
+        modelBuilder.Entity<DocumentPackagePart>(b =>
+        {
+            b.ToTable("DocumentPackagePart");
+            b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("BlobPath").HasColumnName("BlobPath").HasColumnType("nvarchar(max)");
+            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
+            b.Property("IsActive").HasColumnName("IsActive").HasColumnType("bit");
+            b.Property("IsRequired").HasColumnName("IsRequired").HasColumnType("bit");
+            b.Property("PackageCode").HasColumnName("PackageCode").HasColumnType("nvarchar(max)");
+            b.Property("PartType").HasColumnName("PartType").HasColumnType("nvarchar(max)");
+            b.Property("ProductDocumentName").HasColumnName("ProductDocumentName").HasColumnType("nvarchar(max)");
+            b.Property("SortOrder").HasColumnName("SortOrder").HasColumnType("int");
+            b.Property("StateDocumentKind").HasColumnName("StateDocumentKind").HasColumnType("nvarchar(max)");
+        });
+
         // GeneratedReport: App -> APP.GeneratedReport  (no legacy twin)
         modelBuilder.Entity<GeneratedReport>(b =>
         {
@@ -1237,6 +1253,7 @@ internal static class LegacyModelMapping
         {
             b.ToTable("InsuranceSubProduct");
             b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("DisplayOrder").HasColumnName("DisplayOrder").HasColumnType("int");
             b.Property("ProductId").HasColumnName("ProductId").HasColumnType("bigint");
             b.Property("SubProductName").HasColumnName("SubProductName").HasColumnType("nvarchar(75)");
         });
@@ -1706,6 +1723,18 @@ internal static class LegacyModelMapping
             b.Property("Version").HasColumnName("Version").HasColumnType("nvarchar(5)");
         });
 
+        // PolicyEmailTemplate: App -> APP.PolicyEmailTemplate  (no legacy twin)
+        modelBuilder.Entity<PolicyEmailTemplate>(b =>
+        {
+            b.ToTable("PolicyEmailTemplate");
+            b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
+            b.Property("HtmlBody").HasColumnName("HtmlBody").HasColumnType("nvarchar(max)");
+            b.Property("IsActive").HasColumnName("IsActive").HasColumnType("bit");
+            b.Property("Subject").HasColumnName("Subject").HasColumnType("nvarchar(max)");
+            b.Property("TemplateCode").HasColumnName("TemplateCode").HasColumnType("nvarchar(max)");
+        });
+
         // PolicyExtended: Legacy -> DEV.Policy_Extended  (name match)
         modelBuilder.Entity<PolicyExtended>(b =>
         {
@@ -1896,9 +1925,15 @@ internal static class LegacyModelMapping
             b.SplitToTable("PolicyPaymentTransaction_App", t =>
             {
                 t.Property("ClientId").HasColumnName("ClientId");
+                t.Property("TranzpayCallbackReceivedOn").HasColumnName("TranzpayCallbackReceivedOn");
+                t.Property("TranzpayLastCheckedOn").HasColumnName("TranzpayLastCheckedOn");
+                t.Property("TranzpayVerificationAttempts").HasColumnName("TranzpayVerificationAttempts");
                 t.Property("UpdatedBy").HasColumnName("UpdatedBy");
             });
             b.Property("ClientId").HasColumnType("bigint");
+            b.Property("TranzpayCallbackReceivedOn").HasColumnType("datetime2");
+            b.Property("TranzpayLastCheckedOn").HasColumnType("datetime2");
+            b.Property("TranzpayVerificationAttempts").HasColumnType("int");
             b.Property("UpdatedBy").HasColumnType("bigint");
         });
 
@@ -2373,6 +2408,27 @@ internal static class LegacyModelMapping
             b.Property("IsViewPermission").HasColumnName("IsViewPermission").HasColumnType("bit");
             b.Property("IsViewSensitiveInfo").HasColumnName("IsViewSensitiveInfo").HasColumnType("bit");
             b.Property("ScreenId").HasColumnName("ScreenID").HasColumnType("bigint");
+            b.SplitToTable("ScreenPermissions_App", t =>
+            {
+                t.Property("UpdatedBy").HasColumnName("UpdatedBy");
+                t.Property("UpdatedOn").HasColumnName("UpdatedOn");
+            });
+            b.Property("UpdatedBy").HasColumnType("bigint");
+            b.Property("UpdatedOn").HasColumnType("datetimeoffset");
+        });
+
+        // StateDocument: App -> APP.StateDocument  (no legacy twin)
+        modelBuilder.Entity<StateDocument>(b =>
+        {
+            b.ToTable("StateDocument");
+            b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("BlobPath").HasColumnName("BlobPath").HasColumnType("nvarchar(max)");
+            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
+            b.Property("DocumentKind").HasColumnName("DocumentKind").HasColumnType("nvarchar(max)");
+            b.Property("FileName").HasColumnName("FileName").HasColumnType("nvarchar(max)");
+            b.Property("IsActive").HasColumnName("IsActive").HasColumnType("bit");
+            b.Property("ProductDocumentName").HasColumnName("ProductDocumentName").HasColumnType("nvarchar(max)");
+            b.Property("StateAbbreviation").HasColumnName("StateAbbreviation").HasColumnType("nvarchar(max)");
         });
 
         // StoredReportFile: App -> APP.StoredReportFile  (no legacy twin)

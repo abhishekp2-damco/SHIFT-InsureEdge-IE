@@ -21,3 +21,7 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_PolicyEmailTemplate_Code' AND object_id = OBJECT_ID(N'dbo.PolicyEmailTemplate'))
     CREATE UNIQUE INDEX [UX_PolicyEmailTemplate_Code] ON [dbo].[PolicyEmailTemplate] ([ClientId], [TemplateCode]);
 GO
+-- When 002_app_schema.sql (generated from the EF model) created the table first, add what it leaves out.
+IF OBJECT_ID(N'dbo.DF_PolicyEmailTemplate_IsActive', N'D') IS NULL
+    ALTER TABLE [dbo].[PolicyEmailTemplate] ADD CONSTRAINT [DF_PolicyEmailTemplate_IsActive] DEFAULT 1 FOR [IsActive];
+GO

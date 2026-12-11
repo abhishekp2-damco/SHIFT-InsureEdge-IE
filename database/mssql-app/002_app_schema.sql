@@ -80,6 +80,35 @@ IF COL_LENGTH(N'dbo.[CoverageType]', N'Name') IS NULL ALTER TABLE [dbo].[Coverag
 IF COL_LENGTH(N'dbo.[CoverageType]', N'ClaimType') IS NULL ALTER TABLE [dbo].[CoverageType] ADD [ClaimType] nvarchar(100) NULL;
 GO
 
+IF OBJECT_ID(N'dbo.[DocumentPackagePart]', N'U') IS NULL
+BEGIN
+CREATE TABLE [DocumentPackagePart] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [PackageCode] nvarchar(60) NOT NULL,
+    [SortOrder] int NOT NULL,
+    [PartType] nvarchar(20) NOT NULL,
+    [ProductDocumentName] nvarchar(200) NULL,
+    [BlobPath] nvarchar(500) NULL,
+    [StateDocumentKind] nvarchar(40) NULL,
+    [IsRequired] bit NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_DocumentPackagePart] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'ClientId') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'PackageCode') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [PackageCode] nvarchar(60) NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'SortOrder') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [SortOrder] int NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'PartType') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [PartType] nvarchar(20) NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'ProductDocumentName') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [ProductDocumentName] nvarchar(200) NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'BlobPath') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [BlobPath] nvarchar(500) NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'StateDocumentKind') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [StateDocumentKind] nvarchar(40) NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'IsRequired') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [IsRequired] bit NULL;
+IF COL_LENGTH(N'dbo.[DocumentPackagePart]', N'IsActive') IS NULL ALTER TABLE [dbo].[DocumentPackagePart] ADD [IsActive] bit NULL;
+GO
+
 IF OBJECT_ID(N'dbo.[ImpactedAsset]', N'U') IS NULL
 BEGIN
 CREATE TABLE [ImpactedAsset] (
@@ -128,6 +157,27 @@ IF COL_LENGTH(N'dbo.[PolicyConfigurationRequestedBy]', N'Label') IS NULL ALTER T
 IF COL_LENGTH(N'dbo.[PolicyConfigurationRequestedBy]', N'SortOrder') IS NULL ALTER TABLE [dbo].[PolicyConfigurationRequestedBy] ADD [SortOrder] int NULL;
 IF COL_LENGTH(N'dbo.[PolicyConfigurationRequestedBy]', N'IsActive') IS NULL ALTER TABLE [dbo].[PolicyConfigurationRequestedBy] ADD [IsActive] bit NULL;
 IF COL_LENGTH(N'dbo.[PolicyConfigurationRequestedBy]', N'TypeOfCompany') IS NULL ALTER TABLE [dbo].[PolicyConfigurationRequestedBy] ADD [TypeOfCompany] nvarchar(30) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.[PolicyEmailTemplate]', N'U') IS NULL
+BEGIN
+CREATE TABLE [PolicyEmailTemplate] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [TemplateCode] nvarchar(60) NOT NULL,
+    [Subject] nvarchar(400) NOT NULL,
+    [HtmlBody] nvarchar(max) NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_PolicyEmailTemplate] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'ClientId') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'TemplateCode') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [TemplateCode] nvarchar(60) NULL;
+IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'Subject') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [Subject] nvarchar(400) NULL;
+IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'HtmlBody') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [HtmlBody] nvarchar(max) NULL;
+IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'IsActive') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [IsActive] bit NULL;
 GO
 
 IF OBJECT_ID(N'dbo.[PolicyTransactionType]', N'U') IS NULL
@@ -252,6 +302,31 @@ IF COL_LENGTH(N'dbo.[ReportRunLog]', N'EndedOn') IS NULL ALTER TABLE [dbo].[Repo
 IF COL_LENGTH(N'dbo.[ReportRunLog]', N'Status') IS NULL ALTER TABLE [dbo].[ReportRunLog] ADD [Status] nvarchar(20) NULL;
 IF COL_LENGTH(N'dbo.[ReportRunLog]', N'Error') IS NULL ALTER TABLE [dbo].[ReportRunLog] ADD [Error] nvarchar(max) NULL;
 IF COL_LENGTH(N'dbo.[ReportRunLog]', N'GeneratedReportId') IS NULL ALTER TABLE [dbo].[ReportRunLog] ADD [GeneratedReportId] bigint NULL;
+GO
+
+IF OBJECT_ID(N'dbo.[StateDocument]', N'U') IS NULL
+BEGIN
+CREATE TABLE [StateDocument] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [DocumentKind] nvarchar(40) NOT NULL,
+    [StateAbbreviation] nchar(2) NOT NULL,
+    [ProductDocumentName] nvarchar(200) NULL,
+    [BlobPath] nvarchar(500) NULL,
+    [FileName] nvarchar(260) NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_StateDocument] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[StateDocument]', N'ClientId') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'DocumentKind') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [DocumentKind] nvarchar(40) NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'StateAbbreviation') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [StateAbbreviation] nchar(2) NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'ProductDocumentName') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [ProductDocumentName] nvarchar(200) NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'BlobPath') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [BlobPath] nvarchar(500) NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'FileName') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [FileName] nvarchar(260) NULL;
+IF COL_LENGTH(N'dbo.[StateDocument]', N'IsActive') IS NULL ALTER TABLE [dbo].[StateDocument] ADD [IsActive] bit NULL;
 GO
 
 IF OBJECT_ID(N'dbo.[StoredReportFile]', N'U') IS NULL
@@ -472,6 +547,7 @@ CREATE TABLE [InsuranceSubProduct] (
     [Id] bigint NOT NULL IDENTITY,
     [ProductId] bigint NOT NULL,
     [SubProductName] nvarchar(75) NOT NULL,
+    [DisplayOrder] int NOT NULL,
     CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_InsuranceSubProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE CASCADE
 );
@@ -480,6 +556,7 @@ GO
 
 IF COL_LENGTH(N'dbo.[InsuranceSubProduct]', N'ProductId') IS NULL ALTER TABLE [dbo].[InsuranceSubProduct] ADD [ProductId] bigint NULL;
 IF COL_LENGTH(N'dbo.[InsuranceSubProduct]', N'SubProductName') IS NULL ALTER TABLE [dbo].[InsuranceSubProduct] ADD [SubProductName] nvarchar(75) NULL;
+IF COL_LENGTH(N'dbo.[InsuranceSubProduct]', N'DisplayOrder') IS NULL ALTER TABLE [dbo].[InsuranceSubProduct] ADD [DisplayOrder] int NULL;
 GO
 
 IF OBJECT_ID(N'dbo.[IntermediaryAddress]', N'U') IS NULL
@@ -1101,6 +1178,22 @@ GO
 IF COL_LENGTH(N'dbo.[Contact_App]', N'Id') IS NULL ALTER TABLE [dbo].[Contact_App] ADD [Id] bigint NULL;
 IF COL_LENGTH(N'dbo.[Contact_App]', N'ContactType') IS NULL ALTER TABLE [dbo].[Contact_App] ADD [ContactType] nvarchar(20) NULL;
 IF COL_LENGTH(N'dbo.[Contact_App]', N'EmailId') IS NULL ALTER TABLE [dbo].[Contact_App] ADD [EmailId] nvarchar(max) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.[ScreenPermissions_App]', N'U') IS NULL
+BEGIN
+CREATE TABLE [ScreenPermissions_App] (
+    [Id] bigint NOT NULL,
+    [UpdatedBy] bigint NULL,
+    [UpdatedOn] datetimeoffset NULL,
+    CONSTRAINT [PK_ScreenPermissions_App] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[ScreenPermissions_App]', N'Id') IS NULL ALTER TABLE [dbo].[ScreenPermissions_App] ADD [Id] bigint NULL;
+IF COL_LENGTH(N'dbo.[ScreenPermissions_App]', N'UpdatedBy') IS NULL ALTER TABLE [dbo].[ScreenPermissions_App] ADD [UpdatedBy] bigint NULL;
+IF COL_LENGTH(N'dbo.[ScreenPermissions_App]', N'UpdatedOn') IS NULL ALTER TABLE [dbo].[ScreenPermissions_App] ADD [UpdatedOn] datetimeoffset NULL;
 GO
 
 IF OBJECT_ID(N'dbo.[AdditionalInsured_App]', N'U') IS NULL
@@ -1953,6 +2046,9 @@ BEGIN
 CREATE TABLE [PolicyPaymentTransaction_App] (
     [Id] bigint NOT NULL,
     [ClientId] bigint NOT NULL,
+    [TranzpayLastCheckedOn] datetime2 NULL,
+    [TranzpayCallbackReceivedOn] datetime2 NULL,
+    [TranzpayVerificationAttempts] int NOT NULL,
     [UpdatedBy] bigint NULL,
     CONSTRAINT [PK_PolicyPaymentTransaction_App] PRIMARY KEY ([Id])
 );
@@ -1961,6 +2057,9 @@ GO
 
 IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'Id') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [Id] bigint NULL;
 IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'ClientId') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'TranzpayLastCheckedOn') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [TranzpayLastCheckedOn] datetime2 NULL;
+IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'TranzpayCallbackReceivedOn') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [TranzpayCallbackReceivedOn] datetime2 NULL;
+IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'TranzpayVerificationAttempts') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [TranzpayVerificationAttempts] int NULL;
 IF COL_LENGTH(N'dbo.[PolicyPaymentTransaction_App]', N'UpdatedBy') IS NULL ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [UpdatedBy] bigint NULL;
 GO
 

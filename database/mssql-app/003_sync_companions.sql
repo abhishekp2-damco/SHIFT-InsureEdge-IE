@@ -73,6 +73,11 @@ SELECT l.[Id], N'' FROM [dbo].[Contact] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Contact_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
+INSERT INTO [dbo].[ScreenPermissions_App] ([Id])
+SELECT l.[Id] FROM [dbo].[ScreenPermissions] AS l
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[ScreenPermissions_App] AS a WHERE a.[Id] = l.[Id]);
+GO
+
 INSERT INTO [dbo].[AdditionalInsured_App] ([Id], [ClientId])
 SELECT l.[Id], 0 FROM [dbo].[AdditionalInsured] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[AdditionalInsured_App] AS a WHERE a.[Id] = l.[Id]);
@@ -183,8 +188,8 @@ SELECT l.[Id] FROM [dbo].[PolicyRiskInformation] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PolicyRiskInformation_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 
-INSERT INTO [dbo].[PolicyPaymentTransaction_App] ([Id], [ClientId])
-SELECT l.[Id], 0 FROM [dbo].[PolicyPaymentTransaction] AS l
+INSERT INTO [dbo].[PolicyPaymentTransaction_App] ([Id], [ClientId], [TranzpayVerificationAttempts])
+SELECT l.[Id], 0, 0 FROM [dbo].[PolicyPaymentTransaction] AS l
 WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PolicyPaymentTransaction_App] AS a WHERE a.[Id] = l.[Id]);
 GO
 

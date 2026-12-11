@@ -78,8 +78,25 @@ A 401 on the permissions endpoint means the proxy, API and auth pipeline
 are wired correctly. To log in, use `admin@insureedge.local` with the
 `SEED_ADMIN_PASSWORD` from `.env.mssql`.
 
+## Parallel sessions (one git worktree each)
+
+Give each session its own pair of ports, e.g. API 5002 + Vite 3002:
+
+```bash
+cd "<worktree>/Backend/src/InsureEdge.API" && dotnet run --no-build --urls http://localhost:5002
+cd "<worktree>/Frontend" && VITE_API_PROXY=http://localhost:5002 npm run dev -- --port 3002
+```
+
+CORS allows `localhost:3000`–`3004` by default (`CORS_ORIGINS` overrides it).
+New DB scripts go in the work package's number range (see
+`database/mssql-mirror/README.md`, "Script numbers for parallel work").
+
 ## Notes
 
-- CORS on the API is locked to `localhost:3000`/`:3001` (see `Program.cs`).
 - Do not enable Tranzpay, SMTP or DisburseCloud credentials against copied
   server data.
+- Policy emails: keep `POLICY_EMAIL_MODE=Off` (default) or use `Redirect`
+  with `POLICY_EMAIL_REDIRECT_TO` set to your own address. The copied data
+  holds real customers' email addresses.
+- Daily jobs are off unless `JOBS__<NAME>__ENABLED=true`. Run one on demand
+  with `POST /api/admin/jobs/<name>/run` while logged in as an admin.

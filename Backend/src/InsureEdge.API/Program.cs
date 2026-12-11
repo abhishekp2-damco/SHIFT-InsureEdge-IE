@@ -190,14 +190,18 @@ builder.Services.AddControllers(opts => opts.Filters.Add<InsureEdge.API.Filters.
 builder.Services.AddEndpointsApiExplorer();
 
 // --- CORS (allow frontend dev server) ---
+// CORS_ORIGINS (comma or semicolon separated) replaces the default list. The default covers
+// local ports 3000-3004 (one Vite per parallel worktree session) and the Render frontend.
+var corsOrigins = (builder.Configuration["CORS_ORIGINS"] ?? "")
+    .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+if (corsOrigins.Length == 0)
+    corsOrigins = Enumerable.Range(3000, 5)
+        .SelectMany(port => new[] { $"http://localhost:{port}", $"https://localhost:{port}" })
+        .Append("https://insureedge-frontend.onrender.com")
+        .ToArray();
 builder.Services.AddCors(opts =>
     opts.AddDefaultPolicy(p =>
-        p.WithOrigins(
-            "http://localhost:3000",
-            "https://localhost:3000",
-            "http://localhost:3001",
-            "https://localhost:3001",
-            "https://insureedge-frontend.onrender.com")
+        p.WithOrigins(corsOrigins)
           .AllowAnyHeader()
           .AllowAnyMethod()
           .AllowCredentials())); // credentials required for cookie auth

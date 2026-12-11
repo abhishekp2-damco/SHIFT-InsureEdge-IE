@@ -108,6 +108,22 @@ CREATE TABLE [CoverageType] (
 GO
 
 
+CREATE TABLE [DocumentPackagePart] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [PackageCode] nvarchar(60) NOT NULL,
+    [SortOrder] int NOT NULL,
+    [PartType] nvarchar(20) NOT NULL,
+    [ProductDocumentName] nvarchar(200) NULL,
+    [BlobPath] nvarchar(500) NULL,
+    [StateDocumentKind] nvarchar(40) NULL,
+    [IsRequired] bit NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_DocumentPackagePart] PRIMARY KEY ([Id])
+);
+GO
+
+
 CREATE TABLE [HBRater_ExcessFloodCoverage] (
     [Id] bigint NOT NULL IDENTITY,
     [Type] nvarchar(50) NULL,
@@ -249,6 +265,18 @@ CREATE TABLE [PolicyConfigurationRequestedBy] (
 GO
 
 
+CREATE TABLE [PolicyEmailTemplate] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [TemplateCode] nvarchar(60) NOT NULL,
+    [Subject] nvarchar(400) NOT NULL,
+    [HtmlBody] nvarchar(max) NOT NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_PolicyEmailTemplate] PRIMARY KEY ([Id])
+);
+GO
+
+
 CREATE TABLE [PolicyTransactionType] (
     [Code] nvarchar(50) NOT NULL,
     [Label] nvarchar(100) NOT NULL,
@@ -330,6 +358,20 @@ CREATE TABLE [ReportRunLog] (
     [Error] nvarchar(max) NULL,
     [GeneratedReportId] bigint NULL,
     CONSTRAINT [PK_ReportRunLog] PRIMARY KEY ([Id])
+);
+GO
+
+
+CREATE TABLE [StateDocument] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [DocumentKind] nvarchar(40) NOT NULL,
+    [StateAbbreviation] nchar(2) NOT NULL,
+    [ProductDocumentName] nvarchar(200) NULL,
+    [BlobPath] nvarchar(500) NULL,
+    [FileName] nvarchar(260) NULL,
+    [IsActive] bit NOT NULL,
+    CONSTRAINT [PK_StateDocument] PRIMARY KEY ([Id])
 );
 GO
 
@@ -583,6 +625,7 @@ CREATE TABLE [InsuranceSubProduct] (
     [Id] bigint NOT NULL IDENTITY,
     [ProductId] bigint NOT NULL,
     [SubProductName] nvarchar(75) NOT NULL,
+    [DisplayOrder] int NOT NULL,
     CONSTRAINT [PK_InsuranceSubProduct] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_InsuranceSubProduct_InsuranceProductCatalog_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [InsuranceProductCatalog] ([Id]) ON DELETE CASCADE
 );
@@ -1111,6 +1154,8 @@ CREATE TABLE [ScreenPermissions] (
     [IsViewSensitiveInfo] bit NOT NULL,
     [IsAccessSensitiveDoc] bit NOT NULL,
     [IsApproveReject] bit NOT NULL,
+    [AdjusterId] bigint NULL,
+    [IntermediaryId] bigint NULL,
     CONSTRAINT [PK_ScreenPermissions] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_ScreenPermissions_AppScreen_App_ScreenID] FOREIGN KEY ([ScreenID]) REFERENCES [AppScreen_App] ([Id]) ON DELETE CASCADE,
     CONSTRAINT [FK_ScreenPermissions_Group_App_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Group_App] ([Id])
@@ -1194,6 +1239,16 @@ CREATE TABLE [Contact_App] (
     [EmailId] nvarchar(max) NULL,
     CONSTRAINT [PK_Contact_App] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_Contact_App_Contact_Id] FOREIGN KEY ([Id]) REFERENCES [Contact] ([Id]) ON DELETE CASCADE
+);
+GO
+
+
+CREATE TABLE [ScreenPermissions_App] (
+    [Id] bigint NOT NULL,
+    [UpdatedBy] bigint NULL,
+    [UpdatedOn] datetimeoffset NULL,
+    CONSTRAINT [PK_ScreenPermissions_App] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_ScreenPermissions_App_ScreenPermissions_Id] FOREIGN KEY ([Id]) REFERENCES [ScreenPermissions] ([Id]) ON DELETE CASCADE
 );
 GO
 
@@ -2521,6 +2576,9 @@ GO
 CREATE TABLE [PolicyPaymentTransaction_App] (
     [Id] bigint NOT NULL,
     [ClientId] bigint NOT NULL,
+    [TranzpayLastCheckedOn] datetime2 NULL,
+    [TranzpayCallbackReceivedOn] datetime2 NULL,
+    [TranzpayVerificationAttempts] int NOT NULL,
     [UpdatedBy] bigint NULL,
     CONSTRAINT [PK_PolicyPaymentTransaction_App] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_PolicyPaymentTransaction_App_PolicyPaymentTransaction_Id] FOREIGN KEY ([Id]) REFERENCES [PolicyPaymentTransaction] ([Id]) ON DELETE CASCADE
@@ -3341,6 +3399,10 @@ GO
 
 
 CREATE INDEX [IX_ScreenPermissions_ScreenID] ON [ScreenPermissions] ([ScreenID]);
+GO
+
+
+CREATE UNIQUE INDEX [uix_screen_permissions_client_rights] ON [ScreenPermissions] ([ClientID], [ScreenID]) WHERE group_id IS NULL;
 GO
 
 
