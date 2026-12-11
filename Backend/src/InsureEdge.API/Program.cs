@@ -158,6 +158,9 @@ builder.Services.AddHttpClient("plumsail", c => c.Timeout = TimeSpan.FromSeconds
 builder.Services.AddScoped<IPlumsailDocumentGenerator, InsureEdge.Infrastructure.Documents.PlumsailDocumentGenerator>();
 builder.Services.AddScoped<IDocumentGenerationService, InsureEdge.Infrastructure.Documents.DocumentGenerationService>();
 builder.Services.AddScoped<IBlobStorageService, InsureEdge.Infrastructure.Documents.AzureBlobStorageService>();
+// Go-Live WP-0 building blocks: state documents (SOTP-267/274/322/338/360).
+builder.Services.AddScoped<IRiskStateResolver, InsureEdge.Infrastructure.Documents.RiskStateResolver>();
+builder.Services.AddScoped<IStateDocumentResolver, InsureEdge.Infrastructure.Documents.StateDocumentResolver>();
 
 builder.Services.AddScoped<InsureEdge.Infrastructure.Rating.RaterBootstrap>();
 builder.Services.AddMemoryCache(); // aggregate-level "Cache in Minutes" support — still needed elsewhere

@@ -122,5 +122,6 @@ if (-not $SkipRebuild) {
     Invoke-SqlFile $app "$root\mssql-app\012_client_rights.sql"
     Invoke-SqlFile $app "$root\mssql-app\013_lob_sub_products_master.sql"
     Invoke-SqlFile $app "$root\mssql-app\014_tranzpay_columns.sql"   # Tranzpay columns on PolicyPaymentTransaction_App
+    Invoke-SqlFile $app "$root\mssql-app\015_state_documents.sql"    # Go-Live WP-0: state document lookup
 }
 Write-Host ("Done in {0:N0} s." -f $sw.Elapsed.TotalSeconds)

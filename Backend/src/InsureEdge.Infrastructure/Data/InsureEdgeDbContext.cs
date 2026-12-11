@@ -123,6 +123,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<NoteFile> NoteFiles => Set<NoteFile>();
     public DbSet<ProductDocument> ProductDocuments => Set<ProductDocument>();
     public DbSet<RiskAddress> RiskAddresses => Set<RiskAddress>();
+    public DbSet<StateDocument> StateDocuments => Set<StateDocument>();
     public DbSet<PolicyRiskInformation> PolicyRiskInformation => Set<PolicyRiskInformation>();
     public DbSet<AdditionalInsured> AdditionalInsureds => Set<AdditionalInsured>();
     public DbSet<AdditionalOrganisation> AdditionalOrganisations => Set<AdditionalOrganisation>();
@@ -1525,6 +1526,20 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
             });
             // SOTP-177: sub-products list in the LOB master order (013_lob_sub_products_master.sql).
             modelBuilder.Entity<InsuranceSubProduct>().Property(x => x.DisplayOrder).HasColumnName("DisplayOrder").HasColumnType("int");
+            // Go-Live WP-0 app tables (database/mssql-app/015-017).
+            modelBuilder.Entity<StateDocument>(b =>
+            {
+                b.ToTable("StateDocument");
+                b.HasKey(x => x.Id);
+                b.Property(x => x.Id).HasColumnType("bigint");
+                b.Property(x => x.ClientId).HasColumnType("bigint");
+                b.Property(x => x.DocumentKind).HasColumnType("nvarchar(40)");
+                b.Property(x => x.StateAbbreviation).HasColumnType("nchar(2)");
+                b.Property(x => x.ProductDocumentName).HasColumnType("nvarchar(200)");
+                b.Property(x => x.BlobPath).HasColumnType("nvarchar(500)");
+                b.Property(x => x.FileName).HasColumnType("nvarchar(260)");
+                b.Property(x => x.IsActive).HasColumnType("bit");
+            });
         }
     }
 
