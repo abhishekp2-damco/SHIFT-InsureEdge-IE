@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useStat
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Landmark, Receipt, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
 import * as fv from '../utils/fieldValidation';
-import { policyStatusLabel } from '../utils/policyStatus';
+import { PENDING_CANCELLATION, policyStatusLabel } from '../utils/policyStatus';
 import { quotesPoliciesApi } from '../api/quotesPolicies';
 import { authApi } from '../api/auth';
 import type { PolicySummaryDto, PolicyTransactionDto, PolicyPendingTransactionDto, PolicyContactDto, PolicyBillingDetailDto, PolicyClaimRowDto, PolicyTimelineEntryDto, PolicyCancellationPreview, CancelRewritePreview, CancelRewriteResult, NoteDto, NoteFileDto, UploadedDocument } from '../types/Policy';
@@ -477,7 +477,8 @@ const isProducerLogin = useIsProducerLogin();
   const ref = useRef<HTMLDivElement>(null);
   const isDoNotRenew = policyStatus === 'DONOTRENEW';
   const canEndorse = policyStatus === 'Active' || policyStatus === 'Bound';
-  const canCancel = policyStatus === 'Active';
+  // Go-Live WP-4: a Pending Cancellation (late installment) policy is still in force and can be cancelled.
+  const canCancel = policyStatus === 'Active' || policyStatus === PENDING_CANCELLATION;
   const canCancelRewrite = policyStatus === 'Active';
   const canDoNotRenew = policyStatus === 'Active';
 
@@ -995,6 +996,7 @@ function StatusBadge({ status }: { status: string }) {
     Active: { border: '#008c55', bg: '#d7f7e4', color: '#006b3c' },
     Bound: { border: '#0B5AA0', bg: '#e0f0ff', color: '#0B5AA0' },
     DONOTRENEW: { border: '#9ca3af', bg: '#f3f4f6', color: '#4b5563' },
+    [PENDING_CANCELLATION]: { border: '#ea580c', bg: '#ffedd5', color: '#9a3412' },
   };
   const variant = variants[status] ?? variants['Non-Renewed'];
   return (

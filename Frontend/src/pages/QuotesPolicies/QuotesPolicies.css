@@ -729,6 +729,7 @@ a.nav-item.active {
 .badge-bound { background: #d1fae5; color: #065f46; }
 .badge-active { background: #d1fae5; color: #065f46; }
 .badge-cancelled { background: #fee2e2; color: #991b1b; }
+.badge-pendingcancellation { background: #ffedd5; color: #9a3412; }
 .badge-dot {
   width: 6px;
   height: 6px;
