@@ -360,10 +360,9 @@ public record NoticeOfNonRenewalInfoDto(
     string NonRenewEffDt
 );
 
-public record DoNotRenewRequestDto(
-    bool CheckBoxYourNonRenewal,
-    List<bool> Attributes // 65 items, Attribute1..65
-);
+// Go-Live WP-3 (SOTP-322): the reason checkboxes screen is gone; the underwriter uploads the
+// state Notice of Cancellation or Nonrenewal instead, and its id is required here.
+public record DoNotRenewRequestDto(long? NonRenewNoticeDocumentId = null);
 
 public record DoNotRenewResultDto(string PolicyNumber, string PolicyStatus);
 

@@ -277,6 +277,20 @@ CREATE TABLE [PolicyEmailTemplate] (
 GO
 
 
+CREATE TABLE [PolicyNoticeUpload] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [PolicyId] bigint NOT NULL,
+    [PolicyDocumentId] bigint NOT NULL,
+    [NoticeKind] nvarchar(20) NOT NULL,
+    [CreatedBy] bigint NULL,
+    [CreatedOn] datetime2 NOT NULL,
+    [EmailedOn] datetime2 NULL,
+    CONSTRAINT [PK_PolicyNoticeUpload] PRIMARY KEY ([Id])
+);
+GO
+
+
 CREATE TABLE [PolicyTransactionType] (
     [Code] nvarchar(50) NOT NULL,
     [Label] nvarchar(100) NOT NULL,
@@ -3256,6 +3270,10 @@ GO
 
 
 CREATE INDEX [IX_PolicyMortgage_PolicyId] ON [PolicyMortgage] ([PolicyId]);
+GO
+
+
+CREATE INDEX [IX_PolicyNoticeUpload_PolicyId_NoticeKind] ON [PolicyNoticeUpload] ([PolicyId], [NoticeKind]);
 GO
 
 

@@ -8,6 +8,7 @@ using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
 using InsureEdge.Application.Validation;
 using InsureEdge.Domain.Enums;
+using InsureEdge.Infrastructure.BackgroundJobs;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -168,10 +169,23 @@ public class SubmissionsController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(string id)
+    public async Task<IActionResult> Delete(string id,
+        [FromServices] IDoNotRenewNoticeService nonrenewals, [FromServices] IProducerNonrenewalQueue nonrenewalQueue,
+        [FromServices] ICurrentTenantService tenant)
     {
+        // Go-Live WP-3 (SOTP-338, 308): a producer deleting a renewal quote means the insured is not
+        // renewing; the state notice is generated and emailed in the background. Look it up before
+        // the delete removes the linked renewal draft.
+        var renewalPolicyNumber = tenant.ProducerId.HasValue
+            ? await nonrenewals.FindRenewalPolicyNumberAsync(tenant.ClientId, id, HttpContext.RequestAborted)
+            : null;
+
         var deleted = await _submissions.DeleteAsync(id);
-        return deleted ? NoContent() : NotFound(new { error = "Submission not found." });
+        if (!deleted) return NotFound(new { error = "Submission not found." });
+
+        if (renewalPolicyNumber != null)
+            nonrenewalQueue.Queue(new ProducerNonrenewalRequest(tenant.ClientId, renewalPolicyNumber, tenant.UserId));
+        return NoContent();
     }
 
     // â”€â”€â”€ Finalize Quote: payment plan (OutSystems SaveOnClick / GetPolicyDetails) â”€â”€â”€

@@ -323,6 +323,26 @@ public class PoliciesController : ControllerBase
         return info == null ? NotFound() : Ok(info);
     }
 
+    // ── Go-Live WP-3: Do Not Renew notice (SOTP-322) ──
+
+    /// <summary>The risk state's Word notice for a nonrenewal at the policy's expiration date.</summary>
+    [HttpPost("{policyNumber}/non-renew-notice/download")]
+    [ProducerForbidden]
+    public async Task<IActionResult> DownloadNonRenewNotice(string insuredType, string policyNumber, [FromServices] IPolicyNoticeService notices)
+    {
+        var file = await notices.GenerateStateNoticeAsync(_tenant.ClientId, policyNumber,
+            new PolicyNoticeRequest(PolicyNoticeKind.Nonrenewal, null, null, null, null), HttpContext.RequestAborted);
+        if (!file.Success) return UnprocessableEntity(new { error = file.Message });
+        return File(file.Bytes!, file.ContentType ?? "application/octet-stream", file.FileName);
+    }
+
+    /// <summary>Saves the completed notice under Documents &gt; Client Documents; the id goes with Submit.</summary>
+    [HttpPost("{policyNumber}/non-renew-notice")]
+    [ProducerForbidden]
+    [RequestSizeLimit(25 * 1024 * 1024)]
+    public Task<IActionResult> UploadNonRenewNotice(string insuredType, string policyNumber, IFormFile file,
+        [FromServices] IPolicyNoticeService notices) => UploadCancelNotice(insuredType, policyNumber, file, notices);
+
     [HttpPost("{policyNumber}/do-not-renew")]
     [ProducerForbidden]
     public async Task<IActionResult> SubmitDoNotRenew(string insuredType, string policyNumber, [FromBody] DoNotRenewRequestDto request)
@@ -330,6 +350,10 @@ public class PoliciesController : ControllerBase
         try
         {
             return Ok(await _quotes.SubmitDoNotRenewAsync(policyNumber, request));
+        }
+        catch (NonRenewNoticeRequiredException ex)
+        {
+            return BadRequest(new { error = ex.Message, code = "NonRenewNoticeRequired" });
         }
         catch (InvalidOperationException ex)
         {

@@ -180,6 +180,31 @@ IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'HtmlBody') IS NULL ALTER TABLE [db
 IF COL_LENGTH(N'dbo.[PolicyEmailTemplate]', N'IsActive') IS NULL ALTER TABLE [dbo].[PolicyEmailTemplate] ADD [IsActive] bit NULL;
 GO
 
+IF OBJECT_ID(N'dbo.[PolicyNoticeUpload]', N'U') IS NULL
+BEGIN
+CREATE TABLE [PolicyNoticeUpload] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [PolicyId] bigint NOT NULL,
+    [PolicyDocumentId] bigint NOT NULL,
+    [NoticeKind] nvarchar(20) NOT NULL,
+    [CreatedBy] bigint NULL,
+    [CreatedOn] datetime2 NOT NULL,
+    [EmailedOn] datetime2 NULL,
+    CONSTRAINT [PK_PolicyNoticeUpload] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'ClientId') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'PolicyId') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [PolicyId] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'PolicyDocumentId') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [PolicyDocumentId] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'NoticeKind') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [NoticeKind] nvarchar(20) NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'CreatedBy') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [CreatedBy] bigint NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'CreatedOn') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [CreatedOn] datetime2 NULL;
+IF COL_LENGTH(N'dbo.[PolicyNoticeUpload]', N'EmailedOn') IS NULL ALTER TABLE [dbo].[PolicyNoticeUpload] ADD [EmailedOn] datetime2 NULL;
+GO
+
 IF OBJECT_ID(N'dbo.[PolicyTransactionType]', N'U') IS NULL
 BEGIN
 CREATE TABLE [PolicyTransactionType] (
@@ -2427,6 +2452,10 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_IntermediaryScreenPermission_ScreenId' AND object_id = OBJECT_ID(N'dbo.[IntermediaryScreenPermission]'))
     CREATE INDEX [IX_IntermediaryScreenPermission_ScreenId] ON [IntermediaryScreenPermission] ([ScreenId]);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PolicyNoticeUpload_PolicyId_NoticeKind' AND object_id = OBJECT_ID(N'dbo.[PolicyNoticeUpload]'))
+    CREATE INDEX [IX_PolicyNoticeUpload_PolicyId_NoticeKind] ON [PolicyNoticeUpload] ([PolicyId], [NoticeKind]);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PolicyRiskInformation_App_RiskAddressId' AND object_id = OBJECT_ID(N'dbo.[PolicyRiskInformation_App]'))

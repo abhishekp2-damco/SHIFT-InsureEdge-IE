@@ -148,11 +148,16 @@ public class PolicyNoticeService : IPolicyNoticeService
 
             // C. Dates.
             ["NoticeDate"] = D(noticeDate),
-            ["EffectiveDate"] = D(r.EffectiveDate),
+            ["EffectiveDate"] = D(r.EffectiveDate ?? f.PolicyExpirationDate),
             ["EffectiveTime"] = EffectiveTime,
 
             // D. Statement (SOTP-338 uses "This is a nonrenewal. Reason: Client Request").
-            ["Statement"] = $"This is a {(isCancellation ? "cancellation" : "nonrenewal")}. Reason: {reason}".TrimEnd(' ', ':'),
+            ["Statement"] = string.IsNullOrWhiteSpace(reason)
+                ? $"This is a {(isCancellation ? "cancellation" : "nonrenewal")}."
+                : $"This is a {(isCancellation ? "cancellation" : "nonrenewal")}. Reason: {reason}",
+            // SOTP-338: 'X' on the "This is a nonrenewal. Reason:" row in Section D.
+            ["NonrenewalReasonRow"] = X(!isCancellation && !string.IsNullOrWhiteSpace(reason)),
+            ["NonrenewalReason"] = isCancellation ? "" : reason,
 
             // I. Delivery: 'X' on Electronic delivery, Mortgagee/Loss Payee, Scheduled Lender(s) and Loss Payee(s).
             ["DeliveryElectronic"] = "X",
@@ -217,34 +222,45 @@ public class PolicyNoticeService : IPolicyNoticeService
     {
         var policyId = await CurrentPolicyIdAsync(clientId, policyNumber, ct)
             ?? throw new KeyNotFoundException($"Policy '{policyNumber}' not found.");
+        var document = await SaveDocumentAsync(_db, _blob, _log, clientId, policyId, userId, fileName,
+            ClientUploadTransactionType, content, contentType, ct);
+        return new ClientDocumentDto(document.Id, document.FileName ?? fileName, document.CreatedOn);
+    }
 
+    /// <summary>
+    /// Saves a notice as a PolicyDocument: in blob storage when it is set up, otherwise (local runs) in
+    /// the row's BinaryFileTemp, as OutSystems does.
+    /// </summary>
+    internal static async Task<PolicyDocument> SaveDocumentAsync(InsureEdgeDbContext db, IBlobStorageService blobs, ILogger log,
+        long clientId, long policyId, long userId, string fileName, string transactionType, Stream content, string? contentType,
+        CancellationToken ct)
+    {
         var document = new PolicyDocument
         {
             ClientId = clientId,
             PolicyId = policyId,
             FileName = Path.GetFileName(fileName),
             FileType = Path.GetExtension(fileName).TrimStart('.'),
-            TransactionType = ClientUploadTransactionType,
+            TransactionType = transactionType,
             CreatedBy = userId,
             CreatedOn = DateTime.UtcNow,
         };
-        if (_blob.IsConfigured)
+        if (blobs.IsConfigured)
         {
-            document.BlobPath = await _blob.UploadPolicyDocumentAsync(clientId.ToString(), policyId.ToString(), NoticeBlobCategory,
+            document.BlobPath = await blobs.UploadPolicyDocumentAsync(clientId.ToString(), policyId.ToString(), NoticeBlobCategory,
                 document.FileName, content, contentType, ct);
         }
         else
         {
-            // No blob storage (local runs): keep the file in the row, as OutSystems' BinaryFileTemp does.
             using var buffer = new MemoryStream();
             await content.CopyToAsync(buffer, ct);
             document.BinaryFileTemp = buffer.ToArray();
-            _log.LogWarning("Blob storage is not configured; the cancel notice for policy {PolicyId} is stored in the database row.", policyId);
+            log.LogWarning("Blob storage is not configured; {File} for policy {PolicyId} is stored in the database row.", document.FileName, policyId);
         }
 
-        _db.PolicyDocuments.Add(document);
-        await _db.SaveChangesAsync(ct);
-        return new ClientDocumentDto(document.Id, document.FileName, document.CreatedOn);
+        db.PolicyDocuments.Add(document);
+        await db.SaveChangesAsync(ct);
+        return document;
     }
 
     // ── Emails (SOTP-300) ──────────────────────────────────────────────────
@@ -252,15 +268,25 @@ public class PolicyNoticeService : IPolicyNoticeService
     public async Task<PolicyEmailResult> SendCancellationEmailsAsync(long policyId, long noticeDocumentId, long userId,
         CancellationToken ct = default)
     {
-        var doc = await _db.PolicyDocuments.Where(d => d.Id == noticeDocumentId && d.PolicyId == policyId)
+        var attachment = await GetDocumentAttachmentAsync(_db, _blob, policyId, noticeDocumentId, ct);
+        if (attachment == null) return PolicyEmailResult.Fail("The uploaded cancel notice was not found or could not be read.");
+        return await _email.SendAsync(new PolicyEmailRequest(policyId, PolicyEmailTemplateCodes.Cancellation,
+            PolicyEmailRouting.SeparateEmails, userId, Attachments: new[] { attachment }), ct);
+    }
+
+    /// <summary>A PolicyDocument of the policy as an email attachment (blob or BinaryFileTemp); null if missing.</summary>
+    internal static async Task<EmailAttachment?> GetDocumentAttachmentAsync(InsureEdgeDbContext db, IBlobStorageService blobs,
+        long policyId, long documentId, CancellationToken ct)
+    {
+        var doc = await db.PolicyDocuments.Where(d => d.Id == documentId && d.PolicyId == policyId)
             .Select(d => new { d.FileName, d.FileType, d.BlobPath, d.BinaryFileTemp }).FirstOrDefaultAsync(ct);
-        if (doc == null) return PolicyEmailResult.Fail("The uploaded cancel notice was not found.");
+        if (doc == null) return null;
 
         byte[]? bytes = doc.BinaryFileTemp;
         string? contentType = null;
         if (!string.IsNullOrEmpty(doc.BlobPath))
         {
-            var blob = await _blob.DownloadAsync(doc.BlobPath, ct);
+            var blob = await blobs.DownloadAsync(doc.BlobPath, ct);
             if (blob != null)
             {
                 await using var stream = blob.Value.Content;
@@ -270,18 +296,19 @@ public class PolicyNoticeService : IPolicyNoticeService
                 contentType = blob.Value.ContentType;
             }
         }
-        if (bytes == null || bytes.Length == 0) return PolicyEmailResult.Fail("The uploaded cancel notice could not be read.");
+        if (bytes == null || bytes.Length == 0) return null;
 
         var fileName = doc.FileName ?? $"{NoticeTitle}.{doc.FileType}";
-        var attachment = new EmailAttachment(fileName, contentType ?? StaticDocumentSource.ContentTypeFor(fileName), bytes);
-        return await _email.SendAsync(new PolicyEmailRequest(policyId, PolicyEmailTemplateCodes.Cancellation,
-            PolicyEmailRouting.SeparateEmails, userId, Attachments: new[] { attachment }), ct);
+        return new EmailAttachment(fileName, contentType ?? StaticDocumentSource.ContentTypeFor(fileName), bytes);
     }
 
+    private Task<long?> CurrentPolicyIdAsync(long clientId, string policyNumber, CancellationToken ct) =>
+        CurrentPolicyIdAsync(_db, clientId, policyNumber, ct);
+
     // Same rule as PolicyQuoteRepository.CurrentPolicyIdAsync: one policy number has many rows.
-    private async Task<long?> CurrentPolicyIdAsync(long clientId, string policyNumber, CancellationToken ct)
+    internal static async Task<long?> CurrentPolicyIdAsync(InsureEdgeDbContext db, long clientId, string policyNumber, CancellationToken ct)
     {
-        var rows = await _db.Policies
+        var rows = await db.Policies
             .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && p.PolicyStatus != "Draft")
             .Select(p => new { p.Id, p.PolicyType, p.PolicyStatus })
             .ToListAsync(ct);

@@ -124,6 +124,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<ProductDocument> ProductDocuments => Set<ProductDocument>();
     public DbSet<RiskAddress> RiskAddresses => Set<RiskAddress>();
     public DbSet<StateDocument> StateDocuments => Set<StateDocument>();
+    public DbSet<PolicyNoticeUpload> PolicyNoticeUploads => Set<PolicyNoticeUpload>();
     public DbSet<DocumentPackagePart> DocumentPackageParts => Set<DocumentPackagePart>();
     public DbSet<PolicyEmailTemplate> PolicyEmailTemplates => Set<PolicyEmailTemplate>();
     public DbSet<PolicyRiskInformation> PolicyRiskInformation => Set<PolicyRiskInformation>();
@@ -1569,6 +1570,21 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
                 b.Property(x => x.Subject).HasColumnType("nvarchar(400)");
                 b.Property(x => x.HtmlBody).HasColumnType("nvarchar(max)");
                 b.Property(x => x.IsActive).HasColumnType("bit");
+            });
+            // Go-Live WP-3 app table (database/mssql-app/040_policy_notice_uploads.sql).
+            modelBuilder.Entity<PolicyNoticeUpload>(b =>
+            {
+                b.ToTable("PolicyNoticeUpload");
+                b.HasKey(x => x.Id);
+                b.Property(x => x.Id).HasColumnType("bigint");
+                b.Property(x => x.ClientId).HasColumnType("bigint");
+                b.Property(x => x.PolicyId).HasColumnType("bigint");
+                b.Property(x => x.PolicyDocumentId).HasColumnType("bigint");
+                b.Property(x => x.NoticeKind).HasColumnType("nvarchar(20)");
+                b.Property(x => x.CreatedBy).HasColumnType("bigint");
+                b.Property(x => x.CreatedOn).HasColumnType("datetime2");
+                b.Property(x => x.EmailedOn).HasColumnType("datetime2");
+                b.HasIndex(x => new { x.PolicyId, x.NoticeKind });
             });
         }
     }

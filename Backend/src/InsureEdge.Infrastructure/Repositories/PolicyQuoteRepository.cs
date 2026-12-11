@@ -2283,7 +2283,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
 
         // Go-Live WP-2 (SOTP-292): the underwriter must upload the completed state notice first.
         // The old generated "Notice of Cancellation" is no longer produced here (SOTP-286).
-        if (!await HasUploadedCancelNoticeAsync(clientId, policy.Id, request.CancelNoticeDocumentId))
+        if (!await HasUploadedNoticeAsync(clientId, policy.Id, request.CancelNoticeDocumentId))
             throw new CancelNoticeRequiredException();
 
         var now = DateTime.UtcNow;
@@ -2426,7 +2426,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
     }
 
     // A Client Documents upload of this policy row (see PolicyNoticeService.UploadNoticeAsync).
-    private async Task<bool> HasUploadedCancelNoticeAsync(long clientId, long policyId, long? documentId) =>
+    private async Task<bool> HasUploadedNoticeAsync(long clientId, long policyId, long? documentId) =>
         documentId.HasValue && await _db.PolicyDocuments.AnyAsync(d => d.Id == documentId.Value && d.ClientId == clientId
             && d.PolicyId == policyId && d.TransactionType == Documents.PolicyNoticeService.ClientUploadTransactionType
             && (d.BlobPath != null || d.BinaryFileTemp != null));
@@ -2635,18 +2635,15 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
     public async Task<DoNotRenewResultDto> SubmitDoNotRenewAsync(
         long clientId, long userId, string policyNumber, DoNotRenewRequestDto request)
     {
-        var anyAttributeSelected = request.Attributes.Any(a => a);
-        if (!request.CheckBoxYourNonRenewal && !anyAttributeSelected)
-            throw new InvalidOperationException("At least one reason is required to generate the Policy Nonrenewal Notice.");
-        if (request.CheckBoxYourNonRenewal && anyAttributeSelected)
-            throw new InvalidOperationException(
-                "The policy can be non-renewed by either the insured or by the Underwriter.  Please correct your selections accordingly.");
-
         var policy = await _db.Policies
             .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && p.PolicyStatus == "Active")
             .OrderByDescending(p => p.Id)
             .FirstOrDefaultAsync()
             ?? throw new InvalidOperationException($"Policy '{policyNumber}' is not Active — cannot set Do Not Renew.");
+
+        // Go-Live WP-3 (SOTP-322): the uploaded state notice replaces the reason checkboxes.
+        if (!await HasUploadedNoticeAsync(clientId, policy.Id, request.NonRenewNoticeDocumentId))
+            throw new NonRenewNoticeRequiredException();
 
         var now = DateTime.UtcNow;
         policy.PolicyStatus = "DONOTRENEW";
@@ -2668,10 +2665,17 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
         };
         _db.Audits.Add(doNotRenewAudit);
 
-        // Best-effort: notice document generation failing (e.g. Plumsail template not
-        // configured for this client) should not block the status change itself.
-        await _documents.GenerateNoticeOfNonRenewalAsync(policy.Id,
-            new NoticeOfNonRenewalSelections(request.CheckBoxYourNonRenewal, request.Attributes));
+        // SOTP-316: the old "Notice of Policy Nonrenewal" is no longer generated. The uploaded notice
+        // is recorded so the 60-day email job (SOTP-330) can attach it.
+        _db.PolicyNoticeUploads.Add(new Domain.Entities.PolicyNoticeUpload
+        {
+            ClientId = clientId,
+            PolicyId = policy.Id,
+            PolicyDocumentId = request.NonRenewNoticeDocumentId!.Value,
+            NoticeKind = Domain.Entities.PolicyNoticeUploadKinds.Nonrenewal,
+            CreatedBy = userId,
+            CreatedOn = now,
+        });
 
         var doNotRenewTransaction = new Domain.Entities.PolicyTransaction
         {

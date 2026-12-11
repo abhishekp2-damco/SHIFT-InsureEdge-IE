@@ -1901,6 +1901,20 @@ internal static class LegacyModelMapping
             b.Property("ClientId").HasColumnType("bigint");
         });
 
+        // PolicyNoticeUpload: App -> APP.PolicyNoticeUpload  (no legacy twin)
+        modelBuilder.Entity<PolicyNoticeUpload>(b =>
+        {
+            b.ToTable("PolicyNoticeUpload");
+            b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
+            b.Property("CreatedBy").HasColumnName("CreatedBy").HasColumnType("bigint");
+            b.Property("CreatedOn").HasColumnName("CreatedOn").HasColumnType("datetime2");
+            b.Property("EmailedOn").HasColumnName("EmailedOn").HasColumnType("datetime2");
+            b.Property("NoticeKind").HasColumnName("NoticeKind").HasColumnType("nvarchar(max)");
+            b.Property("PolicyDocumentId").HasColumnName("PolicyDocumentId").HasColumnType("bigint");
+            b.Property("PolicyId").HasColumnName("PolicyId").HasColumnType("bigint");
+        });
+
         // PolicyPaymentTransaction: Legacy -> DEV.PolicyPaymentTransaction  (name match)
         modelBuilder.Entity<PolicyPaymentTransaction>(b =>
         {

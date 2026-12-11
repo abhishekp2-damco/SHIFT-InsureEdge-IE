@@ -10,7 +10,7 @@ public enum PolicyNoticeKind { Cancellation, Nonrenewal }
 /// <summary>What the underwriter entered on the Cancellation (or Do Not Renew) screen.</summary>
 public record PolicyNoticeRequest(
     PolicyNoticeKind Kind,
-    DateOnly EffectiveDate,
+    DateOnly? EffectiveDate, // null = the policy's expiration date (nonrenewal)
     string? RequestedBy,
     string? Reason,
     string? OtherReason,
@@ -26,13 +26,21 @@ public static class PolicyNoticeMessages
     /// <summary>SOTP-292: shown when Submit Cancellation is selected and no notice was uploaded.</summary>
     public const string UploadRequired =
         "Please use the Upload Cancel Notice button to attach the appropriate state Notice of Cancellation or Nonrenewal";
+
+    /// <summary>SOTP-322: shown when Do Not Renew is submitted and no notice was uploaded.</summary>
+    public const string NonRenewUploadRequired =
+        "Please use the Upload Non-Renew Notice button to attach the appropriate state Notice of Cancellation or Nonrenewal";
 }
 
-/// <summary>PolicyEmailTemplate codes used by WP-2.</summary>
+/// <summary>PolicyEmailTemplate codes used by WP-2 and WP-3.</summary>
 public static class PolicyEmailTemplateCodes
 {
     /// <summary>SOTP-300: "Inform Insureds &amp; Broker of Cancellation", with the uploaded notice attached.</summary>
     public const string Cancellation = "PolicyCancelled";
+    /// <summary>SOTP-330: "HB is NOT renewing policy", 60 days before expiry, with the uploaded notice.</summary>
+    public const string NonRenewedByHb = "PolicyNonRenewedByHB";
+    /// <summary>SOTP-308: "Insured not renewing policy", when a producer deletes the renewal quote.</summary>
+    public const string NonRenewedByInsured = "PolicyNonRenewedByInsured";
 }
 
 public interface IPolicyNoticeService
@@ -52,4 +60,29 @@ public interface IPolicyNoticeService
 public class CancelNoticeRequiredException : Exception
 {
     public CancelNoticeRequiredException() : base(PolicyNoticeMessages.UploadRequired) { }
+}
+
+/// <summary>Submit Do Not Renew without an uploaded notice of this policy (SOTP-322).</summary>
+public class NonRenewNoticeRequiredException : Exception
+{
+    public NonRenewNoticeRequiredException() : base(PolicyNoticeMessages.NonRenewUploadRequired) { }
+}
+
+/// <summary>
+/// Go-Live WP-3: Do Not Renew notices and emails.
+/// HB-initiated (SOTP-322, 330): the underwriter uploads the notice; 60 days before expiry a daily job
+/// emails it to the insured and broker, CC the additional parties.
+/// Producer-initiated (SOTP-338, 308): deleting a renewal quote generates the notice ("Client Request")
+/// and emails it the same way.
+/// </summary>
+public interface IDoNotRenewNoticeService
+{
+    /// <summary>The policy number when the submission is a renewal quote; otherwise null.</summary>
+    Task<string?> FindRenewalPolicyNumberAsync(long clientId, string submissionId, CancellationToken ct = default);
+
+    /// <summary>SOTP-338/308: generate the nonrenewal notice for the policy, save it, and email it.</summary>
+    Task<PolicyEmailResult> SendProducerNonrenewalAsync(long clientId, string policyNumber, long userId, CancellationToken ct = default);
+
+    /// <summary>SOTP-330: email each Do Not Renew policy's uploaded notice once it is within 60 days of expiry.</summary>
+    Task<DailyJobResult> SendDueHbNonrenewalEmailsAsync(DateOnly today, CancellationToken ct = default);
 }
