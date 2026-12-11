@@ -89,3 +89,55 @@
 .dashboard-top { position: fixed; right: 30px; bottom: 70px; z-index: 40; display: inline-flex; width: 58px; height: 58px; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: #075fa8; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 5px 14px rgba(7, 95, 168, .3); }
 @media (max-width: 1100px) { .dashboard-card-grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); } .dashboard-premium-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .dashboard-page { padding: 8px; } .dashboard-surface { padding: 12px; } .dashboard-heading { align-items: flex-start; margin-bottom: 18px; } .dashboard-heading-actions { align-items: stretch; flex-direction: column; } .dashboard-card-grid { grid-template-columns: 1fr; } .dashboard-pagination { align-items: flex-start; flex-direction: column; } }
+
+/* ══ Legacy (OutSystems) dashboard look - values measured from the legacy app at 1920x1080 ══ */
+.dashboard-page { padding: 0 16px 16px 0; background: transparent; }
+.dashboard-surface { min-height: calc(100vh - 72px); padding: 16px; border: 0; border-radius: 8px; box-shadow: 0 0 2px 2px rgba(10, 13, 18, .06); }
+.dashboard-heading { margin-bottom: 16px; }
+.dashboard-heading h1 { font-size: 20px; font-weight: 700; line-height: 30px; color: #202124; }
+.dashboard-widget-slot, .dashboard-widget { margin: 0 0 16px; padding: 16px; border: 1px solid #dee2e6; border-radius: 8px; background: #fff; }
+.dashboard-section-title, .dashboard-widget h2 { margin: 0 0 16px; font-size: 16px; font-weight: 600; line-height: 24px; color: #202124; }
+.dashboard-card-grid { grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 0; padding: 0; }
+.dashboard-kpi { min-height: 84px; height: 84px; padding: 12px; border: 1px solid #fff; border-radius: 8px; background: linear-gradient(94deg, rgba(227, 58, 196, .06) 0%, rgba(7, 220, 216, .06) 100%); box-shadow: 0 0 2px rgba(10, 13, 18, .08), 0 1px 2px rgba(10, 13, 18, .06); }
+.dashboard-kpi-label { margin: 0 0 2px; font-size: 14px; font-weight: 500; line-height: 20px; color: #202124; }
+.dashboard-kpi-value { font-size: 30px; font-weight: 700; line-height: 36px; }
+.dashboard-kpi svg.dashboard-kpi-icon { width: 42px; height: 42px; stroke-width: 1.6; }
+/* Written Premium by Coverage Level: three flat grey tiles */
+.dashboard-card-grid.plain { grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0; }
+.dashboard-card-grid.plain .dashboard-kpi { height: 60px; min-height: 60px; padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 4px; background: #f7f8fc; box-shadow: none; }
+.dashboard-card-grid.plain .dashboard-kpi-label { margin: 0; font-size: 12px; line-height: 18px; color: #4d5156; }
+.dashboard-card-grid.plain .dashboard-kpi-value { font-size: 16px; font-weight: 600; line-height: 22px; color: #0b5aa0 !important; }
+.dashboard-card-grid.plain .dashboard-kpi svg { width: 32px; height: 32px; }
+/* Failed payments grid */
+.dashboard-table-wrap { border-bottom: 0; }
+.dashboard-alert-table th { font-size: 14px; font-weight: 500; color: #202124; padding: 12px 10px; border-top: 0; }
+.dashboard-alert-table td { font-size: 14px; color: #202124; }
+.dashboard-alert-table.fixed-cols { table-layout: fixed; min-width: 0; width: 100%; }
+.dashboard-alert-table.fixed-cols th:not(:first-child):not(.fill) { width: auto; }
+.dashboard-alert-table.fixed-cols th:first-child { width: 150px; }
+.dashboard-alert-table.fixed-cols .fill { display: none; }
+.dashboard-alert-table.fixed-cols .dashboard-filterable-header { justify-content: space-between; padding-right: 8px; }
+.dashboard-alert-table .dashboard-filterable-header .dashboard-header-control { flex: 0 1 auto; margin: 0 auto; }
+.dashboard-alert-table .dashboard-filter-button svg { width: 22px; height: 22px; }
+.dashboard-no-data { padding: 44px 0 60px !important; text-align: center; font-size: 22px; font-weight: 600; color: #272b30; }
+/* Modify Columns Display menu (matches legacy) */
+.dash-col-panel { position: fixed; z-index: 9999; width: 350px; max-width: 92vw; padding: 16px; background: #fff; border-radius: 4px; box-shadow: 0 4px 18px rgba(0, 0, 0, .2); }
+.dash-col-title { margin: 0 0 10px 2px; font-size: 16px; font-weight: 600; color: #202124; }
+.dash-col-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; margin: 0 0 1px; background: #dff2fd; color: #0b5aa0; font-size: 14px; cursor: pointer; }
+.dash-col-item:hover { background: #cfeafb; }
+.dash-col-item.locked { background: #e8f6fd; color: #7fb4dc; cursor: default; }
+.dash-col-item input { appearance: none; -webkit-appearance: none; position: relative; width: 20px; height: 20px; margin: 0; flex: none; border: 1.5px solid #0b5aa0; border-radius: 3px; background: #fff; cursor: inherit; }
+.dash-col-item input:checked { background: #0b5aa0; }
+.dash-col-item input:checked::after { content: ''; position: absolute; left: 50%; top: 46%; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: translate(-50%, -55%) rotate(45deg); }
+.dash-col-item input:disabled { background: #d5dde3; border-color: #b8c4cc; }
+
+/* Failed-payments grid header: hover / sort / funnel behave like the legacy (Wijmo) grid */
+.dashboard-alert-table th { padding: 0 !important; }
+.dashboard-alert-table .dashboard-filterable-header { position: relative; height: 36px; padding: 0 8px; min-width: 0; }
+.dashboard-alert-table th:hover .dashboard-filterable-header { background: #f3f3f3; }
+.dashboard-alert-table th:hover .dashboard-header-control, .dashboard-alert-table th:hover .dashboard-filter-button { color: #0b5aa0; }
+.dashboard-alert-table .dashboard-filterable-header:hover::after { content: attr(data-tip); position: absolute; left: 12px; top: -40px; z-index: 6; padding: 5px 10px; border: 1px solid #dcdfe4; border-radius: 4px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); color: #202124; font-size: 14px; font-weight: 400; white-space: nowrap; pointer-events: none; }
+.dashboard-sort-tri { margin-left: 4px; font-size: 8px; line-height: 1; color: #0b5aa0; }
+.dashboard-filter-button { padding: 0; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.dashboard-filter-button.active, .dashboard-filter-button.open { color: #0b5aa0; }
+.dashboard-filter-button.active svg path { fill: currentColor; }

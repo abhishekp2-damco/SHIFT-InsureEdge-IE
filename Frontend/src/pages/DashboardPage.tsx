@@ -6,6 +6,8 @@ import { authApi } from '../api/auth';
 import { usePermissions } from '../contexts/PermissionContext';
 import type { DashboardFailedPayment, DashboardPagedResponse, DashboardPendingCancellation, DashboardPreference, DashboardQuoteQuery, DashboardQuoteResponse, DashboardRenewalRadar, DashboardSummary, DashboardWidgetPreference } from '../types/Dashboard';
 import { showPagination } from '../utils/fieldValidation';
+import { FilterPopup, evalOp, type ColFilter } from '../components/grid/GridHelpers';
+import '../components/grid/legacyGrid.css';
 import './DashboardPage.css';
 
 import { NoMatchFound } from '../components/ui/SearchBits';
@@ -34,7 +36,7 @@ function apiMessage(error: unknown, fallback: string) {
 
 function SortButton({ label, column, activeColumn, direction, onSort }: { label: string; column: string; activeColumn: string; direction: 'asc' | 'desc'; onSort: (column: string) => void }) {
   const active = column === activeColumn;
-  return <button type="button" className="dashboard-header-control" onClick={() => onSort(column)} aria-label={`Sort by ${label}${active ? `, ${direction}ending` : ''}`}>{label}{active && <ChevronDown size={14} style={{ transform: direction === 'asc' ? 'rotate(180deg)' : undefined }} />}</button>;
+  return <button type="button" className="dashboard-header-control" onClick={() => onSort(column)} aria-label={`Sort by ${label}${active ? `, ${direction}ending` : ''}`}>{label}{active && <span className="dashboard-sort-tri" aria-hidden="true">{direction === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>;
 }
 
 function KpiIcon({ variant, size = 50 }: { variant: 'uploaded' | 'approved' | 'notApproved' | 'expired' | 'total' | 'active' | 'bound' | 'cancelled' | 'coverage'; size?: number }) {
@@ -86,6 +88,42 @@ function FailedPaymentFilter({ label, filterKey, value, onApply }: { label: stri
   </span>;
 }
 
+const failedCellText = (row: DashboardFailedPayment, key: string): string => {
+  switch (key) {
+    case 'policyNumber': return row.policyNumber || '';
+    case 'effectiveDate': return row.effectiveDate || '-';
+    case 'expiryDate': return row.expiryDate || '-';
+    case 'paymentDate': return row.paymentDate || '';
+    case 'amountDue': return money(row.amountDue, row.currency);
+    default: return '';
+  }
+};
+function matchesColFilter(text: string, f: ColFilter): boolean {
+  if (f.kind === 'value') return f.values.includes(text);
+  const a = evalOp(f.op1, text, f.val1), b = evalOp(f.op2, text, f.val2);
+  if (f.op2 === '(not set)') return a;
+  if (f.op1 === '(not set)') return b;
+  return f.logic === 'and' ? a && b : a || b;
+}
+
+// Legacy-style column filter: funnel button + the two-tab (condition / value) pop-up shared with Quotes & Policies.
+function FailedColumnFilter({ label, colKey, current, options, onApply }: { label: string; colKey: string; current: ColFilter | null; options: string[]; onApply: (key: string, f: ColFilter | null) => void }) {
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  return <span className="dashboard-filter-wrap">
+    <button type="button" className={`dashboard-filter-button${current ? ' active' : ''}${anchor ? ' open' : ''}`} aria-label={`Filter ${label}`} aria-expanded={!!anchor}
+      onClick={event => {
+        if (anchor) { setAnchor(null); return; }
+        const cell = (event.currentTarget.closest('th') ?? event.currentTarget).getBoundingClientRect();
+        setAnchor({ top: cell.bottom, left: cell.left });
+      }}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 5h17L14.5 12v7.5h-5V12z" /></svg>
+    </button>
+    {anchor && <div className="qp-scope qp-legacy" style={{ display: 'contents' }}>
+      <FilterPopup colKey={colKey} colLabel={label} options={options} current={current} anchor={anchor} onApply={f => onApply(colKey, f)} onClose={() => setAnchor(null)} />
+    </div>}
+  </span>;
+}
+
 // "Modify Columns Display" menu behind the hamburger icon in a grid header. Columns marked
 // `locked` (e.g. Action) are always shown and cannot be unticked.
 function ColumnsMenu({ columns, visible, onToggle }: { columns: Array<{ key: string; label: string; locked?: boolean }>; visible: Record<string, boolean>; onToggle: (key: string) => void }) {
@@ -122,13 +160,12 @@ function ColumnsMenu({ columns, visible, onToggle }: { columns: Array<{ key: str
         const rect = event.currentTarget.getBoundingClientRect();
         setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - 268)) });
       }}><Menu size={19} strokeWidth={2.4} /></button>
-    {pos && <div ref={panelRef} role="dialog" aria-label="Modify Columns Display"
-      style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: 260, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.14)', padding: '12px 0', textAlign: 'left', fontWeight: 400, maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}>
-      <div style={{ padding: '0 16px 8px', fontWeight: 600, fontSize: 15, color: '#111827' }}>Modify Columns Display</div>
+    {pos && <div ref={panelRef} role="dialog" aria-label="Modify Columns Display" className="dash-col-panel" style={{ top: pos.top, left: pos.left }}>
+      <div className="dash-col-title">Modify Columns Display</div>
       {columns.map(col => {
         const on = col.locked || visible[col.key] !== false;
-        return <label key={col.key} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 12px', padding: '7px 10px', fontSize: 13, cursor: col.locked ? 'not-allowed' : 'pointer', background: on ? '#e6f3fb' : 'transparent', color: col.locked ? '#6b7280' : '#0b5aa0' }}>
-          <input type="checkbox" checked={on} disabled={col.locked} onChange={() => onToggle(col.key)} style={{ width: 15, height: 15, accentColor: '#0B5AA0' }} />
+        return <label key={col.key} className={`dash-col-item${col.locked ? ' locked' : ''}`}>
+          <input type="checkbox" checked={on} disabled={col.locked} onChange={() => onToggle(col.key)} />
           {col.label}
         </label>;
       })}
@@ -143,7 +180,6 @@ const failedColumns: Array<{ key: string; label: string; locked?: boolean }> = [
   { key: 'expiryDate', label: 'Expiration Date' },
   { key: 'paymentDate', label: 'Installment Due Date' },
   { key: 'amountDue', label: 'Installment Amount' },
-  { key: 'reason', label: 'Reason' },
 ];
 
 function Pagination({ page, pageSize, total, onPage, onPageSize }: { page: number; pageSize: number; total: number; onPage: (page: number) => void; onPageSize?: (size: number) => void }) {
@@ -159,8 +195,8 @@ function Pagination({ page, pageSize, total, onPage, onPageSize }: { page: numbe
   </div>;
 }
 
-function KpiCards({ cards }: { cards: Array<{ label: string; value: number; color: string; icon: React.ReactNode }> }) {
-  return <div className="dashboard-card-grid">{cards.map(card => <div className="dashboard-kpi" key={card.label}><div><div className="dashboard-kpi-label">{card.label}</div><div className="dashboard-kpi-value" style={{ color: card.color }}>{card.value.toLocaleString()}</div></div><span style={{ color: card.color }}>{card.icon}</span></div>)}</div>;
+function KpiCards({ cards, variant }: { cards: Array<{ label: string; value: number; color: string; icon: React.ReactNode }>; variant?: 'plain' }) {
+  return <div className={`dashboard-card-grid${variant ? ` ${variant}` : ''}`}>{cards.map(card => <div className="dashboard-kpi" key={card.label}><div><div className="dashboard-kpi-label">{card.label}</div><div className="dashboard-kpi-value" style={{ color: card.color }}>{card.value.toLocaleString()}</div></div><span style={{ color: card.color }}>{card.icon}</span></div>)}</div>;
 }
 
 const emptyPage = <T,>(): DashboardPagedResponse<T> => ({ data: [], total: 0, page: 1, pageSize: 10 });
@@ -184,6 +220,8 @@ export default function DashboardPage() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [failedFilters, setFailedFilters] = useState<FailedFilters>(emptyFailedFilters);
+  const [failedColFilters, setFailedColFilters] = useState<Record<string, ColFilter>>({});
+  const [failedAll, setFailedAll] = useState<DashboardFailedPayment[]>([]);
   // Hidden columns are saved per user on the server (dashboard preference), like the legacy
   // ServiceAPISetConfigurations call, so the choice survives reloads.
   const failedCols = useMemo<Record<string, boolean>>(() => {
@@ -252,7 +290,8 @@ export default function DashboardPage() {
       ]).then(([pendingResult, renewalResult]) => { if (active) { setPending(pendingResult); setRenewals(renewalResult); } })
         .catch(err => { if (active) setError(apiMessage(err, 'Unable to load producer policy alerts.')); });
     } else {
-      dashboardApi.getFailedPayments({
+      const colFilterKeys = Object.keys(failedColFilters);
+      const base = {
         ...listQuery.failed,
         search: listQuery.failed.search || undefined,
         policyNumber: failedFilters.policyNumber || undefined,
@@ -260,13 +299,28 @@ export default function DashboardPage() {
         expiryDate: failedFilters.expiryDate || undefined,
         paymentDate: failedFilters.paymentDate || undefined,
         amountDue: failedFilters.amountDue ? Number(failedFilters.amountDue) : undefined,
-        reason: failedFilters.reason || undefined,
-      })
-        .then(result => { if (active) setFailedPayments(result); })
+      };
+      // With column filters applied every row is loaded, filtered here, then paged (like the legacy grid).
+      dashboardApi.getFailedPayments(colFilterKeys.length ? { ...base, page: 1, pageSize: 1000 } : base)
+        .then(result => {
+          if (!active) return;
+          if (!colFilterKeys.length) { setFailedPayments(result); return; }
+          const rows = result.data.filter(row => colFilterKeys.every(key => matchesColFilter(failedCellText(row, key), failedColFilters[key])));
+          const start = (listQuery.failed.page - 1) * listQuery.failed.pageSize;
+          setFailedPayments({ data: rows.slice(start, start + listQuery.failed.pageSize), total: rows.length, page: listQuery.failed.page, pageSize: listQuery.failed.pageSize });
+        })
         .catch(err => { if (active) setError(apiMessage(err, 'Unable to load failed policy payments.')); });
     }
     return () => { active = false; };
-  }, [summary, permission.view, listQuery, failedFilters]);
+  }, [summary, permission.view, listQuery, failedFilters, failedColFilters]);
+
+  // Full list (for the filter pop-up's value list).
+  useEffect(() => {
+    if (!summary || !permission.view || summary.context.persona === 'producer') return;
+    let active = true;
+    dashboardApi.getFailedPayments({ page: 1, pageSize: 1000, sortColumn: 'paymentDate', sortDirection: 'desc' } as never).then(result => { if (active) setFailedAll(result.data); }).catch(() => { /* options stay empty */ });
+    return () => { active = false; };
+  }, [summary, permission.view]);
 
   function submitListSearch(key: ListKey) {
     setListQuery(current => ({ ...current, [key]: { ...current[key], page: 1, search: listDraft[key].trim() } }));
@@ -283,6 +337,11 @@ export default function DashboardPage() {
       sortDirection: current[key].sortColumn === column && current[key].sortDirection === 'asc' ? 'desc' : 'asc',
     } }));
   }
+  function applyFailedColFilter(key: string, f: ColFilter | null) {
+    setFailedColFilters(current => { const next = { ...current }; if (f) next[key] = f; else delete next[key]; return next; });
+    setListQuery(current => ({ ...current, failed: { ...current.failed, page: 1 } }));
+  }
+  const failedOptions = (key: string) => [...new Set(failedAll.map(row => failedCellText(row, key)))].sort();
   function applyFailedFilter(key: FailedFilterKey, value: string) {
     setFailedFilters(current => ({ ...current, [key]: value }));
     setListQuery(current => ({ ...current, failed: { ...current.failed, page: 1 } }));
@@ -319,7 +378,7 @@ export default function DashboardPage() {
     {summary.context.persona === 'client' && visible('policyKpis') && <div className="dashboard-widget-slot" style={{ order: widgetOrder('policyKpis') }}><h2 className="dashboard-section-title">Policies</h2><KpiCards cards={policyCards} /></div>}
     {summary.context.persona === 'client' && visible('coverageKpis') && summary.coverageKpis && <div className="dashboard-widget-slot" style={{ order: widgetOrder('coverageKpis') }}><h2 className="dashboard-section-title">Written Premium by Coverage Level</h2><KpiCards cards={[
       { label: 'Basic Plan', value: summary.coverageKpis.basic, color: '#075fa8', icon: <KpiIcon variant="coverage" size={36} /> }, { label: 'Standard Plan', value: summary.coverageKpis.standard, color: '#075fa8', icon: <KpiIcon variant="coverage" size={36} /> }, { label: 'Preferred Plan', value: summary.coverageKpis.preferred, color: '#075fa8', icon: <KpiIcon variant="coverage" size={36} /> },
-    ]} /></div>}
+    ]} variant="plain" /></div>}
 
     {summary.context.persona === 'producer' && visible('writtenPremium') && <section className="dashboard-widget" style={{ order: widgetOrder('writtenPremium') }}><h2>Written Premium</h2><div className="dashboard-premium-grid">{summary.writtenPremium.map(item => <div className="dashboard-premium-card" key={item.year}><div><div className="dashboard-premium-year">{item.year}</div><div className="dashboard-premium-value">{money(item.amount, summary.context.currency)}</div></div><CalendarDays size={43} color="#075fa8" strokeWidth={1.7} /></div>)}</div></section>}
 
@@ -332,7 +391,7 @@ export default function DashboardPage() {
     {summary.context.persona === 'producer' && visible('renewalRadar') && <section className="dashboard-widget" style={{ order: widgetOrder('renewalRadar') }}><div className="dashboard-widget-heading"><h2>Renewal Radar</h2><span>Policies expiring in 0–60 days</span></div><form className="dashboard-search" onSubmit={event => { event.preventDefault(); submitListSearch('renewals'); }}><Search size={17} /><input type="search" value={listDraft.renewals} onChange={event => setListDraft(current => ({ ...current, renewals: event.target.value }))} placeholder="Search policy, LOB, premium, date, or days" /><button type="submit">Search</button>{listQuery.renewals.search && <button type="button" onClick={() => { setListDraft(current => ({ ...current, renewals: '' })); setListQuery(current => ({ ...current, renewals: { ...current.renewals, page: 1, search: '' } })); }}>Clear</button>}</form><div className="dashboard-table-wrap"><table className="dashboard-alert-table"><thead><tr><th>Actions</th><th>Policy Number</th><th>Insured Name</th><th>Line of Business</th><th>Premium</th><th>Risk Level</th><th>Expiration Date</th><th>Days Until Expiry</th></tr></thead><tbody>{renewals.data.length ? renewals.data.map(row => <tr key={row.policyId}><td><button className="dashboard-action" title="View Policy" onClick={() => void openRecord(row.policyId, row.policyNumber, 'policy')}><Eye size={17} /></button><button className="dashboard-renew" onClick={() => void initiateRenewal(row)}>Initiate Renewal</button></td><td>{row.policyNumber}</td><td>{row.insuredName}</td><td>{row.lineOfBusiness || '-'}</td><td>{money(row.premiumAmount, row.currency)}</td><td>{row.riskLevel || '-'}</td><td>{row.expiryDate}</td><td>{row.daysUntilExpiry}</td></tr>) : <tr><td colSpan={8} className="dashboard-no-data">No policies expire in the next 60 days.</td></tr>}</tbody></table></div><Pagination page={renewals.page} pageSize={renewals.pageSize} total={renewals.total} onPage={next => setListPage('renewals', next)} onPageSize={size => setListPageSize('renewals', size)} /></section>}
     {summary.context.persona === 'producer' && visible('myNotes') && <section className="dashboard-widget" style={{ order: widgetOrder('myNotes') }}><h2>My Notes</h2><div className="dashboard-empty">No notes available.</div></section>}
 
-    {summary.context.persona === 'client' && visible('failedPayments') && <section className="dashboard-widget" style={{ order: widgetOrder('failedPayments') }}><h2>Failed Payments on Monthly Installment Policies</h2><div className="dashboard-table-wrap"><table className="dashboard-alert-table fixed-cols" style={{ width: '100%', minWidth: 120 + failedColumns.filter(c => !c.locked && showFailedCol(c.key)).length * 210 }}><thead><tr><th><div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><ColumnsMenu columns={failedColumns} visible={failedCols} onToggle={key => void toggleFailedCol(key)} /><span>Action</span></div></th>{showFailedCol('policyNumber') && <th><div className="dashboard-filterable-header"><SortButton label="Policy Number" column="policyNumber" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Policy Number" filterKey="policyNumber" value={failedFilters.policyNumber} onApply={applyFailedFilter} /></div></th>}{showFailedCol('effectiveDate') && <th><div className="dashboard-filterable-header"><SortButton label="Effective Date" column="effectiveDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Effective Date" filterKey="effectiveDate" value={failedFilters.effectiveDate} onApply={applyFailedFilter} /></div></th>}{showFailedCol('expiryDate') && <th><div className="dashboard-filterable-header"><SortButton label="Expiration Date" column="expiryDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Expiration Date" filterKey="expiryDate" value={failedFilters.expiryDate} onApply={applyFailedFilter} /></div></th>}{showFailedCol('paymentDate') && <th><div className="dashboard-filterable-header"><SortButton label="Installment Due Date" column="paymentDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Installment Due Date" filterKey="paymentDate" value={failedFilters.paymentDate} onApply={applyFailedFilter} /></div></th>}{showFailedCol('amountDue') && <th><div className="dashboard-filterable-header"><SortButton label="Installment Amount" column="amountDue" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Installment Amount" filterKey="amountDue" value={failedFilters.amountDue} onApply={applyFailedFilter} /></div></th>}{showFailedCol('reason') && <th><div className="dashboard-filterable-header"><SortButton label="Reason" column="reason" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedPaymentFilter label="Reason" filterKey="reason" value={failedFilters.reason} onApply={applyFailedFilter} /></div></th>}<th className="fill" /></tr></thead><tbody>{failedPayments.data.length ? failedPayments.data.map(row => <tr key={row.paymentTransactionId}><td><button className="dashboard-action" title="View Policy" onClick={() => void openRecord(row.policyId, row.policyNumber, 'policy')}><Eye size={17} /></button></td>{showFailedCol('policyNumber') && <td>{row.policyNumber}</td>}{showFailedCol('effectiveDate') && <td>{row.effectiveDate || '-'}</td>}{showFailedCol('expiryDate') && <td>{row.expiryDate || '-'}</td>}{showFailedCol('paymentDate') && <td>{row.paymentDate}</td>}{showFailedCol('amountDue') && <td>{money(row.amountDue, row.currency)}</td>}{showFailedCol('reason') && <td>{row.reason}</td>}<td className="fill" /></tr>) : <tr><td colSpan={failedColumns.filter(c => showFailedCol(c.key)).length + 1} className="dashboard-no-data">{((listQuery.failed.search.trim() || Object.values(failedFilters).some(Boolean)) && summary.failedPayments.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}</tbody></table></div><Pagination page={failedPayments.page} pageSize={failedPayments.pageSize} total={failedPayments.total} onPage={next => setListPage('failed', next)} onPageSize={size => setListPageSize('failed', size)} /></section>}
+    {summary.context.persona === 'client' && visible('failedPayments') && <section className="dashboard-widget" style={{ order: widgetOrder('failedPayments') }}><h2>Failed Payments on Monthly Installment Policies</h2><div className="dashboard-table-wrap"><table className="dashboard-alert-table fixed-cols" style={{ width: '100%', minWidth: 120 + failedColumns.filter(c => !c.locked && showFailedCol(c.key)).length * 210 }}><thead><tr><th><div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><ColumnsMenu columns={failedColumns} visible={failedCols} onToggle={key => void toggleFailedCol(key)} /><span>Action</span></div></th>{showFailedCol('policyNumber') && <th><div className="dashboard-filterable-header" data-tip="Policy Number"><SortButton label="Policy Number" column="policyNumber" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedColumnFilter label="Policy Number" colKey="policyNumber" current={failedColFilters.policyNumber ?? null} options={failedOptions('policyNumber')} onApply={applyFailedColFilter} /></div></th>}{showFailedCol('effectiveDate') && <th><div className="dashboard-filterable-header" data-tip="Effective Date"><SortButton label="Effective Date" column="effectiveDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedColumnFilter label="Effective Date" colKey="effectiveDate" current={failedColFilters.effectiveDate ?? null} options={failedOptions('effectiveDate')} onApply={applyFailedColFilter} /></div></th>}{showFailedCol('expiryDate') && <th><div className="dashboard-filterable-header" data-tip="Expiration Date"><SortButton label="Expiration Date" column="expiryDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedColumnFilter label="Expiration Date" colKey="expiryDate" current={failedColFilters.expiryDate ?? null} options={failedOptions('expiryDate')} onApply={applyFailedColFilter} /></div></th>}{showFailedCol('paymentDate') && <th><div className="dashboard-filterable-header" data-tip="Installment Due Date"><SortButton label="Installment Due Date" column="paymentDate" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedColumnFilter label="Installment Due Date" colKey="paymentDate" current={failedColFilters.paymentDate ?? null} options={failedOptions('paymentDate')} onApply={applyFailedColFilter} /></div></th>}{showFailedCol('amountDue') && <th><div className="dashboard-filterable-header" data-tip="Installment Amount"><SortButton label="Installment Amount" column="amountDue" activeColumn={listQuery.failed.sortColumn} direction={listQuery.failed.sortDirection} onSort={column => sortListBy('failed', column)} /><FailedColumnFilter label="Installment Amount" colKey="amountDue" current={failedColFilters.amountDue ?? null} options={failedOptions('amountDue')} onApply={applyFailedColFilter} /></div></th>}<th className="fill" /></tr></thead><tbody>{failedPayments.data.length ? failedPayments.data.map(row => <tr key={row.paymentTransactionId}><td><button className="dashboard-action" title="View Policy" onClick={() => void openRecord(row.policyId, row.policyNumber, 'policy')}><Eye size={17} /></button></td>{showFailedCol('policyNumber') && <td>{row.policyNumber}</td>}{showFailedCol('effectiveDate') && <td>{row.effectiveDate || '-'}</td>}{showFailedCol('expiryDate') && <td>{row.expiryDate || '-'}</td>}{showFailedCol('paymentDate') && <td>{row.paymentDate}</td>}{showFailedCol('amountDue') && <td>{money(row.amountDue, row.currency)}</td>}<td className="fill" /></tr>) : <tr><td colSpan={failedColumns.filter(c => showFailedCol(c.key)).length + 1} className="dashboard-no-data">{((listQuery.failed.search.trim() || Object.values(failedFilters).some(Boolean) || Object.keys(failedColFilters).length > 0) && summary.failedPayments.length > 0) ? <NoMatchFound /> : 'No Data Available'}</td></tr>}</tbody></table></div><Pagination page={failedPayments.page} pageSize={failedPayments.pageSize} total={failedPayments.total} onPage={next => setListPage('failed', next)} onPageSize={size => setListPageSize('failed', size)} /></section>}
 
     {summary.recentActivities.length > 0 && <section className="dashboard-widget" style={{ order: 1000 }}><h2>Recent Activity</h2><div className="dashboard-activity-list">{summary.recentActivities.map(activity => <button key={activity.id} onClick={() => void openRecord(activity.policyId, activity.recordNumber, activity.recordType)}><span><strong>View</strong>{activity.description}</span><ChevronRight size={16} /></button>)}</div></section>}
   </div>
