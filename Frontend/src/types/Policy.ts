@@ -298,11 +298,29 @@ export interface CancelPolicyRequest {
   otherReason: string | null;
   adjustCommissions: boolean;
   comments: string | null;
+  /** Go-Live SOTP-292: id returned by uploadCancelNotice; required to submit. */
+  cancelNoticeDocumentId?: number | null;
 }
 
 export interface CancelPolicyResult {
   policyNumber: string;
   policyStatus: string;
+  policyId?: number | null;
+  /** Outcome of the SOTP-300 cancellation emails. */
+  emailMessage?: string | null;
+}
+
+export interface CancelNoticeDownloadRequest {
+  cancellationEffectiveDate: string; // yyyy-MM-dd
+  requestedBy: string;
+  reasonOfCancellation: string;
+  otherReason: string | null;
+}
+
+export interface UploadedDocument {
+  id: number;
+  documentName: string;
+  uploadedOn: string;
 }
 
 // ─── Cancel / Rewrite Policy ──────────────────────────────────────────────────

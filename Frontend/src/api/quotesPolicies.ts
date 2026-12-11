@@ -22,6 +22,8 @@ import type {
   PolicyCancellationPreview,
   CancelPolicyRequest,
   CancelPolicyResult,
+  CancelNoticeDownloadRequest,
+  UploadedDocument,
   CancelRewritePreview,
   CancelRewriteRequest,
   CancelRewriteResult,
@@ -138,6 +140,19 @@ export const quotesPoliciesApi = {
 
   cancelPolicy: (insuredType: string, policyNumber: string, req: CancelPolicyRequest) =>
     api.post<CancelPolicyResult>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/cancel`, req).then(r => r.data),
+
+  // Go-Live SOTP-274: the risk state's Word "Notice of Cancellation or Nonrenewal" (Plumsail; can take a minute).
+  downloadCancelNotice: (insuredType: string, policyNumber: string, req: CancelNoticeDownloadRequest) =>
+    api.post<Blob>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/cancel-notice/download`, req,
+      { responseType: 'blob', timeout: 180000 }),
+
+  // Go-Live SOTP-292: saves the completed notice under Documents > Client Documents.
+  uploadCancelNotice: (insuredType: string, policyNumber: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<UploadedDocument>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/cancel-notice`, fd,
+      { headers: { 'Content-Type': undefined } }).then(r => r.data);
+  },
 
   getReasonForRewritingOptions: (insuredType: string) =>
     api.get<string[]>(`/${insuredType}/policies/cancel-rewrite/reason-options`).then(r => r.data),

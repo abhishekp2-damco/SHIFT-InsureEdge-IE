@@ -5,7 +5,7 @@ import * as fv from '../utils/fieldValidation';
 import { policyStatusLabel } from '../utils/policyStatus';
 import { quotesPoliciesApi } from '../api/quotesPolicies';
 import { authApi } from '../api/auth';
-import type { PolicySummaryDto, PolicyTransactionDto, PolicyPendingTransactionDto, PolicyContactDto, PolicyBillingDetailDto, PolicyClaimRowDto, PolicyTimelineEntryDto, PolicyCancellationPreview, CancelRewritePreview, CancelRewriteResult, NoticeOfNonRenewalInfo, NoteDto, NoteFileDto } from '../types/Policy';
+import type { PolicySummaryDto, PolicyTransactionDto, PolicyPendingTransactionDto, PolicyContactDto, PolicyBillingDetailDto, PolicyClaimRowDto, PolicyTimelineEntryDto, PolicyCancellationPreview, CancelRewritePreview, CancelRewriteResult, NoticeOfNonRenewalInfo, NoteDto, NoteFileDto, UploadedDocument } from '../types/Policy';
 import { FilterPopup, FunnelIcon, evalOp, type AppliedFilters, type ColFilter, type SortState } from './QuotesPolicies/GridHelpers';
 import { useSessionState } from '../hooks/useSessionState';
 import { PolicyTimelinePanel } from './PolicyTimelinePanel';
@@ -594,6 +594,100 @@ function CancelConfirmDialog({ policyNumber, onNo, onYes }: { policyNumber: stri
   );
 }
 
+// Go-Live SOTP-292: Submit without an uploaded notice (same text as PolicyNoticeMessages.UploadRequired).
+const CANCEL_NOTICE_REQUIRED_MESSAGE =
+  'Please use the Upload Cancel Notice button to attach the appropriate state Notice of Cancellation or Nonrenewal';
+
+function NoticeRequiredDialog({ message, onOk }: { message: string; onOk: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ background: '#fff', borderRadius: 8, width: 400, maxWidth: '92vw', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', padding: '28px 24px', textAlign: 'center' }}>
+        <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#fde3e8', color: '#df4159', fontSize: 28, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>!</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: '#111827', marginBottom: 22 }}>{message}</div>
+        <button onClick={onOk} autoFocus style={{ width: '100%', padding: '10px 0', borderRadius: 4, border: 'none', background: '#0B5AA0', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>OK</button>
+      </div>
+    </div>
+  );
+}
+
+/** Reads the { error } message out of a failed blob or JSON response. */
+async function apiErrorMessage(e: unknown, fallback: string): Promise<string> {
+  const data = (e as { response?: { data?: unknown } })?.response?.data;
+  try {
+    const parsed = data instanceof Blob ? JSON.parse(await data.text()) : data;
+    return (parsed as { error?: string })?.error || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Go-Live SOTP-274/292: "Download ... Notice" (the state Word notice) and "Upload ... Notice"
+ * (saved to Documents > Client Documents). Shown once the required fields are filled.
+ * Reused by the Do Not Renew screen (WP-3).
+ */
+function StateNoticeControls({ noticeName, download, upload, uploaded, onUploaded, onError }: {
+  noticeName: string; // e.g. "Cancel Notice"
+  download: () => Promise<{ data: Blob; headers: Record<string, unknown> }>;
+  upload: (file: File) => Promise<UploadedDocument>;
+  uploaded: UploadedDocument | null;
+  onUploaded: (doc: UploadedDocument) => void;
+  onError: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState<'' | 'download' | 'upload'>('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const handleDownload = async () => {
+    setBusy('download');
+    try {
+      const res = await download();
+      const disposition = String(res.headers['content-disposition'] ?? '');
+      const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+      const name = match ? decodeURIComponent(match[1]) : `${noticeName}.docx`;
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      onError(await apiErrorMessage(e, `The ${noticeName} could not be generated. Please try again.`));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy('upload');
+    try {
+      onUploaded(await upload(file));
+    } catch (e) {
+      onError(await apiErrorMessage(e, `The ${noticeName} could not be uploaded. Please try again.`));
+    } finally {
+      setBusy('');
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  const buttonStyle: CSSProperties = { padding: '8px 14px', borderRadius: 4, border: '1px solid #0B5AA0', background: '#fff', color: '#0B5AA0', fontSize: 13, fontWeight: 700, cursor: busy ? 'default' : 'pointer' };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <button type="button" onClick={handleDownload} disabled={!!busy} style={buttonStyle}>
+        {busy === 'download' ? 'Generating...' : `Download ${noticeName}`}
+      </button>
+      <button type="button" onClick={() => fileInput.current?.click()} disabled={!!busy} style={buttonStyle}>
+        {busy === 'upload' ? 'Uploading...' : `Upload ${noticeName}`}
+      </button>
+      <input ref={fileInput} type="file" accept=".doc,.docx,.pdf" style={{ display: 'none' }} onChange={e => handleFile(e.target.files?.[0])} />
+      {uploaded && (
+        <span style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>
+          &#10003; {uploaded.documentName} saved to Client Documents
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RemoveDoNotRenewConfirmDialog({ policyNumber, onNo, onYes }: { policyNumber: string; onNo: () => void; onYes: () => void }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -750,6 +844,9 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
   const [preview, setPreview] = useState<PolicyCancellationPreview | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Go-Live SOTP-292: the uploaded state notice, required to submit.
+  const [cancelNotice, setCancelNotice] = useState<UploadedDocument | null>(null);
+  const [noticeRequiredMessage, setNoticeRequiredMessage] = useState<string | null>(null);
 
   useEffect(() => {
     quotesPoliciesApi.getRequestedByOptions(insuredType).then(setRequestedByOptions).catch(() => setRequestedByOptions([]));
@@ -769,7 +866,8 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
       .catch(() => setPreview(null));
   }, [insuredType, policyNumber, cancellationEffectiveDate]);
 
-  const canSubmit = !!cancellationEffectiveDate && !!requestedBy && !!reasonOfCancellation && !submitting;
+  const requiredFieldsDone = !!cancellationEffectiveDate && !!requestedBy && !!reasonOfCancellation;
+  const canSubmit = requiredFieldsDone && !submitting;
   const isEffectiveDateEditable = !!preview?.isPolicyPaid;
 
   useEffect(() => {
@@ -781,6 +879,7 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
   }, [preview, dateInitialized, policyStart, cancellationEffectiveDate]);
 
   const handleSubmit = async () => {
+    if (!cancelNotice) { setNoticeRequiredMessage(CANCEL_NOTICE_REQUIRED_MESSAGE); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -792,11 +891,13 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
         otherReason: otherReason || null,
         adjustCommissions: false,
         comments: comment || null,
+        cancelNoticeDocumentId: cancelNotice.id,
       });
       onCancelled();
     } catch (e) {
-      const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to cancel policy.';
-      setError(msg);
+      const data = (e as { response?: { data?: { error?: string; code?: string } } })?.response?.data;
+      if (data?.code === 'CancelNoticeRequired') setNoticeRequiredMessage(data.error ?? CANCEL_NOTICE_REQUIRED_MESSAGE);
+      else setError(data?.error ?? 'Failed to cancel policy.');
     } finally {
       setSubmitting(false);
     }
@@ -862,7 +963,23 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
           <label style={labelStyle}>Comment</label>
           <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder="Type Your Message Here" style={{ ...selectStyle, background: '#fff', resize: 'vertical' }} />
         </div>
+        {requiredFieldsDone && (
+          <div style={{ marginTop: 18 }}>
+            <label style={labelStyle}>* State Notice of Cancellation or Nonrenewal</label>
+            <StateNoticeControls
+              noticeName="Cancel Notice"
+              download={() => quotesPoliciesApi.downloadCancelNotice(insuredType, policyNumber, {
+                cancellationEffectiveDate, requestedBy, reasonOfCancellation, otherReason: otherReason || null,
+              })}
+              upload={file => quotesPoliciesApi.uploadCancelNotice(insuredType, policyNumber, file)}
+              uploaded={cancelNotice}
+              onUploaded={setCancelNotice}
+              onError={setError}
+            />
+          </div>
+        )}
       </Section>
+      {noticeRequiredMessage && <NoticeRequiredDialog message={noticeRequiredMessage} onOk={() => setNoticeRequiredMessage(null)} />}
 
       <Section title="Breakdown of Refund / Additional Premium">
         <div style={{ fontSize: 12, color: '#6b7280', marginTop: -10, marginBottom: 14 }}>It will be calculated proportionally based on the days your policy was in force</div>
