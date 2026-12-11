@@ -112,6 +112,8 @@ builder.Services.AddHostedService<TranzpayReconciliationHostedService>();
 // --- Background Jobs (Timer equivalent to OutSystems BPT) ---
 builder.Services.AddScoped<AutoRenewalTimerJob>();
 builder.Services.AddHostedService<AutoRenewalHostedService>();
+// Go-Live WP-0 daily jobs: off unless JOBS__<NAME>__ENABLED=true; run now via POST /api/admin/jobs/{name}/run.
+builder.Services.AddDailyJob<HeartbeatJob>(HeartbeatJob.JobName);
 
 // DisburseCloud: monthly intermediary commission payout (ported from OutSystems
 // IntermediaryCommissionDisburseCloud). See Backend/db/042_intermediary_disbursement.sql.
