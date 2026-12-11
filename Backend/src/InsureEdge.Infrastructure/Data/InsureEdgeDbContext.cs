@@ -125,6 +125,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<RiskAddress> RiskAddresses => Set<RiskAddress>();
     public DbSet<StateDocument> StateDocuments => Set<StateDocument>();
     public DbSet<DocumentPackagePart> DocumentPackageParts => Set<DocumentPackagePart>();
+    public DbSet<PolicyEmailTemplate> PolicyEmailTemplates => Set<PolicyEmailTemplate>();
     public DbSet<PolicyRiskInformation> PolicyRiskInformation => Set<PolicyRiskInformation>();
     public DbSet<AdditionalInsured> AdditionalInsureds => Set<AdditionalInsured>();
     public DbSet<AdditionalOrganisation> AdditionalOrganisations => Set<AdditionalOrganisation>();
@@ -1555,6 +1556,18 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
                 b.Property(x => x.BlobPath).HasColumnType("nvarchar(500)");
                 b.Property(x => x.StateDocumentKind).HasColumnType("nvarchar(40)");
                 b.Property(x => x.IsRequired).HasColumnType("bit");
+                b.Property(x => x.IsActive).HasColumnType("bit");
+            });
+
+            modelBuilder.Entity<PolicyEmailTemplate>(b =>
+            {
+                b.ToTable("PolicyEmailTemplate");
+                b.HasKey(x => x.Id);
+                b.Property(x => x.Id).HasColumnType("bigint");
+                b.Property(x => x.ClientId).HasColumnType("bigint");
+                b.Property(x => x.TemplateCode).HasColumnType("nvarchar(60)");
+                b.Property(x => x.Subject).HasColumnType("nvarchar(400)");
+                b.Property(x => x.HtmlBody).HasColumnType("nvarchar(max)");
                 b.Property(x => x.IsActive).HasColumnType("bit");
             });
         }

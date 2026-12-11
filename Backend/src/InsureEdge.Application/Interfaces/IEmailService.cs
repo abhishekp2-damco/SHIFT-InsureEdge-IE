@@ -26,4 +26,6 @@ public interface IEmailService
     Task SendQuoteShareAsync(string toEmail, string toName, string subject, string htmlBody);
     // Email Compose (Send general email with To, CC, BCC support and optional attachment)
     Task SendEmailAsync(string fromEmail, string toEmail, string? ccEmail, string? bccEmail, string subject, string htmlBody, byte[]? attachmentBytes = null, string? attachmentFileName = null);
+    // Go-Live WP-0: several To/CC/BCC addresses and attachments (policy emails).
+    Task SendAsync(EmailMessage message, CancellationToken ct = default);
 }

@@ -167,6 +167,13 @@ builder.Services.AddScoped<IProductDocumentLookup, InsureEdge.Infrastructure.Doc
 builder.Services.AddScoped<IDocumentPackageBuilder, InsureEdge.Infrastructure.Documents.DocumentPackageBuilder>();
 builder.Services.AddScoped<IPolicyDocumentStore, InsureEdge.Infrastructure.Documents.PolicyDocumentStore>();
 builder.Services.AddScoped<IDocumentPackageDefinition, InsureEdge.Infrastructure.Documents.DocumentPackageDefinition>();
+// Go-Live WP-0: policy emails. POLICY_EMAIL_MODE = Off (default) | Redirect (POLICY_EMAIL_REDIRECT_TO) | Live.
+builder.Services.AddSingleton(sp => InsureEdge.Infrastructure.Email.PolicyEmailOptions.FromConfiguration(
+    sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("PolicyEmail")));
+builder.Services.AddScoped<IPolicyRecipientResolver, InsureEdge.Infrastructure.Email.PolicyRecipientResolver>();
+builder.Services.AddScoped<IPolicyEmailTemplateStore, InsureEdge.Infrastructure.Email.PolicyEmailTemplateStore>();
+builder.Services.AddScoped<IEmailLog, InsureEdge.Infrastructure.Email.SqlEmailLog>();
+builder.Services.AddScoped<IPolicyEmailService, InsureEdge.Infrastructure.Email.PolicyEmailService>();
 
 builder.Services.AddScoped<InsureEdge.Infrastructure.Rating.RaterBootstrap>();
 builder.Services.AddMemoryCache(); // aggregate-level "Cache in Minutes" support — still needed elsewhere

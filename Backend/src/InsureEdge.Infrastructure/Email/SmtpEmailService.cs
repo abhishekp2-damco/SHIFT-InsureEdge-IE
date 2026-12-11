@@ -118,6 +118,34 @@ public class SmtpEmailService : IEmailService
         await SendAsync(fromEmail, toEmail, ccEmail, bccEmail, subject, htmlBody, text, attachmentBytes, attachmentFileName);
     }
 
+    public async Task SendAsync(EmailMessage email, CancellationToken ct = default)
+    {
+        EnsureConfigured();
+        if (email.To.Count == 0) throw new InvalidOperationException("An email needs at least one To address.");
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_fromName, string.IsNullOrWhiteSpace(email.FromEmail) ? _fromEmail : email.FromEmail));
+        foreach (var addr in email.To) message.To.Add(MailboxAddress.Parse(addr.Trim()));
+        foreach (var addr in email.Cc) message.Cc.Add(MailboxAddress.Parse(addr.Trim()));
+        foreach (var addr in email.Bcc) message.Bcc.Add(MailboxAddress.Parse(addr.Trim()));
+        message.Subject = email.Subject;
+
+        var text = System.Text.RegularExpressions.Regex.Replace(email.HtmlBody, "<[^>]+>", " ");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+        var bodyBuilder = new BodyBuilder { HtmlBody = email.HtmlBody, TextBody = text };
+        foreach (var att in email.Attachments)
+            bodyBuilder.Attachments.Add(att.FileName, att.Content, ContentType.Parse(att.ContentType));
+        message.Body = bodyBuilder.ToMessageBody();
+
+        using var client = new SmtpClient();
+        client.Timeout = 60000;
+        client.ServerCertificateValidationCallback = (s, c, h, e) => true; // same as the other send paths (Office 365)
+        var secureOption = _port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
+        await client.ConnectAsync(_host, _port, secureOption, ct);
+        await client.AuthenticateAsync(_username, _password, ct);
+        await client.SendAsync(message, ct);
+        await client.DisconnectAsync(true, ct);
+    }
+
     private async Task SendAsync(string toEmail, string toName, string subject, string html, string text)
     {
         EnsureConfigured();
