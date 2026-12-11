@@ -21,4 +21,7 @@ public interface IBlobStorageService
     Task<(Stream Content, string? ContentType)?> DownloadAsync(string blobPath, CancellationToken ct = default);
 
     Task DeleteAsync(string blobPath, CancellationToken ct = default);
+
+    /// <summary>False when no storage account is set up (local runs); uploads would then fail.</summary>
+    bool IsConfigured => true;
 }

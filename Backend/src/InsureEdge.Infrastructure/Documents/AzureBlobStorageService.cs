@@ -14,6 +14,8 @@ namespace InsureEdge.Infrastructure.Documents;
 public class AzureBlobStorageService : IBlobStorageService
 {
     private readonly BlobContainerClient? _container;
+
+    public bool IsConfigured => _container != null;
     private readonly string _rootFolder;
     private readonly ILogger<AzureBlobStorageService> _log;
 

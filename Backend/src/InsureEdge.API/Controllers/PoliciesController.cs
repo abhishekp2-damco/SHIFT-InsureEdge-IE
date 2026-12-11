@@ -218,6 +218,45 @@ public class PoliciesController : ControllerBase
         return preview == null ? NotFound() : Ok(preview);
     }
 
+    // ── Go-Live WP-2: state Notice of Cancellation or Nonrenewal (SOTP-274, 292) ──
+
+    public record CancelNoticeDownloadRequest(DateOnly CancellationEffectiveDate, string RequestedBy, string ReasonOfCancellation, string? OtherReason);
+
+    /// <summary>The risk state's Word notice, filled from the policy and the Cancellation screen.</summary>
+    [HttpPost("{policyNumber}/cancel-notice/download")]
+    [ProducerForbidden]
+    public async Task<IActionResult> DownloadCancelNotice(string insuredType, string policyNumber,
+        [FromBody] CancelNoticeDownloadRequest request, [FromServices] IPolicyNoticeService notices)
+    {
+        if (string.IsNullOrWhiteSpace(request.RequestedBy) || string.IsNullOrWhiteSpace(request.ReasonOfCancellation))
+            return BadRequest(new { error = "Cancellation Effective Date, Requested By and Reason of Cancellation are required." });
+        var file = await notices.GenerateStateNoticeAsync(_tenant.ClientId, policyNumber, new PolicyNoticeRequest(
+            PolicyNoticeKind.Cancellation, request.CancellationEffectiveDate, request.RequestedBy,
+            request.ReasonOfCancellation, request.OtherReason), HttpContext.RequestAborted);
+        if (!file.Success) return UnprocessableEntity(new { error = file.Message });
+        return File(file.Bytes!, file.ContentType ?? "application/octet-stream", file.FileName);
+    }
+
+    /// <summary>Saves the completed notice under Documents &gt; Client Documents; the id goes with Submit Cancellation.</summary>
+    [HttpPost("{policyNumber}/cancel-notice")]
+    [ProducerForbidden]
+    [RequestSizeLimit(25 * 1024 * 1024)]
+    public async Task<IActionResult> UploadCancelNotice(string insuredType, string policyNumber, IFormFile file,
+        [FromServices] IPolicyNoticeService notices)
+    {
+        if (file == null || file.Length == 0) return BadRequest(new { error = "File is required." });
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            return Ok(await notices.UploadNoticeAsync(_tenant.ClientId, _tenant.UserId, policyNumber, file.FileName,
+                stream, file.ContentType, HttpContext.RequestAborted));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
     [HttpPost("{policyNumber}/cancel")]
     [ProducerForbidden]
     public async Task<IActionResult> CancelPolicy(string insuredType, string policyNumber, [FromBody] CancelPolicyRequestDto request)
@@ -225,6 +264,10 @@ public class PoliciesController : ControllerBase
         try
         {
             return Ok(await _quotes.SubmitCancellationAsync(policyNumber, request));
+        }
+        catch (CancelNoticeRequiredException ex)
+        {
+            return BadRequest(new { error = ex.Message, code = "CancelNoticeRequired" });
         }
         catch (KeyNotFoundException ex)
         {

@@ -172,6 +172,7 @@ builder.Services.AddScoped<IDocumentPackageDefinition, InsureEdge.Infrastructure
 // Go-Live WP-1: fixed documents (blob storage, or STATIC_DOCUMENTS_PATH locally) and the
 // New Business Policy Package, generated in the background after Issue.
 builder.Services.AddScoped<InsureEdge.Infrastructure.Documents.IStaticDocumentSource, InsureEdge.Infrastructure.Documents.StaticDocumentSource>();
+builder.Services.AddScoped<IPolicyNoticeService, InsureEdge.Infrastructure.Documents.PolicyNoticeService>(); // Go-Live WP-2
 builder.Services.AddSingleton<PolicyPackageQueue>();
 builder.Services.AddSingleton<IPolicyPackageQueue>(sp => sp.GetRequiredService<PolicyPackageQueue>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PolicyPackageQueue>());

@@ -301,10 +301,13 @@ public record CancelPolicyRequestDto(
     string ReasonOfCancellation,
     string? OtherReason,
     bool AdjustCommissions,
-    string? Comments
+    string? Comments,
+    // Go-Live WP-2 (SOTP-292): the uploaded state Notice of Cancellation or Nonrenewal; required to submit.
+    long? CancelNoticeDocumentId = null
 );
 
-public record CancelPolicyResultDto(string PolicyNumber, string PolicyStatus);
+// EmailMessage: outcome of the SOTP-300 emails (they never undo the cancellation).
+public record CancelPolicyResultDto(string PolicyNumber, string PolicyStatus, long? PolicyId = null, string? EmailMessage = null);
 
 // ─── Cancel / Rewrite Policy ──────────────────────────────────────────────────
 

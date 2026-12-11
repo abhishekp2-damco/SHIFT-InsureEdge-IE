@@ -10,11 +10,13 @@ public class PolicyQuoteService
 {
     private readonly IPolicyQuoteRepository _repo;
     private readonly ICurrentTenantService _tenant;
+    private readonly IPolicyNoticeService _notices;
 
-    public PolicyQuoteService(IPolicyQuoteRepository repo, ICurrentTenantService tenant)
+    public PolicyQuoteService(IPolicyQuoteRepository repo, ICurrentTenantService tenant, IPolicyNoticeService notices)
     {
         _repo = repo;
         _tenant = tenant;
+        _notices = notices;
     }
 
     // ── NB Quotes ───────────────────────────────────────────────────────────
@@ -93,8 +95,24 @@ public class PolicyQuoteService
     public Task<PolicyCancellationPreviewDto?> GetCancellationPreviewAsync(string policyNumber, DateOnly cancellationEffectiveDate)
         => _repo.GetCancellationPreviewAsync(_tenant.ClientId, policyNumber, cancellationEffectiveDate);
 
-    public Task<CancelPolicyResultDto> SubmitCancellationAsync(string policyNumber, CancelPolicyRequestDto request)
-        => _repo.SubmitCancellationAsync(_tenant.ClientId, _tenant.UserId, policyNumber, request);
+    public async Task<CancelPolicyResultDto> SubmitCancellationAsync(string policyNumber, CancelPolicyRequestDto request)
+    {
+        var userId = _tenant.UserId;
+        var result = await _repo.SubmitCancellationAsync(_tenant.ClientId, userId, policyNumber, request);
+        if (result.PolicyId is not long policyId || request.CancelNoticeDocumentId is not long noticeId) return result;
+
+        // SOTP-300: email the insured and broker, and each additional party, with the uploaded notice.
+        // The policy is already cancelled; an email problem is reported, never rolled back.
+        try
+        {
+            var emails = await _notices.SendCancellationEmailsAsync(policyId, noticeId, userId);
+            return result with { EmailMessage = emails.Message };
+        }
+        catch (Exception ex)
+        {
+            return result with { EmailMessage = $"The cancellation emails could not be sent: {ex.Message}" };
+        }
+    }
 
     // ── Cancel / Rewrite Policy ─────────────────────────────────────────────
     public List<string> GetReasonForRewritingOptions()

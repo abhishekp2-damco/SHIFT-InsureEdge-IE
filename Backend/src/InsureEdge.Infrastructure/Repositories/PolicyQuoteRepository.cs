@@ -2281,6 +2281,11 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
                     : "This transaction cannot proceed because the policy is not active.");
         }
 
+        // Go-Live WP-2 (SOTP-292): the underwriter must upload the completed state notice first.
+        // The old generated "Notice of Cancellation" is no longer produced here (SOTP-286).
+        if (!await HasUploadedCancelNoticeAsync(clientId, policy.Id, request.CancelNoticeDocumentId))
+            throw new CancelNoticeRequiredException();
+
         var now = DateTime.UtcNow;
         var (paidCoverage, balanceCoverage, paidSurplusTax, balanceSurplusTax, paidFireTax, balanceFireTax,
             paidStampingFee, balanceStampingFee, paidPolicyFee, balancePolicyFee) =
@@ -2417,8 +2422,14 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
         // process wrapper (confirmed async there, unlike Endorsement/CancelRewrite).
         _lenderDock.NotifyCancellationFireAndForget(policy.Id, request.CancellationEffectiveDate, request.ReasonOfCancellation);
 
-        return new CancelPolicyResultDto(policy.PolicyNumber, policy.PolicyStatus);
+        return new CancelPolicyResultDto(policy.PolicyNumber, policy.PolicyStatus, policy.Id);
     }
+
+    // A Client Documents upload of this policy row (see PolicyNoticeService.UploadNoticeAsync).
+    private async Task<bool> HasUploadedCancelNoticeAsync(long clientId, long policyId, long? documentId) =>
+        documentId.HasValue && await _db.PolicyDocuments.AnyAsync(d => d.Id == documentId.Value && d.ClientId == clientId
+            && d.PolicyId == policyId && d.TransactionType == Documents.PolicyNoticeService.ClientUploadTransactionType
+            && (d.BlobPath != null || d.BinaryFileTemp != null));
 
     // ── Cancel / Rewrite Policy ──────────────────────────────────────────────
     // Cancels the current policy and replaces it with a brand-new NEW BUSINESS draft
