@@ -5,7 +5,7 @@ import * as fv from '../utils/fieldValidation';
 import { policyStatusLabel } from '../utils/policyStatus';
 import { quotesPoliciesApi } from '../api/quotesPolicies';
 import { authApi } from '../api/auth';
-import type { PolicySummaryDto, PolicyTransactionDto, PolicyPendingTransactionDto, PolicyContactDto, PolicyBillingDetailDto, PolicyClaimRowDto, PolicyTimelineEntryDto, PolicyCancellationPreview, CancelRewritePreview, CancelRewriteResult, NoticeOfNonRenewalInfo, NoteDto, NoteFileDto, UploadedDocument } from '../types/Policy';
+import type { PolicySummaryDto, PolicyTransactionDto, PolicyPendingTransactionDto, PolicyContactDto, PolicyBillingDetailDto, PolicyClaimRowDto, PolicyTimelineEntryDto, PolicyCancellationPreview, CancelRewritePreview, CancelRewriteResult, NoteDto, NoteFileDto, UploadedDocument } from '../types/Policy';
 import { FilterPopup, FunnelIcon, evalOp, type AppliedFilters, type ColFilter, type SortState } from './QuotesPolicies/GridHelpers';
 import { useSessionState } from '../hooks/useSessionState';
 import { PolicyTimelinePanel } from './PolicyTimelinePanel';
@@ -109,325 +109,69 @@ const TOOLS_MENU_ITEMS: { label: string; icon: () => JSX.Element }[] = [
   { label: 'Do Not Renew', icon: NoRenewIcon },
 ];
 
-// â”€â”€â”€ Do Not Renew (frontend-only for now â€” no backend wired yet) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-const OUR_NONRENEWAL_REASONS: { num: string; text: string; indent: number; checkbox: boolean }[] = [
-  { num: '1', text: 'Breach of underwriting warranty:', indent: 0, checkbox: true },
-  { num: '1.1', text: 'A breach of underwriting warranty by a covered person(s) and organization(s), including your broker of record and your other representatives, indemnitees, or assigns.', indent: 1, checkbox: true },
-  { num: '2', text: 'Change in ownership:', indent: 0, checkbox: true },
-  { num: '2.1', text: 'You no longer have a financial or insurable interest in the covered assets that is the purpose of this insurance.', indent: 1, checkbox: true },
-  { num: '3', text: 'Dwelling asset conditions:', indent: 0, checkbox: true },
-  { num: '3.1', text: 'A failure of the first-named insured to maintain the covered dwelling asset in accordance with applicable law;', indent: 1, checkbox: true },
-  { num: '3.2', text: 'A covered dwelling asset is in danger of collapse because of serious structural conditions or the covered dwelling asset is subject to extremely hazardous conditions such as the covered dwelling asset that is in such a state of disrepair as to be considered dilapidated;', indent: 1, checkbox: true },
-  { num: '3.3', text: 'A covered dwelling asset on which, because of their physical condition, there is an outstanding order to vacate or an outstanding demolition order, or the covered dwelling asset have been declared unsafe in accordance with applicable law;', indent: 1, checkbox: true },
-  { num: '3.4', text: 'A covered dwelling asset on which there is reasonable knowledge and belief that the covered dwelling asset is endangered and is not reasonably protected from possible arson for the purpose of defrauding us;', indent: 1, checkbox: true },
-  { num: '3.5', text: 'A covered dwelling asset possesses characteristics of ownership condition, occupancy, or maintenance that violate law or public policy.', indent: 1, checkbox: true },
-  { num: '3.6', text: 'A violation of a local fire, health, safety, building, or construction regulation or ordinance, with respect to the covered dwelling asset or the occupancy of a covered dwelling asset that substantially increases any hazard insured against under the policy.', indent: 1, checkbox: true },
-  { num: '3.7', text: 'Real property taxes owing on the covered dwelling asset have been delinquent for 2 or more years and continue delinquent at the time notice of nonrenewal is issued (other than a bona fide dispute with the taxing authority regarding payment of such taxes).', indent: 1, checkbox: true },
-  { num: '3.8', text: 'The sale or other change or transfer of ownership of the covered dwelling asset.', indent: 1, checkbox: true },
-  { num: '3.9', text: 'After damage by a covered peril, permanent repairs to the covered dwelling asset have not been contracted for or have not fully commenced within 120 days of payment of loss or 180 days if delayed by governmental permitting.', indent: 1, checkbox: true },
-  { num: '3.10', text: 'The covered dwelling asset has an outstanding order to vacate, demolish, or otherwise been declared unsafe by governmental authority.', indent: 1, checkbox: true },
-  { num: '4', text: 'Existence of a moral hazard:', indent: 0, checkbox: true },
-  { num: '4.1', text: 'The risk, danger or probability that a covered person(s) and organization(s) will destroy, or permit to be destroyed, the covered assets for the purpose of collecting the insurance proceeds; and', indent: 1, checkbox: true },
-  { num: '4.2', text: 'Any change in the circumstances of a covered person(s) and organization(s) that will increase the probability of such a destruction; and', indent: 1, checkbox: true },
-  { num: '4.3', text: 'The substantial risk, danger or probability that the character, circumstances or personal habits of a covered person(s) and organization(s) may increase the possibility of loss or liability for which we will be held responsible; and', indent: 1, checkbox: true },
-  { num: '4.4', text: 'Any change in the character or circumstances of a covered person(s) and organization(s) that will increase the probability of such a loss or liability.', indent: 1, checkbox: true },
-  { num: '5', text: 'Failure to conduct risk inspections:', indent: 0, checkbox: true },
-  { num: '5.1', text: 'We are unable to conduct risk inspections of each covered location and covered asset to which this insurance applies, due to the failure of covered person(s) and organization(s), including their representatives, indemnitees, and assigns to cooperate with us.', indent: 1, checkbox: true },
-  { num: '6', text: 'Failure to cooperate with audit:', indent: 0, checkbox: true },
-  { num: '6.1', text: "We are unable to conduct an audit of the first-named insured's pertinent records due to the failure of covered person(s) and organization(s), including their representatives, indemnitees, and assigns, to cooperate with us.", indent: 1, checkbox: true },
-  { num: '7', text: "First named-insured's decisions, actions or inactions:", indent: 0, checkbox: true },
-  { num: '7.1', text: 'Your failure to make premium payment when due:', indent: 1, checkbox: false },
-  { num: '7.1.2', text: 'Concerning your failure to make first renewal payment when due:', indent: 2, checkbox: false },
-  { num: '7.1.2.1', text: 'Will result in automatic nullification of the policy effective back to renewal date;', indent: 3, checkbox: true },
-  { num: '7.1.2.2', text: 'Unless the required payment is received by us within 14 days of renewal date.', indent: 3, checkbox: true },
-  { num: '7.2', text: "The first-named insured's material violation of a material duties, conditions, warranties, or provision of the policy.", indent: 1, checkbox: true },
-  { num: '7.3', text: 'A failure of the first-named insured to comply or cooperate within 61 days of the effective date of coverage, with loss control recommendations or underwriting requirements established by us before the effective date of coverage.', indent: 1, checkbox: true },
-  { num: '7.4', text: 'A covered person(s) and organization(s) has acted in a manner which the first-named insured knew or should have known was in violation or breach of a term or condition of this insurance policy.', indent: 1, checkbox: true },
-  { num: '7.5', text: 'Evidence of arson by a covered person(s) and organization(s).', indent: 1, checkbox: true },
-  { num: '8', text: 'Fraud or material misrepresentation:', indent: 0, checkbox: true },
-  { num: '8.1', text: 'Discovery of fraud or material misrepresentation or nondisclosure made by or with the knowledge of:', indent: 1, checkbox: false },
-  { num: '8.1.1', text: 'You or your broker of record or other representative;', indent: 2, checkbox: true },
-  { num: '8.1.2', text: 'Concerning obtaining or continuing this insurance policy or a claim(s) under the policy.', indent: 2, checkbox: true },
-  { num: '9', text: 'Governmental actions or inactions:', indent: 0, checkbox: true },
-  { num: '9.1', text: 'A determination of the Insurance Commissioner that the continuation of the policy would place us in violation of the insurance laws.', indent: 1, checkbox: true },
-  { num: '9.2', text: 'The nonrenewal is for all insureds under such policies for a given class of insureds.', indent: 1, checkbox: true },
-  { num: '10', text: 'Increase in hazard outside of your control:', indent: 0, checkbox: true },
-  { num: '10.1', text: 'Increased hazard or material change in the risk we assumed that could not have been reasonably contemplated by the parties at the time of assumption of the risk.', indent: 1, checkbox: true },
-  { num: '10.2', text: 'Material increase in exposure arising out of changes in statutory or case law subsequent to the issuance of this insurance policy or any subsequent renewal thereof.', indent: 1, checkbox: true },
-  { num: '11', text: 'Increase in hazard within your control:', indent: 0, checkbox: true },
-  { num: '11.1', text: 'An increase in a hazard within your control that would produce a rate increase or underwriting rule disqualification.', indent: 1, checkbox: true },
-  { num: '11.2', text: 'Discovery of a willful or reckless acts, or omissions or a grossly negligent act of omission by a covered person(s) and organization(s) that noticeably increases the risks underwritten.', indent: 1, checkbox: true },
-  { num: '11.3', text: 'We have identified a condition as one that created an increased risk of hazard that was not disclosed in the application process for coverage; and was not the subject of a prior claim.', indent: 1, checkbox: true },
-  { num: '11.4', text: 'Conviction of a covered person(s) and organization(s) of a crime that is generally involving an act that materially increases the risks underwritten.', indent: 1, checkbox: true },
-  { num: '12', text: 'Line of insurance cancellation:', indent: 0, checkbox: true },
-  { num: '12.1', text: 'We have ceased writing the particular type or line of insurance coverage contained in said policy throughout the state or should we discontinue operations within the state.', indent: 1, checkbox: true },
-  { num: '13', text: 'Loss of reinsurance:', indent: 0, checkbox: true },
-  { num: '13.1', text: 'Our inability to secure adequate reinsurance at terms or substantial changes in conditions that are financially affordable or are otherwise inadequate to mitigate the risks to a retention level that does not threaten our insolvency that provided coverage to us for all or a substantial part of the underlying risk insured.', indent: 1, checkbox: true },
-  { num: '14', text: 'Natural disasters:', indent: 0, checkbox: true },
-  { num: '14.1', text: 'We have determined that concerning naturally occurring disasters, the first-named insured has failed to take reasonable action necessary as requested by us to prevent:', indent: 1, checkbox: false },
-  { num: '14.1.1', text: 'Recurrence of damage to the covered assets.', indent: 2, checkbox: true },
-  { num: '14.1.2', text: 'A future similar occurrence of damage to the covered asset.', indent: 2, checkbox: true },
-  { num: '15', text: 'Nonpayment of premiums:', indent: 0, checkbox: true },
-  { num: '15.1', text: 'Nonpayment of the total premium or periodic installment when due.', indent: 1, checkbox: true },
-  { num: '16', text: 'Physical asset hazards:', indent: 0, checkbox: true },
-  { num: '16.1', text: 'Fixed and salvageable items have been or are being removed from the building and are not being replaced (other than removal that is necessary or incidental to any renovation or remodeling).', indent: 1, checkbox: true },
-  { num: '16.2', text: 'Physical changes in covered assets that result in covered assets becoming uninsurable under our underwriting guidelines.', indent: 1, checkbox: true },
-  { num: '17', text: 'Supervision, conservatorship, or receivership:', indent: 0, checkbox: true },
-  { num: '17.1', text: 'We have been placed in supervision, conservatorship, or receivership, and the nonrenewal is approved or directed by the supervisor, conservator, or receiver.', indent: 1, checkbox: true },
-  { num: '18', text: 'Violation of code:', indent: 0, checkbox: true },
-  { num: '18.1', text: 'The state insurance department has determined that the continuation of the policy would violate the insurance code or any other law governing the business of insurance in the applicable state.', indent: 1, checkbox: true },
-];
-
-function CollapsiblePanel({ title, defaultOpen = false, children }: { title: string; defaultOpen?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div style={{ border: '1px solid #e5e7eb', borderRadius: 4, marginBottom: 14 }}>
-      <button
-        onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '12px 16px', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: '#111827' }}
-      >
-        <span style={{ width: 16, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #9ca3af', borderRadius: '50%', fontSize: 12, lineHeight: 1 }}>{open ? 'âˆ’' : '+'}</span>
-        {title}
-      </button>
-      {open && <div style={{ padding: '0 16px 16px', borderTop: '1px solid #e5e7eb' }}>{children}</div>}
-    </div>
-  );
-}
-
-// Direct-children index map for OUR_NONRENEWAL_REASONS (built once from the num strings) â€”
-// a parent row's checkbox is never independently clickable: with exactly one child it
-// mirrors that child; with multiple children it's the logical OR of all of them.
-const NONRENEWAL_CHILDREN: number[][] = OUR_NONRENEWAL_REASONS.map((item, i) => {
-  const itemDepth = item.num.split('.').length;
-  return OUR_NONRENEWAL_REASONS
-    .map((_, j) => j)
-    .filter(j => j !== i
-      && OUR_NONRENEWAL_REASONS[j].num.startsWith(item.num + '.')
-      && OUR_NONRENEWAL_REASONS[j].num.split('.').length === itemDepth + 1);
-});
-const NONRENEWAL_IS_LEAF = NONRENEWAL_CHILDREN.map(kids => kids.length === 0);
-
-function computeNonrenewalAttributes(leafValues: boolean[]): boolean[] {
-  const result = [...leafValues];
-  for (let i = OUR_NONRENEWAL_REASONS.length - 1; i >= 0; i--) {
-    const kids = NONRENEWAL_CHILDREN[i];
-    if (kids.length === 0) continue;
-    result[i] = kids.length === 1 ? result[kids[0]] : kids.some(k => result[k]);
-  }
-  return result;
-}
-
+// Go-Live SOTP-322: the Do Not Renew screen. The reason checkboxes are gone; the underwriter downloads
+// the risk state's Notice of Cancellation or Nonrenewal, completes it, uploads it, then submits. The
+// uploaded notice is emailed to the insured and broker 60 days before expiry (SOTP-330).
 function DoNotRenewModal({ insuredType, policyNumber, onAbort, onSubmitted }: {
   insuredType: string;
   policyNumber: string;
   onAbort: () => void;
   onSubmitted: () => void;
 }) {
-  const [info, setInfo] = useState<NoticeOfNonRenewalInfo | null>(null);
-  const [checkBoxYourNonRenewal, setCheckBoxYourNonRenewal] = useState(false);
-  const [attrs, setAttrs] = useState<boolean[]>(() => Array(OUR_NONRENEWAL_REASONS.length).fill(false));
+  const [notice, setNotice] = useState<UploadedDocument | null>(null);
+  const [requiredMessage, setRequiredMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cellStyle: CSSProperties = { padding: '10px 8px', fontSize: 13, verticalAlign: 'top' };
-
-  useEffect(() => {
-    quotesPoliciesApi.getNoticeOfNonRenewalInfo(insuredType, policyNumber).then(setInfo).catch(() => setInfo(null));
-  }, [insuredType, policyNumber]);
-
-  const computed = useMemo(() => computeNonrenewalAttributes(attrs), [attrs]);
-  const mutualExclusivityError = 'The policy can be non-renewed by either the insured or by the Underwriter.  Please correct your selections accordingly.';
-
-  const handleYourNonRenewalChange = (checked: boolean) => {
-    if (checked && computed.some(Boolean)) { setError(mutualExclusivityError); return; }
-    setError(null);
-    setCheckBoxYourNonRenewal(checked);
-  };
-
-  const handleLeafChange = (idx: number, checked: boolean) => {
-    if (checked && checkBoxYourNonRenewal) { setError(mutualExclusivityError); return; }
-    setError(null);
-    const next = [...attrs];
-    next[idx] = checked;
-    setAttrs(next);
-  };
 
   const handleSubmit = async () => {
-    const anySelected = checkBoxYourNonRenewal || computed.some(Boolean);
-    if (!anySelected) { setError('At least one reason is required to generate the Policy Nonrenewal Notice.'); return; }
-    if (checkBoxYourNonRenewal && computed.some(Boolean)) { setError(mutualExclusivityError); return; }
-
+    if (!notice) { setRequiredMessage(NON_RENEW_NOTICE_REQUIRED_MESSAGE); return; }
     setSubmitting(true);
     setError(null);
     try {
-      await quotesPoliciesApi.submitDoNotRenew(insuredType, policyNumber, {
-        checkBoxYourNonRenewal,
-        attributes: computed,
-      });
+      await quotesPoliciesApi.submitDoNotRenew(insuredType, policyNumber, { nonRenewNoticeDocumentId: notice.id });
       onSubmitted();
     } catch (e) {
-      const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to submit Do Not Renew.';
-      setError(msg);
+      const data = (e as { response?: { data?: { error?: string; code?: string } } })?.response?.data;
+      if (data?.code === 'NonRenewNoticeRequired') setRequiredMessage(data.error ?? NON_RENEW_NOTICE_REQUIRED_MESSAGE);
+      else setError(data?.error ?? 'Failed to submit Do Not Renew.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const noticeItems: { label: string; value: string }[][] = [
-    [
-      { label: 'Name', value: na(info?.namedInsured) },
-      { label: 'Mailing address', value: na(info?.namedInsuredAddressLine) },
-      { label: 'City', value: na(info?.namedInsuredAddressCity) },
-      { label: 'State', value: na(info?.namedInsuredAddressState) },
-      { label: 'Postal code', value: na(info?.namedInsuredZip) },
-      { label: 'Contact name', value: na(info?.primaryContactName) },
-      { label: 'Email address', value: na(info?.primaryContactEmail) },
-      { label: 'Phone', value: na(info?.primaryContactPhone) },
-      { label: 'Policy number', value: na(info?.policyNo) },
-      { label: 'Notice date', value: na(info?.systemDt) },
-      { label: 'Notice effective date', value: na(info?.polEffDt) },
-    ],
-    [
-      { label: 'Brokerage Firm Name', value: na(info?.brokerage) },
-      { label: 'Mailing Address', value: na(info?.brokerAddressLine) },
-      { label: 'City', value: na(info?.brokerAddressCity) },
-      { label: 'State', value: na(info?.brokerAddressState) },
-      { label: 'Postal code', value: na(info?.brokerAddressZip) },
-      { label: 'Phone', value: na(info?.brokerAddressPhone) },
-      { label: 'Brokerage Firm Code', value: na(info?.brokerId) },
-      { label: 'Policy effective date', value: na(info?.polEffDt) },
-      { label: 'Policy expiration date', value: na(info?.polExpDt) },
-    ],
-  ];
-
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 8, width: 860, maxWidth: '94vw', maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="dnr-title" style={{ background: '#fff', borderRadius: 8, width: 560, maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e5e7eb' }}>
-          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Do Not Renew</h3>
-          <button onClick={onAbort} style={{ background: 'transparent', border: 'none', fontSize: 20, cursor: 'pointer', color: '#6b7280' }}>Ã—</button>
+          <h3 id="dnr-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Do Not Renew</h3>
+          <button onClick={onAbort} aria-label="Close" style={{ background: 'transparent', border: 'none', fontSize: 20, cursor: 'pointer', color: '#6b7280' }}>&#215;</button>
         </div>
-        <div style={{ padding: 20, overflowY: 'auto', flex: 1 }}>
-          <CollapsiblePanel title="Policy Nonrenewal Notice" defaultOpen>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 24px', paddingTop: 14 }}>
-              {noticeItems.map((col, ci) => (
-                <div key={ci} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 20px', alignContent: 'start' }}>
-                  {col.map(item => (
-                    <div key={item.label}>
-                      <div style={{ fontSize: 12, color: '#6b7280' }}>{item.label}:</div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>{item.value}</div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </CollapsiblePanel>
-
-          <CollapsiblePanel title="Policy Refunds">
-            <div style={{ fontSize: 13, paddingTop: 14 }}>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>Nonrenewal</div>
-              <p style={{ margin: '0 0 14px' }}>In the event of nonrenewal of the policy, no new premium will be due but any premium owed by you prior to nonrenewal of the policy will become due.</p>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>Addition of optional coverage</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <tbody>
-                  {[
-                    'If a renewal policy includes the addition of optional coverage:',
-                    'That increases the premium to the first-named insured;',
-                    'The first-named insured may reject the addition of the optional coverage; and',
-                    'Receive a full refund for such optional coverage;',
-                    'If requested within 60 days.',
-                  ].map((t, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid #f3f4f6' }}>
-                      <td style={{ ...cellStyle, width: 28 }}>{i + 1}</td>
-                      <td style={cellStyle}>{t}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CollapsiblePanel>
-
-          <CollapsiblePanel title="Your Nonrenewal">
-            <div style={{ fontSize: 13, paddingTop: 14 }}>
-              <p style={{ margin: '0 0 6px' }}>An "X" indicates each reason for nonrenewal:</p>
-              <div style={{ fontWeight: 700, marginBottom: 10 }}>Policy nonrenewal by the first-named insured</div>
-              <p style={{ margin: '0 0 10px' }}>The first named-insured has requested nonrenewal of the entire policy via your broker of record in writing and delivered electronically pursuant to the policy provisions prior to nonrenewal taking effect.</p>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <tbody>
-                  <tr style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={{ ...cellStyle, width: 28 }} />
-                    <td style={cellStyle} colSpan={3}>A policy nonrenewal</td>
-                  </tr>
-                  <tr style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={{ ...cellStyle, width: 28 }}>
-                      <input type="checkbox" checked={checkBoxYourNonRenewal} onChange={e => handleYourNonRenewalChange(e.target.checked)} />
-                    </td>
-                    <td style={cellStyle}>Effective date/time</td>
-                    <td style={cellStyle}>{checkBoxYourNonRenewal ? (info?.nonRenewEffDt || '-') : ''}</td>
-                    <td style={cellStyle}>at 12:01 a.m. at the covered physical location stated on the policy declaration page.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </CollapsiblePanel>
-
-          <CollapsiblePanel title="Our Policy Nonrenewal">
-            <div style={{ fontSize: 13, paddingTop: 14 }}>
-              <p style={{ margin: '0 0 6px' }}>An "X" indicates each reason for nonrenewal:</p>
-              <div style={{ fontWeight: 700, marginBottom: 10 }}>Policy nonrenewal by us</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 14 }}>
-                <tbody>
-                  <tr style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={{ ...cellStyle, width: 28 }} />
-                    <td style={cellStyle}>Effective date/time</td>
-                    <td style={cellStyle}>{!checkBoxYourNonRenewal && computed.some(Boolean) ? (info?.nonRenewEffDt || '-') : ''}</td>
-                    <td style={cellStyle}>at 12:01 a.m. at the covered physical location stated on the policy declaration page.</td>
-                  </tr>
-                  <tr style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={{ ...cellStyle, width: 28 }}>1</td>
-                    <td style={cellStyle} colSpan={3}>We may cancel for any reason if this policy has been in effect for less than 61 days and is not a renewal with us.</td>
-                  </tr>
-                  <tr style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={{ ...cellStyle, width: 28 }}>2</td>
-                    <td style={cellStyle} colSpan={3}>We may cancel at any time if it is a renewal with us for:</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p style={{ margin: '0 0 6px' }}>An "X" indicates each reason for nonrenewal:</p>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <tbody>
-                  {OUR_NONRENEWAL_REASONS.map((item, idx) => (
-                    <tr key={item.num} style={{ borderTop: '1px solid #f3f4f6' }}>
-                      <td style={{ ...cellStyle, width: 28, paddingLeft: 8 + item.indent * 16 }}>
-                        <input
-                          type="checkbox"
-                          checked={computed[idx]}
-                          disabled={!NONRENEWAL_IS_LEAF[idx]}
-                          onChange={e => handleLeafChange(idx, e.target.checked)}
-                        />
-                      </td>
-                      <td style={{ ...cellStyle, width: 44, paddingLeft: item.indent * 16, fontWeight: item.indent === 0 ? 700 : 400 }}>{item.num}</td>
-                      <td style={cellStyle}>{item.text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CollapsiblePanel>
+        <div style={{ padding: 20 }}>
           {error && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#7a1620', color: '#fff', borderRadius: 4, padding: '12px 16px', marginTop: 4 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{error}</span>
-              <button onClick={() => setError(null)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 16, cursor: 'pointer' }}>Ã—</button>
-            </div>
+            <div style={{ background: '#fde3e8', color: '#7a1620', borderRadius: 4, padding: '10px 12px', marginBottom: 14, fontSize: 13, fontWeight: 600 }}>{error}</div>
           )}
+          <p style={{ margin: '0 0 16px', fontSize: 13, color: '#374151', lineHeight: 1.5 }}>
+            Download the state Notice of Cancellation or Nonrenewal for policy {policyNumber}, complete it, and upload it.
+            The uploaded notice is emailed to the insured and broker 60 days before the policy expires.
+          </p>
+          <StateNoticeControls
+            noticeName="Non-Renew Notice"
+            uploadAfterDownload
+            download={() => quotesPoliciesApi.downloadNonRenewNotice(insuredType, policyNumber)}
+            upload={file => quotesPoliciesApi.uploadNonRenewNotice(insuredType, policyNumber, file)}
+            uploaded={notice}
+            onUploaded={setNotice}
+            onError={setError}
+          />
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '14px 20px', borderTop: '1px solid #e5e7eb' }}>
           <button onClick={onAbort} disabled={submitting} style={{ padding: '9px 18px', borderRadius: 4, border: '1px solid #d1d5db', background: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Abort</button>
           <button onClick={handleSubmit} disabled={submitting} style={{ padding: '9px 18px', borderRadius: 4, border: 'none', background: '#0B5AA0', color: '#fff', fontSize: 13, fontWeight: 700, cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1 }}>
-            {submitting ? 'Please waitâ€¦' : 'Submit'}
+            {submitting ? 'Please wait...' : 'Submit'}
           </button>
         </div>
       </div>
+      {requiredMessage && <NoticeRequiredDialog message={requiredMessage} onOk={() => setRequiredMessage(null)} />}
     </div>
   );
 }
@@ -597,6 +341,9 @@ function CancelConfirmDialog({ policyNumber, onNo, onYes }: { policyNumber: stri
 // Go-Live SOTP-292: Submit without an uploaded notice (same text as PolicyNoticeMessages.UploadRequired).
 const CANCEL_NOTICE_REQUIRED_MESSAGE =
   'Please use the Upload Cancel Notice button to attach the appropriate state Notice of Cancellation or Nonrenewal';
+// Go-Live SOTP-322 (same text as PolicyNoticeMessages.NonRenewUploadRequired).
+const NON_RENEW_NOTICE_REQUIRED_MESSAGE =
+  'Please use the Upload Non-Renew Notice button to attach the appropriate state Notice of Cancellation or Nonrenewal';
 
 function NoticeRequiredDialog({ message, onOk }: { message: string; onOk: () => void }) {
   return (
@@ -624,20 +371,23 @@ async function apiErrorMessage(e: unknown, fallback: string): Promise<string> {
 /**
  * Go-Live SOTP-274/292: "Download ... Notice" (the state Word notice) and "Upload ... Notice"
  * (saved to Documents > Client Documents). Shown once the required fields are filled.
- * Reused by the Do Not Renew screen (WP-3).
+ * Reused by the Do Not Renew screen (WP-3), where Upload shows only after Download was selected (SOTP-322).
  */
-function StateNoticeControls({ noticeName, download, upload, uploaded, onUploaded, onError }: {
+function StateNoticeControls({ noticeName, download, upload, uploaded, onUploaded, onError, uploadAfterDownload = false }: {
   noticeName: string; // e.g. "Cancel Notice"
   download: () => Promise<{ data: Blob; headers: Record<string, unknown> }>;
   upload: (file: File) => Promise<UploadedDocument>;
   uploaded: UploadedDocument | null;
   onUploaded: (doc: UploadedDocument) => void;
   onError: (message: string) => void;
+  uploadAfterDownload?: boolean;
 }) {
   const [busy, setBusy] = useState<'' | 'download' | 'upload'>('');
+  const [downloadSelected, setDownloadSelected] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const handleDownload = async () => {
+    setDownloadSelected(true);
     setBusy('download');
     try {
       const res = await download();
@@ -675,9 +425,11 @@ function StateNoticeControls({ noticeName, download, upload, uploaded, onUploade
       <button type="button" onClick={handleDownload} disabled={!!busy} style={buttonStyle}>
         {busy === 'download' ? 'Generating...' : `Download ${noticeName}`}
       </button>
-      <button type="button" onClick={() => fileInput.current?.click()} disabled={!!busy} style={buttonStyle}>
-        {busy === 'upload' ? 'Uploading...' : `Upload ${noticeName}`}
-      </button>
+      {(!uploadAfterDownload || downloadSelected || uploaded) && (
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={!!busy} style={buttonStyle}>
+          {busy === 'upload' ? 'Uploading...' : `Upload ${noticeName}`}
+        </button>
+      )}
       <input ref={fileInput} type="file" accept=".doc,.docx,.pdf" style={{ display: 'none' }} onChange={e => handleFile(e.target.files?.[0])} />
       {uploaded && (
         <span style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>

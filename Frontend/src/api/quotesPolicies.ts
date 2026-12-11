@@ -166,6 +166,18 @@ export const quotesPoliciesApi = {
   getNoticeOfNonRenewalInfo: (insuredType: string, policyNumber: string) =>
     api.get<NoticeOfNonRenewalInfo>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/notice-of-nonrenewal-info`).then(r => r.data),
 
+  // Go-Live SOTP-322: the risk state's Word notice for a nonrenewal at the expiration date.
+  downloadNonRenewNotice: (insuredType: string, policyNumber: string) =>
+    api.post<Blob>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/non-renew-notice/download`, undefined,
+      { responseType: 'blob', timeout: 180000 }),
+
+  uploadNonRenewNotice: (insuredType: string, policyNumber: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<UploadedDocument>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/non-renew-notice`, fd,
+      { headers: { 'Content-Type': undefined } }).then(r => r.data);
+  },
+
   submitDoNotRenew: (insuredType: string, policyNumber: string, req: DoNotRenewRequest) =>
     api.post<DoNotRenewResult>(`/${insuredType}/policies/${encodeURIComponent(policyNumber)}/do-not-renew`, req).then(r => r.data),
 

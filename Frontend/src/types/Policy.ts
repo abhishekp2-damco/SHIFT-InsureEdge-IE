@@ -374,9 +374,9 @@ export interface NoticeOfNonRenewalInfo {
   nonRenewEffDt: string;
 }
 
+// Go-Live SOTP-322: the uploaded state notice replaces the reason checkboxes.
 export interface DoNotRenewRequest {
-  checkBoxYourNonRenewal: boolean;
-  attributes: boolean[]; // 65 items
+  nonRenewNoticeDocumentId: number;
 }
 
 export interface DoNotRenewResult {
