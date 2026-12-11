@@ -9,7 +9,7 @@
 | WP-0 Foundation | (shared: state documents, package builder, policy emails, daily jobs) | `feature/golive-wp0-foundation` | Merged |
 | WP-1 Documents | SOTP-219, 228, 236, 244, 251, 259, 267, 280 (+ IN-2362) | `feature/golive-wp1-documents` | Merged |
 | WP-2 Cancellation | SOTP-274, 286, 292, 300 (+ IN-2504) | `feature/golive-wp2-cancellation` | Merged |
-| WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | In progress |
+| WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | Pushed, not merged |
 | WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | — | Not started |
 
 In Jira, the active stories are in **Dev Ready**. The SOTP workflow has no "In Progress" status.
@@ -26,7 +26,8 @@ Most remaining work is loading data rows, so here is where each piece lives:
 | Fixed PDFs (Schedule of Insurers, SuperPerils) | `ProductDocument.BlobPath` | A row with a BlobPath and no Plumsail id is a fixed file. IN-2362 = change the BlobPath |
 | Package contents and order | `DocumentPackagePart` (app DB, script 020) | Codes `QuoteProposalPackage`, `NewBusinessPolicyPackage`. Set `IsRequired = 0` to let a package build without a part |
 | State documents | `StateDocument` (app DB, script 015) | One row per client, kind and state. Kinds: `MandatoryNotice` (fixed PDF, BlobPath), `CancelNonrenewNotice` (Plumsail Word, ProductDocumentName), `PendingCancelNotice` (WP-4) |
-| Policy email texts | `PolicyEmailTemplate` (app DB, script 017) | Code `PolicyCancelled` seeded with draft text (script 030) |
+| Policy email texts | `PolicyEmailTemplate` (app DB, script 017) | Draft texts: `PolicyCancelled` (030), `PolicyNonRenewedByHB`, `PolicyNonRenewedByInsured` (040) |
+| Uploaded Do Not Renew notices | `PolicyNoticeUpload` (app DB, script 040) | `EmailedOn` is set when the 60-day email went out |
 | Files without blob storage | `STATIC_DOCUMENTS_PATH` folder | Same relative paths as the BlobPath; `/static-documents/` is git-ignored |
 
 Example state notice row (once the Plumsail template exists as a `ProductDocument` row):
@@ -72,14 +73,20 @@ VALUES (1, N'CancelNonrenewNotice', N'AL', N'AlabamaNoticeOfCancellationOrNonren
 - SOTP-286 needed no change: the new app never generated the old Notice of Cancellation.
 
 ### WP-3 Do Not Renew
-- See the WP-3 section of this file once the branch is pushed.
+- **Built:** the simple Do Not Renew screen (download / upload notice; Submit needs the upload), the old Notice of Policy Nonrenewal no longer generated (SOTP-316), the daily job `DONOTRENEWNOTICE` (60 days before expiry, To insured + broker, CC additional parties), and the producer renewal-delete trigger (generated notice with "Client Request", saved on the policy and emailed).
+- **Same notice gaps as WP-2:** field names unconfirmed, no state rows, draft email texts (`040_do_not_renew_notices.sql`).
+- **The daily job is off** until `JOBS__DONOTRENEWNOTICE__ENABLED=true`. A Do Not Renew set less than 60 days before expiry is emailed on the next run. With `POLICY_EMAIL_MODE=Off` nothing is marked as sent, so the email goes out once emails are switched on.
+- **Producer delete does not change the policy status.** The stories ask only for the notice and email. Check whether the auto-renewal job then creates a new renewal quote for the same policy, and whether the policy should become Do Not Renew.
+- **The trigger runs only for producer logins** (`producer_id` claim). An HB user deleting a renewal quote sends nothing. Confirm this is intended.
+- The old "notice-of-nonrenewal-info" endpoint and `GenerateNoticeOfNonRenewalAsync` are now unused; remove once the parallel branches are merged.
+- **Not run end to end:** producer delete with Plumsail and email; the job with a due policy.
 
 ### WP-4 Pending Cancellation
 - Not started. Also needs: confirmation that "Pending Cancellation" is an allowed policy status, and where the installment schedule and Responsible Party live (`PolicyPaymentTransaction` / `_App`).
 
 ## 4. Deploy steps (QA / production)
 
-1. Run the app DB scripts in order: `015`, `016`, `017` (WP-0), `020` (WP-1), `030` (WP-2). All are re-runnable and change only the app DB.
+1. Run the app DB scripts in order: `015`, `016`, `017` (WP-0), `020` (WP-1), `030` (WP-2), `040` (WP-3). All are re-runnable and change only the app DB.
 2. Settings (see `Backend/.env.example`):
    - `POLICY_EMAIL_MODE` — `Off` (default), `Redirect` with `POLICY_EMAIL_REDIRECT_TO` for QA, `Live` only in production.
    - `STATIC_DOCUMENTS_PATH` — only where blob storage is not available.
