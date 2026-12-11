@@ -10,7 +10,7 @@
 | WP-1 Documents | SOTP-219, 228, 236, 244, 251, 259, 267, 280 (+ IN-2362) | `feature/golive-wp1-documents` | Merged |
 | WP-2 Cancellation | SOTP-274, 286, 292, 300 (+ IN-2504) | `feature/golive-wp2-cancellation` | Merged |
 | WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | Merged |
-| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | `feature/golive-wp4-pending-cancellation` | In progress |
+| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | `feature/golive-wp4-pending-cancellation` | Built, pushed (not merged) |
 
 In Jira, the active stories are in **Dev Ready**. The SOTP workflow has no "In Progress" status.
 
@@ -26,7 +26,8 @@ Most remaining work is loading data rows, so here is where each piece lives:
 | Fixed PDFs (Schedule of Insurers, SuperPerils) | `ProductDocument.BlobPath` | A row with a BlobPath and no Plumsail id is a fixed file. IN-2362 = change the BlobPath |
 | Package contents and order | `DocumentPackagePart` (app DB, script 020) | Codes `QuoteProposalPackage`, `NewBusinessPolicyPackage`. Set `IsRequired = 0` to let a package build without a part |
 | State documents | `StateDocument` (app DB, script 015) | One row per client, kind and state. Kinds: `MandatoryNotice` (fixed PDF, BlobPath), `CancelNonrenewNotice` (Plumsail Word, ProductDocumentName), `PendingCancelNotice` (WP-4) |
-| Policy email texts | `PolicyEmailTemplate` (app DB, script 017) | Draft texts: `PolicyCancelled` (030), `PolicyNonRenewedByHB`, `PolicyNonRenewedByInsured` (040) |
+| Policy email texts | `PolicyEmailTemplate` (app DB, script 017) | Draft texts: `PolicyCancelled` (030), `PolicyNonRenewedByHB`, `PolicyNonRenewedByInsured` (040), `PendingCancellationTexas`, `PendingCancellationFiveStates`, `PendingCancellationOtherStates` (050) |
+| Non-payment days per state | `StateCancellationDays` (app DB, script 050) | `NonPaymentDays` from the State Notice Timeline Schedule. **Empty**: a state without a row is skipped by the Pending Cancellation job |
 | Uploaded Do Not Renew notices | `PolicyNoticeUpload` (app DB, script 040) | `EmailedOn` is set when the 60-day email went out |
 | Files without blob storage | `STATIC_DOCUMENTS_PATH` folder | Same relative paths as the BlobPath; `/static-documents/` is git-ignored |
 
@@ -82,11 +83,39 @@ VALUES (1, N'CancelNonrenewNotice', N'AL', N'AlabamaNoticeOfCancellationOrNonren
 - **Not run end to end:** producer delete with Plumsail and email; the job with a due policy.
 
 ### WP-4 Pending Cancellation
-- Not started. Also needs: confirmation that "Pending Cancellation" is an allowed policy status, and where the installment schedule and Responsible Party live (`PolicyPaymentTransaction` / `_App`).
+- **Built:**
+  - daily job `PENDINGCANCELLATION` (SOTP-345, 03:00 Eastern): generates the state notice PDF with the SOTP-360 fields, saves it on the policy, sets Status = Pending Cancellation, and sends the email for the risk state (SOTP-352 / 374 / 381);
+  - daily job `PENDINGCANCELREINSTATE` (SOTP-367): sets the policy back to Active when it is paid up;
+  - the new status, its label and colour on the screens;
+  - Cancel is allowed on a Pending Cancellation policy.
+- **Which policies the job picks (confirm):**
+  - Policy is Active (POLICY rows).
+  - `PolicyPremium.ResponsibleParty = INSURED` and `PaymentFrequency = MONTHLY`.
+  - An installment (`PolicyPaymentTransaction`) is due yesterday and unpaid, with `TransactionStatus` = PENDING **or FAILED**. The story says "Pending"; FAILED is included because a failed collection is the scenario the story describes.
+- **Only "due date + 1 day" counts.** If the job is off or fails on that day, it does not pick up those policies later. Say if missed days should be caught up.
+- **Stored status value is `PENDINGCANCELLATION`** (shown as "Pending Cancellation"). OutSystems data has no such value yet. Confirm the value OutSystems will use, so both apps agree.
+- **What "paid up" means for SOTP-367:** no installment due before today is still unpaid (PENDING/FAILED). Then the status goes back to Active.
+- **DaysInForceAtCan formula:** Jira lost the operator between "Current System Date - Policy Effective Date" and "Number of Cancellation Days". Built as DaysInForce **+** non-payment days. Note that the CancelDate adds a further day.
+- **Section C fields:**
+  - The notice's "Effective Date" is the CancelDate.
+  - Requested By is "COMPANY".
+  - Reason is "Non-payment of premium" (marks ReasonNonPayment).
+  - Extra fields `InstallmentDueDate` and `AmountDue` are sent too.
+
+  All of these need checking against the Forms Matrix.
+- **Nothing runs until data exists:**
+  - `StateCancellationDays` rows (input 8);
+  - `StateDocument` rows of kind `PendingCancelNotice` with their Plumsail templates (input 2);
+  - the approved email texts (input 7).
+
+  Until then the job skips each policy and logs why. A skipped policy keeps its status.
+- **Other actions stay Active-only:** Endorse, Cancel/Rewrite and Do Not Renew on a Pending Cancellation policy. Confirm.
+- **Emails go To insured + broker, CC additional named insureds / organisations** (same as WP-3). The stories mention only insured and broker.
+- **Not run end to end:** no local installment was due yesterday, and the notice would send copied customer data to Plumsail. The reinstate rule was checked on two local policies (paid one → Active, late one stayed) and the rows were restored.
 
 ## 4. Deploy steps (QA / production)
 
-1. Run the app DB scripts in order: `015`, `016`, `017` (WP-0), `020` (WP-1), `030` (WP-2), `040` (WP-3). All are re-runnable and change only the app DB.
+1. Run the app DB scripts in order: `015`, `016`, `017` (WP-0), `020` (WP-1), `030` (WP-2), `040` (WP-3), `050` (WP-4). All are re-runnable and change only the app DB.
 2. Settings (see `Backend/.env.example`):
    - `POLICY_EMAIL_MODE` — `Off` (default), `Redirect` with `POLICY_EMAIL_REDIRECT_TO` for QA, `Live` only in production.
    - `STATIC_DOCUMENTS_PATH` — only where blob storage is not available.
