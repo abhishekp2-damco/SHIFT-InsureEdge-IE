@@ -377,6 +377,19 @@ CREATE TABLE [ReportRunLog] (
 GO
 
 
+CREATE TABLE [StateCancellationDays] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [StateAbbreviation] nvarchar(2) NOT NULL,
+    [NonPaymentDays] int NOT NULL,
+    [IsActive] bit NOT NULL,
+    [CreatedOn] datetime2 NOT NULL,
+    [UpdatedOn] datetime2 NULL,
+    CONSTRAINT [PK_StateCancellationDays] PRIMARY KEY ([Id])
+);
+GO
+
+
 CREATE TABLE [StateDocument] (
     [Id] bigint NOT NULL IDENTITY,
     [ClientId] bigint NOT NULL,
@@ -3422,6 +3435,10 @@ GO
 
 
 CREATE UNIQUE INDEX [uix_screen_permissions_client_rights] ON [ScreenPermissions] ([ClientID], [ScreenID]) WHERE group_id IS NULL;
+GO
+
+
+CREATE UNIQUE INDEX [IX_StateCancellationDays_ClientId_StateAbbreviation] ON [StateCancellationDays] ([ClientId], [StateAbbreviation]);
 GO
 
 

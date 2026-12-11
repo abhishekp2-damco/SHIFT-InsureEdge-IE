@@ -2432,6 +2432,19 @@ internal static class LegacyModelMapping
             b.Property("UpdatedOn").HasColumnType("datetimeoffset");
         });
 
+        // StateCancellationDays: App -> APP.StateCancellationDays  (no legacy twin)
+        modelBuilder.Entity<StateCancellationDays>(b =>
+        {
+            b.ToTable("StateCancellationDays");
+            b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
+            b.Property("CreatedOn").HasColumnName("CreatedOn").HasColumnType("datetime2");
+            b.Property("IsActive").HasColumnName("IsActive").HasColumnType("bit");
+            b.Property("NonPaymentDays").HasColumnName("NonPaymentDays").HasColumnType("int");
+            b.Property("StateAbbreviation").HasColumnName("StateAbbreviation").HasColumnType("nvarchar(max)");
+            b.Property("UpdatedOn").HasColumnName("UpdatedOn").HasColumnType("datetime2");
+        });
+
         // StateDocument: App -> APP.StateDocument  (no legacy twin)
         modelBuilder.Entity<StateDocument>(b =>
         {

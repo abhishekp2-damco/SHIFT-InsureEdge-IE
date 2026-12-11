@@ -115,6 +115,8 @@ builder.Services.AddHostedService<AutoRenewalHostedService>();
 // Go-Live WP-0 daily jobs: off unless JOBS__<NAME>__ENABLED=true; run now via POST /api/admin/jobs/{name}/run.
 builder.Services.AddDailyJob<HeartbeatJob>(HeartbeatJob.JobName);
 builder.Services.AddDailyJob<DoNotRenewNoticeJob>(DoNotRenewNoticeJob.JobName); // Go-Live WP-3, SOTP-330
+builder.Services.AddDailyJob<PendingCancellationJob>(PendingCancellationJob.JobName); // Go-Live WP-4, SOTP-345
+builder.Services.AddDailyJob<PendingCancellationReinstateJob>(PendingCancellationReinstateJob.JobName); // Go-Live WP-4, SOTP-367
 
 // DisburseCloud: monthly intermediary commission payout (ported from OutSystems
 // IntermediaryCommissionDisburseCloud). See Backend/db/042_intermediary_disbursement.sql.
@@ -175,6 +177,7 @@ builder.Services.AddScoped<IDocumentPackageDefinition, InsureEdge.Infrastructure
 builder.Services.AddScoped<InsureEdge.Infrastructure.Documents.IStaticDocumentSource, InsureEdge.Infrastructure.Documents.StaticDocumentSource>();
 builder.Services.AddScoped<IPolicyNoticeService, InsureEdge.Infrastructure.Documents.PolicyNoticeService>(); // Go-Live WP-2
 builder.Services.AddScoped<IDoNotRenewNoticeService, InsureEdge.Infrastructure.Documents.DoNotRenewNoticeService>(); // Go-Live WP-3
+builder.Services.AddScoped<IPendingCancellationService, InsureEdge.Infrastructure.Documents.PendingCancellationService>(); // Go-Live WP-4
 builder.Services.AddSingleton<ProducerNonrenewalQueue>();
 builder.Services.AddSingleton<IProducerNonrenewalQueue>(sp => sp.GetRequiredService<ProducerNonrenewalQueue>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProducerNonrenewalQueue>());

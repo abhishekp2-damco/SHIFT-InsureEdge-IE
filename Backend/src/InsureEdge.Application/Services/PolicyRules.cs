@@ -12,6 +12,9 @@ namespace InsureEdge.Application.Services;
 public static class PolicyRules
 {
     public const string StatusDoNotRenew = "DONOTRENEW";
+    /// <summary>Go-Live WP-4 (SOTP-345): a monthly installment is a day late; the policy stays in force
+    /// until it is paid (back to Active, SOTP-367) or cancelled.</summary>
+    public const string StatusPendingCancellation = "PENDINGCANCELLATION";
     private static readonly Regex OutsystemsPolicyNumber = new(
         @"^\d{3}-\d{5}-(\d{7})-\d{2}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -59,10 +62,15 @@ public static class PolicyRules
     // replaced it.
     public static int StatusRank(string? status) => status switch
     {
-        "Active" or "Bound" or StatusDoNotRenew => 0,
+        "Active" or "Bound" or StatusDoNotRenew or StatusPendingCancellation => 0,
         "Cancelled" => 2,
         _ => 1,
     };
+
+    /// <summary>An in-force policy the underwriter may cancel: Active, or Pending Cancellation (non-payment).</summary>
+    public static bool CanCancel(string? status) =>
+        string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(status, StatusPendingCancellation, StringComparison.OrdinalIgnoreCase);
 
     public static T? PickCurrent<T>(IEnumerable<T> rows, Func<T, string?> status, Func<T, long> id) where T : class =>
         rows.OrderBy(r => StatusRank(status(r))).ThenByDescending(id).FirstOrDefault();

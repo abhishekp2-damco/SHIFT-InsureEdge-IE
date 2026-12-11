@@ -128,5 +128,6 @@ if (-not $SkipRebuild) {
     Invoke-SqlFile $app "$root\mssql-app\020_golive_document_packages.sql"  # Go-Live WP-1: quote and policy packages
     Invoke-SqlFile $app "$root\mssql-app\030_cancellation_email_template.sql"  # Go-Live WP-2: cancellation email
     Invoke-SqlFile $app "$root\mssql-app\040_do_not_renew_notices.sql"  # Go-Live WP-3: do not renew notices
+    Invoke-SqlFile $app "$root\mssql-app\050_pending_cancellation.sql"  # Go-Live WP-4: pending cancellation
 }
 Write-Host ("Done in {0:N0} s." -f $sw.Elapsed.TotalSeconds)

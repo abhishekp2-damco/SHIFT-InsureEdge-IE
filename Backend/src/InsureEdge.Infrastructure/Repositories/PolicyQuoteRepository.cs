@@ -2226,7 +2226,8 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
             .Include(p => p.Premium).ThenInclude(pr => pr!.Transactions).ThenInclude(t => t.Extended)
             .Include(p => p.Commissions).ThenInclude(c => c.Intermediary)
             .Include(p => p.Commissions).ThenInclude(c => c.Transactions)
-            .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && p.PolicyStatus == "Active")
+            .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber
+                        && (p.PolicyStatus == "Active" || p.PolicyStatus == PolicyRules.StatusPendingCancellation))
             .OrderByDescending(p => p.Id)
             .FirstOrDefaultAsync();
         if (policy == null) return null;
@@ -2273,7 +2274,8 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
             .Include(p => p.CancellationTransactions)
             .FirstOrDefaultAsync(p => p.Id == currentId);
         if (policy == null) throw new KeyNotFoundException($"Policy '{policyNumber}' not found.");
-        if (!string.Equals(policy.PolicyStatus, "Active", StringComparison.OrdinalIgnoreCase))
+        // Go-Live WP-4: a Pending Cancellation (late installment) policy is still in force and can be cancelled.
+        if (!PolicyRules.CanCancel(policy.PolicyStatus))
         {
             throw new InvalidOperationException(
                 policy.PolicyStatus is "Bound" or "Draft"

@@ -107,9 +107,15 @@ public class PolicyNoticeService : IPolicyNoticeService
     }
 
     /// <summary>The merge data for the notice (IN-2504: sections A, B, C, I and J; D for WP-3).</summary>
-    internal static string BuildNoticeJson(PolicyNoticeFacts f, PolicyNoticeRequest r, DateOnly noticeDate)
+    internal static string BuildNoticeJson(PolicyNoticeFacts f, PolicyNoticeRequest r, DateOnly noticeDate) =>
+        JsonSerializer.Serialize(BuildNoticePayload(f, r, noticeDate));
+
+    internal static string FormatDate(DateOnly? d) => d?.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture) ?? "";
+
+    /// <summary>The notice's merge fields; WP-4 adds the Pending Cancellation fields to the same set.</summary>
+    internal static Dictionary<string, object> BuildNoticePayload(PolicyNoticeFacts f, PolicyNoticeRequest r, DateOnly noticeDate)
     {
-        static string D(DateOnly? d) => d?.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture) ?? "";
+        static string D(DateOnly? d) => FormatDate(d);
         static string X(bool on) => on ? "X" : "";
         var reason = string.IsNullOrWhiteSpace(r.OtherReason) ? r.Reason ?? "" : $"{r.Reason} - {r.OtherReason}";
         var isCancellation = r.Kind == PolicyNoticeKind.Cancellation;
@@ -178,10 +184,14 @@ public class PolicyNoticeService : IPolicyNoticeService
                 ["LoanNo"] = m.LoanNumber ?? "",
             }).ToList(),
         };
-        return JsonSerializer.Serialize(payload);
+        return payload;
     }
 
-    internal async Task<PolicyNoticeFacts?> LoadFactsAsync(long policyId, CancellationToken ct)
+    internal Task<PolicyNoticeFacts?> LoadFactsAsync(long policyId, CancellationToken ct) =>
+        LoadFactsAsync(_db, _recipients, policyId, ct);
+
+    internal static async Task<PolicyNoticeFacts?> LoadFactsAsync(InsureEdgeDbContext _db, IPolicyRecipientResolver _recipients,
+        long policyId, CancellationToken ct)
     {
         var policy = await _db.Policies.Where(p => p.Id == policyId)
             .Select(p => new

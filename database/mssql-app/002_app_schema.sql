@@ -329,6 +329,29 @@ IF COL_LENGTH(N'dbo.[ReportRunLog]', N'Error') IS NULL ALTER TABLE [dbo].[Report
 IF COL_LENGTH(N'dbo.[ReportRunLog]', N'GeneratedReportId') IS NULL ALTER TABLE [dbo].[ReportRunLog] ADD [GeneratedReportId] bigint NULL;
 GO
 
+IF OBJECT_ID(N'dbo.[StateCancellationDays]', N'U') IS NULL
+BEGIN
+CREATE TABLE [StateCancellationDays] (
+    [Id] bigint NOT NULL IDENTITY,
+    [ClientId] bigint NOT NULL,
+    [StateAbbreviation] nvarchar(2) NOT NULL,
+    [NonPaymentDays] int NOT NULL,
+    [IsActive] bit NOT NULL,
+    [CreatedOn] datetime2 NOT NULL,
+    [UpdatedOn] datetime2 NULL,
+    CONSTRAINT [PK_StateCancellationDays] PRIMARY KEY ([Id])
+);
+END;
+GO
+
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'ClientId') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [ClientId] bigint NULL;
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'StateAbbreviation') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [StateAbbreviation] nvarchar(2) NULL;
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'NonPaymentDays') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [NonPaymentDays] int NULL;
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'IsActive') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [IsActive] bit NULL;
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'CreatedOn') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [CreatedOn] datetime2 NULL;
+IF COL_LENGTH(N'dbo.[StateCancellationDays]', N'UpdatedOn') IS NULL ALTER TABLE [dbo].[StateCancellationDays] ADD [UpdatedOn] datetime2 NULL;
+GO
+
 IF OBJECT_ID(N'dbo.[StateDocument]', N'U') IS NULL
 BEGIN
 CREATE TABLE [StateDocument] (
@@ -2544,6 +2567,10 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_RiskLocation_PolicyId' AND object_id = OBJECT_ID(N'dbo.[RiskLocation]'))
     CREATE UNIQUE INDEX [IX_RiskLocation_PolicyId] ON [RiskLocation] ([PolicyId]);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_StateCancellationDays_ClientId_StateAbbreviation' AND object_id = OBJECT_ID(N'dbo.[StateCancellationDays]'))
+    CREATE UNIQUE INDEX [IX_StateCancellationDays_ClientId_StateAbbreviation] ON [StateCancellationDays] ([ClientId], [StateAbbreviation]);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TempAdjuster_ClientId_UserCode' AND object_id = OBJECT_ID(N'dbo.[TempAdjuster]'))

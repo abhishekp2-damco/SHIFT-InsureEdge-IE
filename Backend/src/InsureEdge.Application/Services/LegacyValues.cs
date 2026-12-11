@@ -56,6 +56,7 @@ public static class LegacyValues
         "EXPIRED" => "Expired",
         "INACTIVE" => "Inactive",
         "NONRENEWED" or "DONOTRENEW" => PolicyRules.StatusDoNotRenew,
+        "PENDINGCANCELLATION" or "PENDING CANCELLATION" => PolicyRules.StatusPendingCancellation,
         _ => value,
     };
 
