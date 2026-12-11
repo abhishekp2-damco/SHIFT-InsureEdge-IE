@@ -50,6 +50,7 @@ Invoke-SqlFile $app "$root\mssql-app\015_state_documents.sql"    # Go-Live WP-0:
 Invoke-SqlFile $app "$root\mssql-app\016_document_package_parts.sql"    # Go-Live WP-0: document package parts
 Invoke-SqlFile $app "$root\mssql-app\017_policy_email_templates.sql"    # Go-Live WP-0: policy email templates
 Invoke-SqlFile $app "$root\mssql-app\020_golive_document_packages.sql"  # Go-Live WP-1: quote and policy packages
+Invoke-SqlFile $app "$root\mssql-app\030_cancellation_email_template.sql"  # Go-Live WP-2: cancellation email
 # Report catalogue seed lives in the API project (embedded there and re-applied at API startup).
 Invoke-SqlFile $app "$(Split-Path $root)\Backend\src\InsureEdge.API\Database\005_report_catalog_seed.sql"
 
