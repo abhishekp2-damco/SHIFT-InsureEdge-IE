@@ -15,8 +15,6 @@ using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using PdfSharpCore.Pdf;
-using PdfSharpCore.Pdf.IO;
 
 namespace InsureEdge.Infrastructure.Documents;
 
@@ -25,23 +23,33 @@ public class DocumentGenerationService : IDocumentGenerationService
     private const string PackageFileName = "Quote Proposal Package.pdf"; // PRD §7 rule 7
     private const int PollIntervalMs = 2000;                             // PRD §7 rule 5
     private const int MaxPollAttempts = 50;                              // Increased from 20 to 100s timeout to allow Plumsail more time
-    private const string QuoteProposalTemplateName = "QuoteProposalDeclarationPage";        // PRD §5.4
-    private const string UwChangeTemplateName = "UnderwriterSpecificChangeEndorsement";     // PRD §5.4
+    private const string QuoteProposalTemplateName = DocumentPackageDefinition.QuoteProposalTemplateName; // PRD §5.4
+    private const string UwChangeTemplateName = DocumentPackageDefinition.UwChangeTemplateName;          // PRD §5.4
 
     private readonly InsureEdgeDbContext _db;
     private readonly IPlumsailDocumentGenerator _plumsail;
     private readonly ICurrentTenantService _tenant;
     private readonly IBlobStorageService _blob;
     private readonly ILogger<DocumentGenerationService> _log;
+    private readonly IDocumentPackageBuilder _builder;
+    private readonly IPolicyDocumentStore _store;
+    private readonly IDocumentPackageDefinition _packages;
+    private readonly IRiskStateResolver _riskState;
 
     public DocumentGenerationService(InsureEdgeDbContext db, IPlumsailDocumentGenerator plumsail,
-        ICurrentTenantService tenant, IBlobStorageService blob, ILogger<DocumentGenerationService> log)
+        ICurrentTenantService tenant, IBlobStorageService blob, ILogger<DocumentGenerationService> log,
+        IDocumentPackageBuilder builder, IPolicyDocumentStore store, IDocumentPackageDefinition packages,
+        IRiskStateResolver riskState)
     {
         _db = db;
         _plumsail = plumsail;
         _tenant = tenant;
         _blob = blob;
         _log = log;
+        _builder = builder;
+        _store = store;
+        _packages = packages;
+        _riskState = riskState;
     }
 
     public async Task<GenerateDocumentResult> GenerateQuoteProposalPackageAsync(string submissionId)
@@ -61,19 +69,6 @@ public class DocumentGenerationService : IDocumentGenerationService
             }
             _log.LogInformation("DocumentGeneration: Found policy {PolicyId} for submission {SubmissionId}", policy.Id, submissionId);
 
-            // GetPlumsailIds — ProductDocument lookup (ClientId + Name, Max Records 1).
-            var quoteTemplate = await GetPlumsailIdsAsync(clientId, QuoteProposalTemplateName);
-            if (!IsConfigured(quoteTemplate))
-            {
-                _log.LogWarning("DocumentGeneration: Plumsail template not configured for clientId {ClientId}, templateName {TemplateName}", clientId, QuoteProposalTemplateName);
-                return new GenerateDocumentResult(false,
-                    "Plumsail template mapping (ProductDocument) is not configured for the Quote Proposal Declaration.", null, null, PackageFileName);
-            }
-            _log.LogInformation("DocumentGeneration: Found Plumsail template for {TemplateName}", QuoteProposalTemplateName);
-            // Second document of the package — optional until its template is configured.
-            var uwTemplate = await GetPlumsailIdsAsync(clientId, UwChangeTemplateName);
-            var includeUwDoc = IsConfigured(uwTemplate);
-
             var premium = await _db.PolicyPremiums.FirstOrDefaultAsync(pp =>
                 pp.PolicyId == policy.Id && pp.ClientId == clientId && (pp.IsCancelled == null || pp.IsCancelled == false));
             var draft = await _db.Submissions.Where(s => s.Id == submissionId && s.ClientId == clientId)
@@ -92,23 +87,24 @@ public class DocumentGenerationService : IDocumentGenerationService
             // GetJSON_QuoteProposalDec — merge-field payload (exact original schema).
             var quoteJson = BuildQuoteProposalDecJson(policy, premium, draft, broker);
             _log.LogInformation("DocumentGeneration: Quote JSON payload: {QuoteJson}", quoteJson);
-            _log.LogInformation("DocumentGeneration: starting Plumsail job (QuoteProposalDec) for policy {PolicyId}", policy.Id); // LogMessage
-            var quoteJobId = await _plumsail.GenerateDocAsync(quoteJson, quoteTemplate!.PlumsailProcessId!, quoteTemplate.PlumsailUserId!);
-            if (string.IsNullOrEmpty(quoteJobId))
-                return new GenerateDocumentResult(false, "Document generation could not be started (Quote Proposal Declaration).", null, null, PackageFileName);
 
-            var uwJobId = "";
-            if (includeUwDoc)
-            {
-                var uwJson = BuildQuoteProposalDecJson(policy, premium, draft, broker); // UW schema not yet provided; reuse until GetJSON_UWSpecificChange is captured
-                _log.LogInformation("DocumentGeneration: starting Plumsail job (UWSpecificChange) for policy {PolicyId}", policy.Id); // LogMessage2
-                uwJobId = await _plumsail.GenerateDocAsync(uwJson, uwTemplate!.PlumsailProcessId!, uwTemplate.PlumsailUserId!);
-                if (string.IsNullOrEmpty(uwJobId))
-                    return new GenerateDocumentResult(false, "Document generation could not be started (Underwriter Specific Change Endorsement).", null, null, PackageFileName);
-            }
+            // Package contents come from DocumentPackagePart (016); the built-in default is
+            // QP Declaration (required) + UW Specific Change (only when its template is configured).
+            var definition = await _packages.GetPartsAsync(clientId, DocumentPackageCodes.QuoteProposalPackage);
+            var parts = await ToDocumentPartsAsync(policy, definition, quoteJson);
 
-            // GetandDownloadDocument — poll, download, merge, persist, return binary.
-            return await GetAndDownloadDocumentAsync(policy, quoteJobId, uwJobId);
+            // GetandDownloadDocument — poll, download, merge (shared builder), then persist.
+            var built = await _builder.BuildAsync(clientId, parts, DocumentPackageOutput.MergedPdf);
+            if (!built.Success)
+                return new GenerateDocumentResult(false, built.Message, null, null, PackageFileName);
+
+            // CreateUpdatePolicyDocument_HB → PolicyDocument entity (PRD §5.6/§7 rule 7).
+            var saved = await _store.SaveAsync(policy, built.Bytes!, PackageFileName, "pdf", null,
+                DocumentPackageCodes.QuoteProposalPackage, "application/pdf");
+            if (!saved.Success)
+                return new GenerateDocumentResult(false, saved.Message, null, null, PackageFileName);
+
+            return new GenerateDocumentResult(true, built.Message, saved.DocumentId, built.Bytes, PackageFileName);
         }
         catch (Exception ex)
         {
@@ -118,136 +114,44 @@ public class DocumentGenerationService : IDocumentGenerationService
         }
     }
 
-    private static bool IsConfigured(ProductDocument? template) =>
-        template != null
-        && !string.IsNullOrWhiteSpace(template.PlumsailProcessId)
-        && !string.IsNullOrWhiteSpace(template.PlumsailUserId)
-        && !template.PlumsailProcessId!.StartsWith("REPLACE_WITH", StringComparison.OrdinalIgnoreCase);
-
-    private async Task<GenerateDocumentResult> GetAndDownloadDocumentAsync(Policy policy, string quoteJobId, string uwJobId)
+    // Names used in the package's error messages (unchanged from the original two-document code).
+    private static readonly Dictionary<string, string> TemplateLabels = new(StringComparer.OrdinalIgnoreCase)
     {
-        var wantUw = !string.IsNullOrEmpty(uwJobId);
-        var fileUrlQuoteProposal = "";
-        var fileUrlUwChanges = "";
-        var count = 0;
+        [QuoteProposalTemplateName] = "Quote Proposal Declaration",
+        [UwChangeTemplateName] = "Underwriter Specific Change Endorsement",
+    };
 
-        // PRD §5.5: poll every 2 s, up to 50 attempts, until all requested file URLs are populated.
-        _log.LogInformation("DocumentGeneration: Starting poll for file URLs - QuoteJobId: {QuoteJobId}, UwJobId: {UwJobId}, WantUw: {WantUw}", quoteJobId, uwJobId, wantUw);
-        try
+    // Turns the configured package rows into builder parts. Every Plumsail template gets the
+    // Quote Proposal Dec JSON for now (the UW schema was never captured; WP-1 adds real mappings).
+    internal async Task<IReadOnlyList<DocumentPart>> ToDocumentPartsAsync(Policy policy, IReadOnlyList<DocumentPackagePart> definition, string json)
+    {
+        var parts = new List<DocumentPart>();
+        string? riskState = null;
+        foreach (var row in definition)
         {
-            while ((string.IsNullOrWhiteSpace(fileUrlQuoteProposal) || (wantUw && string.IsNullOrWhiteSpace(fileUrlUwChanges))) && count < MaxPollAttempts)
+            var optional = !row.IsRequired;
+            switch (row.PartType)
             {
-                await Task.Delay(PollIntervalMs);
-                if (string.IsNullOrWhiteSpace(fileUrlQuoteProposal))
-                {
-                    var (path, success, message) = await _plumsail.GetFileUrlAsync(quoteJobId);
-                    // CRITICAL: Must check 'success' flag! GetFileUrlAsync returns Success=false when Plumsail
-                    // returns 4xx/5xx errors. If this check is removed, errors get silently retried 50 times
-                    // for 100 seconds instead of immediately reporting the actual problem.
-                    // Root cause of silent document generation failures (found July 2026).
-                    if (!success)
-                    {
-                        _log.LogError("DocumentGeneration: Plumsail returned error for quote job - Message: {Message}", message);
-                        return new GenerateDocumentResult(false, $"Plumsail document generation error: {message}", null, null, PackageFileName);
-                    }
-                    fileUrlQuoteProposal = path;
-                    _log.LogInformation("DocumentGeneration: Poll attempt {Attempt} - QuoteURL: {QuoteUrl}", count, string.IsNullOrWhiteSpace(path) ? "NOT_READY" : "READY");
-                }
-                if (wantUw && string.IsNullOrWhiteSpace(fileUrlUwChanges))
-                {
-                    var (path, success, message) = await _plumsail.GetFileUrlAsync(uwJobId);
-                    // CRITICAL: Must check 'success' flag! See comment above for GetFileUrlAsync.
-                    if (!success)
-                    {
-                        _log.LogError("DocumentGeneration: Plumsail returned error for UW job - Message: {Message}", message);
-                        return new GenerateDocumentResult(false, $"Plumsail document generation error: {message}", null, null, PackageFileName);
-                    }
-                    fileUrlUwChanges = path;
-                    _log.LogInformation("DocumentGeneration: Poll attempt {Attempt} - UwURL: {UwUrl}", count, string.IsNullOrWhiteSpace(path) ? "NOT_READY" : "READY");
-                }
-                count++;
+                case DocumentPartTypes.Plumsail when !string.IsNullOrWhiteSpace(row.ProductDocumentName):
+                    parts.Add(new PlumsailPart(row.ProductDocumentName!, json,
+                        TemplateLabels.GetValueOrDefault(row.ProductDocumentName!), optional));
+                    break;
+                case DocumentPartTypes.Static:
+                    parts.Add(new StaticBlobPart(row.BlobPath ?? "", null, optional));
+                    break;
+                case DocumentPartTypes.StateDocument when !string.IsNullOrWhiteSpace(row.StateDocumentKind):
+                    riskState ??= await _riskState.GetRiskStateAsync(policy.Id);
+                    parts.Add(new StateDocumentPart(row.StateDocumentKind!, riskState, json, null, optional));
+                    break;
+                default:
+                    _log.LogWarning("DocumentGeneration: skipping package part {PartId} with type {PartType}", row.Id, row.PartType);
+                    break;
             }
         }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "DocumentGeneration: Error during polling - Attempt: {Attempt}", count);
-            return new GenerateDocumentResult(false, $"Error polling for document: {ex.Message}", null, null, PackageFileName);
-        }
-
-        _log.LogInformation("DocumentGeneration: Poll complete after {Attempts} attempts - QuoteURL ready: {QuoteReady}, UwURL ready: {UwReady}", count, !string.IsNullOrWhiteSpace(fileUrlQuoteProposal), !string.IsNullOrWhiteSpace(fileUrlUwChanges));
-        if (string.IsNullOrWhiteSpace(fileUrlQuoteProposal) || (wantUw && string.IsNullOrWhiteSpace(fileUrlUwChanges)))
-            return new GenerateDocumentResult(false, "Document generation timed out. Please try again.", null, null, PackageFileName);
-
-        var pdfs = new List<byte[]>();
-        _log.LogInformation("DocumentGeneration: Downloading quote PDF from {FileUrl}", fileUrlQuoteProposal);
-        var (quotePdf, _) = await _plumsail.DownloadFileAsync(fileUrlQuoteProposal);
-        _log.LogInformation("DocumentGeneration: Quote PDF downloaded - Size: {Size} bytes", quotePdf.Length);
-        if (quotePdf.Length == 0)
-            return new GenerateDocumentResult(false, "Generated document could not be downloaded.", null, null, PackageFileName);
-        pdfs.Add(quotePdf);
-        if (wantUw)
-        {
-            _log.LogInformation("DocumentGeneration: Downloading UW PDF from {FileUrl}", fileUrlUwChanges);
-            var (uwPdf, _) = await _plumsail.DownloadFileAsync(fileUrlUwChanges);
-            _log.LogInformation("DocumentGeneration: UW PDF downloaded - Size: {Size} bytes", uwPdf.Length);
-            if (uwPdf.Length == 0)
-                return new GenerateDocumentResult(false, "Generated document could not be downloaded.", null, null, PackageFileName);
-            pdfs.Add(uwPdf);
-        }
-
-        // MergePDF: combine the generated PDFs into one package.
-        // (GetStaticDocument / GetStaticDocumentScheldeuedOfInsurers static attachments were
-        // "Not Found" in the PRD trace and are not reproduced here.)
-        _log.LogInformation("DocumentGeneration: Merging {PdfCount} PDFs", pdfs.Count);
-        byte[] merged;
-        try
-        {
-            merged = MergePdf(pdfs.ToArray());
-            _log.LogInformation("DocumentGeneration: Merged PDF size: {Size} bytes", merged.Length);
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "DocumentGeneration: PDF merge failed");
-            return new GenerateDocumentResult(false, $"PDF merge failed: {ex.Message}", null, null, PackageFileName);
-        }
-
-        // CreateUpdatePolicyDocument_HB → PolicyDocument entity (PRD §5.6/§7 rule 7).
-        _log.LogInformation("DocumentGeneration: Creating PolicyDocument - PolicyId: {PolicyId}, FileName: {FileName}", policy.Id, PackageFileName);
-        var document = new PolicyDocument
-        {
-            ClientId = policy.ClientId,
-            PolicyId = policy.Id,
-            FileName = PackageFileName,
-            FileType = "pdf",
-            TransactionType = null,
-            Version = null,
-            CreatedBy = _tenant.UserId,
-        };
-        try
-        {
-            document.BlobPath = await _blob.UploadPolicyDocumentAsync(
-                policy.ClientId.ToString(), policy.Id.ToString(), "QuoteProposalPackage",
-                PackageFileName, new MemoryStream(merged), "application/pdf");
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "DocumentGeneration: Failed to upload PolicyDocument to blob storage");
-            return new GenerateDocumentResult(false, "Failed to store generated document.", null, null, PackageFileName);
-        }
-        _db.PolicyDocuments.Add(document);
-        try
-        {
-            await _db.SaveChangesAsync();
-            _log.LogInformation("DocumentGeneration: PolicyDocument saved - DocumentId: {DocumentId}", document.Id);
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "DocumentGeneration: Failed to save PolicyDocument");
-            return new GenerateDocumentResult(false, $"Failed to save document: {ex.Message}", null, null, PackageFileName);
-        }
-
-        return new GenerateDocumentResult(true, "Document generated successfully.", document.Id, merged, PackageFileName);
+        return parts;
     }
+
+    private static bool IsConfigured(ProductDocument? template) => ProductDocumentLookup.IsConfigured(template);
 
     public async Task<IReadOnlyList<GeneratedDocumentDto>> ListGeneratedAsync(string submissionId)
     {
@@ -663,20 +567,5 @@ public class DocumentGenerationService : IDocumentGenerationService
 
             return JsonSerializer.Serialize(payload);
         }
-    }
-
-    // MergePDF equivalent (PRD §5.5): merges the generated PDFs into a single document.
-    private static byte[] MergePdf(params byte[][] pdfs)
-    {
-        using var output = new PdfDocument();
-        foreach (var pdfBytes in pdfs)
-        {
-            using var stream = new MemoryStream(pdfBytes);
-            using var input = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
-            foreach (var page in input.Pages) output.AddPage(page);
-        }
-        using var result = new MemoryStream();
-        output.Save(result, false);
-        return result.ToArray();
     }
 }

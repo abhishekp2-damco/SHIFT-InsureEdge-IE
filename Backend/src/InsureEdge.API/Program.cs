@@ -161,6 +161,12 @@ builder.Services.AddScoped<IBlobStorageService, InsureEdge.Infrastructure.Docume
 // Go-Live WP-0 building blocks: state documents (SOTP-267/274/322/338/360).
 builder.Services.AddScoped<IRiskStateResolver, InsureEdge.Infrastructure.Documents.RiskStateResolver>();
 builder.Services.AddScoped<IStateDocumentResolver, InsureEdge.Infrastructure.Documents.StateDocumentResolver>();
+// Go-Live WP-0: shared document package pipeline (Plumsail + static files → merged PDF or single file).
+builder.Services.AddSingleton(InsureEdge.Infrastructure.Documents.DocumentPackageTiming.Default);
+builder.Services.AddScoped<IProductDocumentLookup, InsureEdge.Infrastructure.Documents.ProductDocumentLookup>();
+builder.Services.AddScoped<IDocumentPackageBuilder, InsureEdge.Infrastructure.Documents.DocumentPackageBuilder>();
+builder.Services.AddScoped<IPolicyDocumentStore, InsureEdge.Infrastructure.Documents.PolicyDocumentStore>();
+builder.Services.AddScoped<IDocumentPackageDefinition, InsureEdge.Infrastructure.Documents.DocumentPackageDefinition>();
 
 builder.Services.AddScoped<InsureEdge.Infrastructure.Rating.RaterBootstrap>();
 builder.Services.AddMemoryCache(); // aggregate-level "Cache in Minutes" support — still needed elsewhere
