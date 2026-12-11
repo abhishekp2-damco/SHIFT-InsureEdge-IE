@@ -25,18 +25,18 @@ public class DocumentPackageBuilder : IDocumentPackageBuilder
     public const string DownloadFailedMessage = "Generated document could not be downloaded.";
 
     private readonly IPlumsailDocumentGenerator _plumsail;
-    private readonly IBlobStorageService _blob;
+    private readonly IStaticDocumentSource _files;
     private readonly IProductDocumentLookup _templates;
     private readonly IStateDocumentResolver _stateDocuments;
     private readonly DocumentPackageTiming _timing;
     private readonly ILogger<DocumentPackageBuilder> _log;
 
-    public DocumentPackageBuilder(IPlumsailDocumentGenerator plumsail, IBlobStorageService blob,
+    public DocumentPackageBuilder(IPlumsailDocumentGenerator plumsail, IStaticDocumentSource files,
         IProductDocumentLookup templates, IStateDocumentResolver stateDocuments,
         DocumentPackageTiming timing, ILogger<DocumentPackageBuilder> log)
     {
         _plumsail = plumsail;
-        _blob = blob;
+        _files = files;
         _templates = templates;
         _stateDocuments = stateDocuments;
         _timing = timing;
@@ -113,34 +113,36 @@ public class DocumentPackageBuilder : IDocumentPackageBuilder
             return DocumentPackageResult.Fail(TimedOutMessage);
 
         // 4. Download the files, in order.
-        var files = new List<(byte[] Bytes, string? ContentType)>();
+        var files = new List<(string Label, byte[] Bytes, string? ContentType)>();
         foreach (var item in resolved)
         {
             if (item.IsPlumsail)
             {
                 var (bytes, contentType) = await _plumsail.DownloadFileAsync(item.FileUrl);
                 if (bytes == null || bytes.Length == 0) return DocumentPackageResult.Fail(DownloadFailedMessage);
-                files.Add((bytes, contentType));
+                files.Add((item.Label, bytes, contentType));
             }
             else
             {
-                var download = await _blob.DownloadAsync(item.BlobPath!, ct);
-                if (download == null) return DocumentPackageResult.Fail($"Static file missing: {item.BlobPath}");
-                await using var stream = download.Value.Content;
-                using var buffer = new MemoryStream();
-                await stream.CopyToAsync(buffer, ct);
-                if (buffer.Length == 0) return DocumentPackageResult.Fail($"Static file missing: {item.BlobPath}");
-                files.Add((buffer.ToArray(), download.Value.ContentType));
+                var file = await _files.GetAsync(item.BlobPath!, ct);
+                if (file == null || file.Value.Bytes.Length == 0)
+                    return DocumentPackageResult.Fail($"Static file missing: {item.BlobPath}");
+                files.Add((item.Label, file.Value.Bytes, file.Value.ContentType));
             }
         }
 
         // 5. One file as-is, or everything merged into one PDF.
         if (output == DocumentPackageOutput.SingleDocument)
         {
-            var (bytes, contentType) = files[0];
+            var (_, bytes, contentType) = files[0];
             return new DocumentPackageResult(true, SuccessMessage, bytes,
                 string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
         }
+        // A Plumsail process set to Word output cannot be merged; say which document it is.
+        var notPdf = files.FirstOrDefault(f => !IsPdf(f.Bytes));
+        if (notPdf.Bytes != null)
+            return DocumentPackageResult.Fail(
+                $"The {notPdf.Label} is not a PDF ({notPdf.ContentType ?? "unknown type"}), so it cannot be merged into the package. Set its Plumsail process to PDF output.");
         try
         {
             var merged = MergePdf(files.Select(f => f.Bytes).ToArray());
@@ -187,6 +189,13 @@ public class DocumentPackageBuilder : IDocumentPackageBuilder
         string json, string label, bool optional, CancellationToken ct)
     {
         var template = await _templates.GetAsync(clientId, templateName, ct);
+        if (!ProductDocumentLookup.IsConfigured(template) && !string.IsNullOrWhiteSpace(template?.BlobPath))
+        {
+            // A ProductDocument row with a file instead of Plumsail ids is a fixed document
+            // (OutSystems keeps Schedule of Insurers and SuperPerils this way). Swapping the file
+            // (e.g. IN-2362, Schedule of Insurers Part 2) is then a BlobPath update.
+            return (new Resolved { Label = label, BlobPath = template!.BlobPath }, null);
+        }
         if (!ProductDocumentLookup.IsConfigured(template))
         {
             _log.LogWarning("DocumentPackage: Plumsail template not configured for client {ClientId}, template {Template}", clientId, templateName);
@@ -194,6 +203,13 @@ public class DocumentPackageBuilder : IDocumentPackageBuilder
                 : (null, $"Plumsail template mapping (ProductDocument) is not configured for the {label}.");
         }
         return (new Resolved { Label = label, Template = template, Json = json }, null);
+    }
+
+    /// <summary>PDF files start with "%PDF" (some generators put a few bytes before it).</summary>
+    internal static bool IsPdf(byte[] bytes)
+    {
+        var head = System.Text.Encoding.ASCII.GetString(bytes, 0, Math.Min(bytes.Length, 1024));
+        return head.Contains("%PDF", StringComparison.Ordinal);
     }
 
     internal static byte[] MergePdf(params byte[][] pdfs)
@@ -249,7 +265,7 @@ public class PolicyDocumentStore : IPolicyDocumentStore
     }
 
     public async Task<PolicyDocumentSaveResult> SaveAsync(Policy policy, byte[] bytes, string fileName, string fileType,
-        string? transactionType, string blobCategory, string contentType, string? version = null,
+        string? transactionType, string blobCategory, string contentType, string? version = null, long? createdBy = null,
         CancellationToken ct = default)
     {
         var document = new PolicyDocument
@@ -260,7 +276,7 @@ public class PolicyDocumentStore : IPolicyDocumentStore
             FileType = fileType,
             TransactionType = transactionType,
             Version = version,
-            CreatedBy = _tenant.UserId,
+            CreatedBy = createdBy ?? _tenant.UserId,
         };
         try
         {
@@ -291,8 +307,33 @@ public class PolicyDocumentStore : IPolicyDocumentStore
 /// <summary>Package parts from DocumentPackagePart; falls back to the built-in list when none are configured.</summary>
 public class DocumentPackageDefinition : IDocumentPackageDefinition
 {
+    // ProductDocument names (the copied OutSystems rows).
+    /// <summary>The pre-Go-Live Quote Proposal Dec template.</summary>
     public const string QuoteProposalTemplateName = "QuoteProposalDeclarationPage";
-    public const string UwChangeTemplateName = "UnderwriterSpecificChangeEndorsement";
+    /// <summary>The 70-page Go-Live Quote Proposal Dec (SOTP-219); OutSystems added this row on 27 Oct 2026.</summary>
+    public const string QuoteProposalGoLiveTemplateName = "QuoteDecPageNew";
+    /// <summary>Policy Declarations Page (SOTP-228).</summary>
+    public const string DeclarationsTemplateName = "DeclarationsPage";
+    /// <summary>Fixed PDF, document 2 (SOTP-236; IN-2362 swaps the file).</summary>
+    public const string ScheduleOfInsurersName = "ScheduleOfInsurersEndorsement";
+    /// <summary>Fixed PDF, document 3 (SOTP-244).</summary>
+    public const string SuperPerilsAgreementName = "SuperPerilsInsuringAgreementandEndorsements";
+    /// <summary>Program Administrator's Specific Modification, formerly UW Specific Change, document 4 (SOTP-259).</summary>
+    public const string UwChangeTemplateName = "UnderwritersSpecificChangeEndorsement";
+
+    public const string QuoteProposalPackageFileName = "Quote Proposal Package.pdf";
+    public const string NewBusinessPolicyPackageFileName = "New Business Policy Package.pdf";
+
+    /// <summary>The names shown in package error messages.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [QuoteProposalTemplateName] = "Quote Proposal Declaration",
+        [QuoteProposalGoLiveTemplateName] = "Quote Proposal Declaration",
+        [DeclarationsTemplateName] = "Declarations Page",
+        [ScheduleOfInsurersName] = "Schedule of Insurers",
+        [SuperPerilsAgreementName] = "SuperPerils Insuring Agreement and Endorsements",
+        [UwChangeTemplateName] = "Program Administrator's Specific Modification",
+    };
 
     private readonly InsureEdgeDbContext _db;
     public DocumentPackageDefinition(InsureEdgeDbContext db) => _db = db;
@@ -306,17 +347,39 @@ public class DocumentPackageDefinition : IDocumentPackageDefinition
         return rows.Count > 0 ? rows : Defaults(clientId, packageCode);
     }
 
-    /// <summary>Today's packages, used until the table has rows (same as 016's seed).</summary>
-    public static IReadOnlyList<DocumentPackagePart> Defaults(long clientId, string packageCode) => packageCode switch
+    /// <summary>
+    /// The Go-Live packages (SOTP-280 and the New Business Policy Package of SOTP-228/236/244/259/267),
+    /// used until the table has rows; the same as 020's seed. Both packages share documents 2-5:
+    /// Schedule of Insurers, SuperPerils Insuring Agreement, Program Administrator's Specific
+    /// Modification and the risk state's mandatory notice (none for AK, HI, LA, PA).
+    /// </summary>
+    public static IReadOnlyList<DocumentPackagePart> Defaults(long clientId, string packageCode)
     {
-        DocumentPackageCodes.QuoteProposalPackage => new[]
+        var first = packageCode switch
         {
-            new DocumentPackagePart { ClientId = clientId, PackageCode = packageCode, SortOrder = 10,
-                PartType = DocumentPartTypes.Plumsail, ProductDocumentName = QuoteProposalTemplateName, IsRequired = true },
-            // Optional until its Plumsail template is configured.
-            new DocumentPackagePart { ClientId = clientId, PackageCode = packageCode, SortOrder = 20,
-                PartType = DocumentPartTypes.Plumsail, ProductDocumentName = UwChangeTemplateName, IsRequired = false },
-        },
-        _ => Array.Empty<DocumentPackagePart>(),
-    };
+            DocumentPackageCodes.QuoteProposalPackage => QuoteProposalGoLiveTemplateName,
+            DocumentPackageCodes.NewBusinessPolicyPackage => DeclarationsTemplateName,
+            _ => null,
+        };
+        if (first == null) return Array.Empty<DocumentPackagePart>();
+
+        DocumentPackagePart Doc(int order, string name) => new()
+        {
+            ClientId = clientId, PackageCode = packageCode, SortOrder = order,
+            PartType = DocumentPartTypes.Plumsail, ProductDocumentName = name, IsRequired = true,
+        };
+        return new[]
+        {
+            Doc(10, first),
+            Doc(20, ScheduleOfInsurersName),
+            Doc(30, SuperPerilsAgreementName),
+            Doc(40, UwChangeTemplateName),
+            new DocumentPackagePart { ClientId = clientId, PackageCode = packageCode, SortOrder = 50,
+                PartType = DocumentPartTypes.StateDocument, StateDocumentKind = StateDocumentKinds.MandatoryNotice, IsRequired = false },
+        };
+    }
+
+    /// <summary>File name of each package's generated PDF.</summary>
+    public static string FileNameFor(string packageCode) => packageCode == DocumentPackageCodes.NewBusinessPolicyPackage
+        ? NewBusinessPolicyPackageFileName : QuoteProposalPackageFileName;
 }

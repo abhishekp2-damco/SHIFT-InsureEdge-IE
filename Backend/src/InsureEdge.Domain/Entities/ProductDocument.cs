@@ -11,6 +11,8 @@ public class ProductDocument
     public string? PlumsailProcessId { get; set; }
     public string? PlumsailUserId { get; set; }
     public string? ClientMappingId { get; set; }
+    /// <summary>Static file in blob storage (e.g. CL-00001/Policy/ClientDocs/...pdf) for documents that are not Plumsail templates.</summary>
+    public string? BlobPath { get; set; }
 
     public long? CreatedBy { get; set; }
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;

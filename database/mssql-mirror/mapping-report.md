@@ -56,7 +56,7 @@ Entities: 116 | on legacy tables: 72 | app tables: 44 | legacy tables not used b
 | PolicyRiskInformation | DEV.PolicyRiskInformation | 31 | 1 | ClientId: Int64 <-> nvarchar via LongAsString |  |
 | PolicyTransaction | DEV.PolicyTransactions | 12 | 1 |  |  |
 | Producer | DEV.Producer | 30 | 1 |  | OsUserId |
-| ProductDocument | DEV.ProductDocument | 10 | 0 |  |  |
+| ProductDocument | DEV.ProductDocument | 11 | 0 |  |  |
 | RiskAddress | DEV.RiskAddress | 22 | 0 |  |  |
 | ClaimTask | DEV.Task | 18 | 0 | CompletionDate: DateTimeOffset <-> date via DateTimeOffsetAsDate; CreatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; FollowUpDate: DateTimeOffset <-> date via DateTimeOffsetAsDate; TaskDueDate: DateTimeOffset <-> date via DateTimeOffsetAsDate; UpdatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime |  |
 | LetterTemplate | DEV.Template | 14 | 1 | CreatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime; LineOfBusiness: legacy LineOfBusiness has a different meaning -> companion; Status: String <-> bit via ActiveTextAsBit; UpdatedOn: DateTimeOffset <-> datetime via DateTimeOffsetAsDateTime | LineOfBusiness |

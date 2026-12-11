@@ -2170,6 +2170,7 @@ internal static class LegacyModelMapping
         {
             b.ToTable("ProductDocument");
             b.Property("Id").HasColumnName("Id").HasColumnType("bigint");
+            b.Property("BlobPath").HasColumnName("BlobPath").HasColumnType("nvarchar(1000)");
             b.Property("ClientId").HasColumnName("ClientId").HasColumnType("bigint");
             b.Property("ClientMappingId").HasColumnName("ClientMappingId").HasColumnType("nvarchar(50)");
             b.Property("CreatedBy").HasColumnName("CreatedBy").HasColumnType("bigint");

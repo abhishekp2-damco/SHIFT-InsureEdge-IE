@@ -244,6 +244,56 @@ public class SubmissionsController : ControllerBase
         return Ok(new { isSuccess = true, documentId = result.DocumentId, fileName = result.FileName, message = result.Message });
     }
 
+    // Go-Live WP-1: (re)generate the New Business Policy Package for an issued policy. Issuing
+    // queues it automatically; this is for a retry once a missing template or file is fixed.
+    [HttpPost("{id}/documents/generate-policy-package")]
+    public async Task<IActionResult> GeneratePolicyPackage(string id,
+        [FromServices] InsureEdge.Application.Interfaces.IDocumentGenerationService docs,
+        [FromServices] ICurrentTenantService tenant, CancellationToken ct)
+    {
+        var policy = await _db.Policies
+            .Where(p => p.ClientId == tenant.ClientId && (p.QuoteNumber == id || p.PolicyNumber == id) && p.PolicyIssuedOn != null)
+            .OrderByDescending(p => p.Id)
+            .Select(p => new { p.Id })
+            .FirstOrDefaultAsync(ct);
+        if (policy == null)
+            return NotFound(new { error = "No issued policy found for this quote." });
+        var result = await docs.GenerateNewBusinessPolicyPackageAsync(tenant.ClientId, policy.Id, tenant.UserId, ct);
+        if (!result.Success)
+            return BadRequest(new { error = result.Message });
+        return Ok(new { isSuccess = true, documentId = result.DocumentId, fileName = result.FileName, message = result.Message });
+    }
+
+    // Go-Live WP-1 (SOTP-280): Share a quote proposal via email — generates the Quote Proposal
+    // Package and sends it as an attachment to the address the broker entered.
+    public record ShareQuotePackageRequest(string ToEmail, string? Subject, string? Message);
+
+    [HttpPost("{id}/documents/share-quote-package")]
+    public async Task<IActionResult> ShareQuotePackage(string id, [FromBody] ShareQuotePackageRequest req,
+        [FromServices] InsureEdge.Application.Interfaces.IDocumentGenerationService docs,
+        [FromServices] IEmailService email, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(req.ToEmail) || !MimeKit.MailboxAddress.TryParse(req.ToEmail.Trim(), out _))
+            return BadRequest(new { error = "Enter a valid recipient email." });
+        var result = await docs.GenerateQuoteProposalPackageAsync(id);
+        if (!result.Success || result.Pdf == null)
+            return BadRequest(new { error = result.Message });
+        var subject = string.IsNullOrWhiteSpace(req.Subject) ? $"Quote Proposal {id}" : req.Subject.Trim();
+        var body = System.Net.WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(req.Message)
+            ? "Please find the Quote Proposal Package attached." : req.Message.Trim()).Replace("\n", "<br/>");
+        try
+        {
+            await email.SendAsync(new EmailMessage(new[] { req.ToEmail.Trim() }, Array.Empty<string>(), Array.Empty<string>(),
+                subject, $"<p>{body}</p>", new[] { new EmailAttachment(result.FileName, "application/pdf", result.Pdf) }), ct);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Share quote package: sending failed for {Id}", id);
+            return StatusCode(502, new { error = $"The package was generated but the email could not be sent: {ex.Message}" });
+        }
+        return Ok(new { isSuccess = true, documentId = result.DocumentId, message = $"Quote Proposal Package sent to {req.ToEmail.Trim()}." });
+    }
+
     [HttpGet("{id}/documents/generated")]
     public async Task<IActionResult> ListGeneratedDocuments(string id,
         [FromServices] InsureEdge.Application.Interfaces.IDocumentGenerationService docs)
@@ -403,11 +453,18 @@ public class SubmissionsController : ControllerBase
     // â”€â”€â”€ Issue Policy (IssueOnClick â†’ IssuePolicyHB_BL) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     [HttpPost("{id}/issue")]
-    public async Task<IActionResult> IssuePolicy(string id)
+    public async Task<IActionResult> IssuePolicy(string id,
+        [FromServices] InsureEdge.Infrastructure.BackgroundJobs.IPolicyPackageQueue packages,
+        [FromServices] ICurrentTenantService tenant)
     {
         try
         {
-            return Ok(await _submissions.IssuePolicyAsync(id));
+            var result = await _submissions.IssuePolicyAsync(id);
+            // Go-Live WP-1: New Business Policy Package, generated in the background
+            // (OutSystems: LaunchGenerateAndSaveNewBusinessPolicyPackage).
+            if (result.IsSuccess && result.PolicyId.HasValue)
+                packages.QueueNewBusinessPackage(new(tenant.ClientId, result.PolicyId.Value, tenant.UserId));
+            return Ok(result);
         }
         catch (KeyNotFoundException ex)
         {

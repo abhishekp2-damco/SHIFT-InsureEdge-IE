@@ -28,6 +28,8 @@ public interface IDocumentGenerationService
     // Plumsail jobs, poll to completion, download, merge, persist PolicyDocument, and
     // return the merged binary ("Quote Proposal Package.pdf").
     Task<GenerateDocumentResult> GenerateQuoteProposalPackageAsync(string submissionId);
+    // Go-Live WP-1: the New Business Policy Package, generated after a policy is issued (runs in the background).
+    Task<GenerateDocumentResult> GenerateNewBusinessPolicyPackageAsync(long clientId, long policyId, long createdBy, CancellationToken ct = default);
 
     // Do Not Renew: generates the "Notice of Policy Nonrenewal" PDF from the transient
     // checkbox selections + policy/account data, and persists it as a PolicyDocument

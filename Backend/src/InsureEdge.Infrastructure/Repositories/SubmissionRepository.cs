@@ -817,7 +817,7 @@ public class SubmissionRepository : ISubmissionRepository
         await tx.CommitAsync();
 
         return new IssuePolicyResponse(true, policyNumber, "Active", screenCode,
-            $"Policy {policyNumber} has been issued successfully.");
+            $"Policy {policyNumber} has been issued successfully.", policy.Id);
     }
 
     // ─── Issue Endorsement (IssueEndorsementOnClick) ──────────────────────────

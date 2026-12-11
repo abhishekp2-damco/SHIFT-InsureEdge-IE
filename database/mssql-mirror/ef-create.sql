@@ -293,6 +293,7 @@ CREATE TABLE [ProductDocument] (
     [PlumSailProcessId] nvarchar(50) NULL,
     [PlumsailUserId] nvarchar(50) NULL,
     [ClientMappingId] nvarchar(50) NULL,
+    [BlobPath] nvarchar(1000) NULL,
     [CreatedBy] bigint NULL,
     [CreatedOn] date NOT NULL,
     [Updatedby] bigint NULL,

@@ -6,6 +6,7 @@ using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using InsureEdge.Infrastructure.Documents;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PdfSharpCore.Pdf;
@@ -18,12 +19,12 @@ public class DocumentPackageBuilderTests
 {
     private const long ClientId = 1;
     private readonly Mock<IPlumsailDocumentGenerator> _plumsail = new(MockBehavior.Strict);
-    private readonly Mock<IBlobStorageService> _blob = new(MockBehavior.Strict);
+    private readonly Mock<IStaticDocumentSource> _files = new(MockBehavior.Strict);
     private readonly Mock<IProductDocumentLookup> _templates = new();
     private readonly Mock<IStateDocumentResolver> _stateDocs = new();
     private int _maxPolls = 50;
 
-    private DocumentPackageBuilder Builder() => new(_plumsail.Object, _blob.Object, _templates.Object, _stateDocs.Object,
+    private DocumentPackageBuilder Builder() => new(_plumsail.Object, _files.Object, _templates.Object, _stateDocs.Object,
         new DocumentPackageTiming(TimeSpan.Zero, _maxPolls), NullLogger<DocumentPackageBuilder>.Instance);
 
     private static byte[] Pdf(int pages)
@@ -57,8 +58,8 @@ public class DocumentPackageBuilderTests
     {
         Template("Dec", "p1");
         PlumsailJob("p1", "job1", Pdf(2));
-        _blob.Setup(b => b.DownloadAsync("static/soi.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(((Stream)new MemoryStream(Pdf(3)), (string?)"application/pdf"));
+        _files.Setup(f => f.GetAsync("static/soi.pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Pdf(3), "application/pdf"));
 
         var result = await Builder().BuildAsync(ClientId,
             new DocumentPart[] { new PlumsailPart("Dec", "{}"), new StaticBlobPart("static/soi.pdf") },
@@ -141,8 +142,8 @@ public class DocumentPackageBuilderTests
     [Fact]
     public async Task Missing_static_file_is_reported()
     {
-        _blob.Setup(b => b.DownloadAsync("static/missing.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(((Stream Content, string? ContentType)?)null);
+        _files.Setup(f => f.GetAsync("static/missing.pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(((byte[] Bytes, string ContentType)?)null);
 
         var result = await Builder().BuildAsync(ClientId, new DocumentPart[] { new StaticBlobPart("static/missing.pdf") },
             DocumentPackageOutput.MergedPdf);
@@ -181,8 +182,8 @@ public class DocumentPackageBuilderTests
     {
         _stateDocs.Setup(s => s.GetAsync(ClientId, StateDocumentKinds.MandatoryNotice, "FL", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StateDocument { BlobPath = "state/FL.pdf", StateAbbreviation = "FL", DocumentKind = StateDocumentKinds.MandatoryNotice });
-        _blob.Setup(b => b.DownloadAsync("state/FL.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => ((Stream)new MemoryStream(Pdf(1)), (string?)"application/pdf"));
+        _files.Setup(f => f.GetAsync("state/FL.pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => (Pdf(1), "application/pdf"));
 
         var florida = await Builder().BuildAsync(ClientId,
             new DocumentPart[] { new StateDocumentPart(StateDocumentKinds.MandatoryNotice, "FL", IsOptional: true) },
@@ -205,20 +206,127 @@ public class DocumentPackageBuilderTests
     private static InsureEdgeDbContext Db() => new(new DbContextOptionsBuilder<InsureEdgeDbContext>()
         .UseSqlServer("Server=unused;Database=InsureEdge_App_DEV;Trusted_Connection=True;TrustServerCertificate=True").Options);
 
-    [Fact]
-    public async Task Quote_package_default_is_the_two_original_documents()
+    [Theory]
+    [InlineData(DocumentPackageCodes.QuoteProposalPackage, "QuoteDecPageNew", "Quote Proposal Declaration")]
+    [InlineData(DocumentPackageCodes.NewBusinessPolicyPackage, "DeclarationsPage", "Declarations Page")]
+    public async Task Go_live_packages_have_five_documents_in_order(string packageCode, string first, string firstLabel)
     {
         using var db = Db();
+        var riskState = new Mock<IRiskStateResolver>();
+        riskState.Setup(r => r.GetRiskStateAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync("FL");
         var service = new DocumentGenerationService(db, Mock.Of<IPlumsailDocumentGenerator>(), Mock.Of<ICurrentTenantService>(),
             Mock.Of<IBlobStorageService>(), NullLogger<DocumentGenerationService>.Instance, Mock.Of<IDocumentPackageBuilder>(),
-            Mock.Of<IPolicyDocumentStore>(), Mock.Of<IDocumentPackageDefinition>(), Mock.Of<IRiskStateResolver>());
+            Mock.Of<IPolicyDocumentStore>(), Mock.Of<IDocumentPackageDefinition>(), riskState.Object);
 
         var parts = await service.ToDocumentPartsAsync(new Policy { Id = 7, ClientId = ClientId },
-            DocumentPackageDefinition.Defaults(ClientId, DocumentPackageCodes.QuoteProposalPackage), "{\"x\":1}");
+            DocumentPackageDefinition.Defaults(ClientId, packageCode), "{\"x\":1}");
 
-        parts.Should().HaveCount(2);
-        parts[0].Should().BeEquivalentTo(new PlumsailPart("QuoteProposalDeclarationPage", "{\"x\":1}", "Quote Proposal Declaration", false));
-        parts[1].Should().BeEquivalentTo(new PlumsailPart("UnderwriterSpecificChangeEndorsement", "{\"x\":1}", "Underwriter Specific Change Endorsement", true));
+        parts.Should().HaveCount(5);
+        parts[0].Should().BeEquivalentTo(new PlumsailPart(first, "{\"x\":1}", firstLabel, false));
+        parts[1].Should().BeEquivalentTo(new PlumsailPart("ScheduleOfInsurersEndorsement", "{\"x\":1}", "Schedule of Insurers", false));
+        parts[2].Should().BeEquivalentTo(new PlumsailPart("SuperPerilsInsuringAgreementandEndorsements", "{\"x\":1}", "SuperPerils Insuring Agreement and Endorsements", false));
+        parts[3].Should().BeEquivalentTo(new PlumsailPart("UnderwritersSpecificChangeEndorsement", "{\"x\":1}", "Program Administrator's Specific Modification", false));
+        parts[4].Should().BeEquivalentTo(new StateDocumentPart(StateDocumentKinds.MandatoryNotice, "FL", "{\"x\":1}", "FL Mandatory Notice", true));
+    }
+
+    [Fact]
+    public void Unknown_package_has_no_default_and_file_names_follow_the_package()
+    {
+        DocumentPackageDefinition.Defaults(ClientId, "Other").Should().BeEmpty();
+        DocumentPackageDefinition.FileNameFor(DocumentPackageCodes.QuoteProposalPackage).Should().Be("Quote Proposal Package.pdf");
+        DocumentPackageDefinition.FileNameFor(DocumentPackageCodes.NewBusinessPolicyPackage).Should().Be("New Business Policy Package.pdf");
+    }
+
+    [Fact]
+    public async Task Template_row_with_a_file_and_no_plumsail_ids_is_a_fixed_document()
+    {
+        _templates.Setup(t => t.GetAsync(ClientId, "ScheduleOfInsurersEndorsement", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDocument { ClientId = ClientId, Name = "ScheduleOfInsurersEndorsement", BlobPath = "CL-00001/soi.pdf" });
+        _files.Setup(f => f.GetAsync("CL-00001/soi.pdf", It.IsAny<CancellationToken>())).ReturnsAsync((Pdf(2), "application/pdf"));
+
+        var result = await Builder().BuildAsync(ClientId,
+            new DocumentPart[] { new PlumsailPart("ScheduleOfInsurersEndorsement", "{}", "Schedule of Insurers") },
+            DocumentPackageOutput.MergedPdf);
+
+        result.Success.Should().BeTrue(result.Message);
+        PageCount(result.Bytes!).Should().Be(2);
+        _plumsail.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Word_document_in_a_merged_package_fails_with_its_name()
+    {
+        const string docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        Template("Uw", "p4");
+        PlumsailJob("p4", "job4", new byte[] { 0x50, 0x4B, 0x03, 0x04 }, docx);
+
+        var result = await Builder().BuildAsync(ClientId,
+            new DocumentPart[] { new PlumsailPart("Uw", "{}", "Program Administrator's Specific Modification") },
+            DocumentPackageOutput.MergedPdf);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be($"The Program Administrator's Specific Modification is not a PDF ({docx}), so it cannot be merged into the package. Set its Plumsail process to PDF output.");
+    }
+
+    [Fact]
+    public void Pdf_check_reads_the_file_header()
+    {
+        DocumentPackageBuilder.IsPdf(Pdf(1)).Should().BeTrue();
+        DocumentPackageBuilder.IsPdf(new byte[] { 0x50, 0x4B, 0x03, 0x04 }).Should().BeFalse();
+        DocumentPackageBuilder.IsPdf(Array.Empty<byte>()).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Local_static_folder_cannot_be_left_through_the_path()
+    {
+        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "static-docs"));
+
+        StaticDocumentSource.LocalPath(root, "CL-00001/Policy/form.pdf")
+            .Should().Be(Path.Combine(root, "CL-00001", "Policy", "form.pdf"));
+        StaticDocumentSource.LocalPath(root, "../secret.txt").Should().BeNull();
+        StaticDocumentSource.LocalPath(root, "a/../../secret.txt").Should().BeNull();
+        StaticDocumentSource.LocalPath(null, "a.pdf").Should().BeNull();
+        StaticDocumentSource.ContentTypeFor("x/Form.PDF").Should().Be("application/pdf");
+    }
+
+    [Fact]
+    public async Task Static_source_falls_back_to_the_local_folder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "static-docs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "CL-00001"));
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(root, "CL-00001", "form.pdf"), Pdf(1));
+            var blob = new Mock<IBlobStorageService>();
+            blob.Setup(b => b.DownloadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(((Stream Content, string? ContentType)?)null);
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["STATIC_DOCUMENTS_PATH"] = root }).Build();
+            var source = new StaticDocumentSource(blob.Object, config, NullLogger<StaticDocumentSource>.Instance);
+
+            var found = await source.GetAsync("CL-00001/form.pdf");
+            var missing = await source.GetAsync("CL-00001/none.pdf");
+
+            found.Should().NotBeNull();
+            found!.Value.ContentType.Should().Be("application/pdf");
+            PageCount(found.Value.Bytes).Should().Be(1);
+            missing.Should().BeNull();
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Policy_package_shows_the_policy_number_and_the_quote_package_the_quote_number()
+    {
+        var policy = new Policy { Id = 7, ClientId = ClientId, QuoteNumber = "Q-100", PolicyNumber = "HB-200" };
+        var forQuote = System.Text.Json.JsonDocument.Parse(DocumentGenerationService.BuildQuoteProposalDecJson(policy, null, null, null)).RootElement;
+        var forPolicy = System.Text.Json.JsonDocument.Parse(DocumentGenerationService.BuildQuoteProposalDecJson(policy, null, null, null, forPolicy: true)).RootElement;
+        var unissued = System.Text.Json.JsonDocument.Parse(DocumentGenerationService.BuildQuoteProposalDecJson(
+            new Policy { Id = 8, QuoteNumber = "Q-101", PolicyNumber = "" }, null, null, null, forPolicy: true)).RootElement;
+
+        forQuote.GetProperty("PolicyNo").GetString().Should().Be("Q-100");
+        forPolicy.GetProperty("PolicyNo").GetString().Should().Be("HB-200");
+        unissued.GetProperty("PolicyNo").GetString().Should().Be("Q-101");
     }
 
     [Fact]
@@ -237,7 +345,7 @@ public class DocumentPackageBuilderTests
         }, "{}");
 
         parts.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new StateDocumentPart(StateDocumentKinds.MandatoryNotice, "AL", "{}", null, true));
+            new StateDocumentPart(StateDocumentKinds.MandatoryNotice, "AL", "{}", "AL Mandatory Notice", true));
     }
 
     [Fact]

@@ -23,8 +23,6 @@ public class DocumentGenerationService : IDocumentGenerationService
     private const string PackageFileName = "Quote Proposal Package.pdf"; // PRD §7 rule 7
     private const int PollIntervalMs = 2000;                             // PRD §7 rule 5
     private const int MaxPollAttempts = 50;                              // Increased from 20 to 100s timeout to allow Plumsail more time
-    private const string QuoteProposalTemplateName = DocumentPackageDefinition.QuoteProposalTemplateName; // PRD §5.4
-    private const string UwChangeTemplateName = DocumentPackageDefinition.UwChangeTemplateName;          // PRD §5.4
 
     private readonly InsureEdgeDbContext _db;
     private readonly IPlumsailDocumentGenerator _plumsail;
@@ -67,44 +65,7 @@ public class DocumentGenerationService : IDocumentGenerationService
                 _log.LogWarning("DocumentGeneration: Quote not found for submission {SubmissionId}, clientId {ClientId}", submissionId, clientId);
                 return new GenerateDocumentResult(false, "Quote not found.", null, null, PackageFileName);
             }
-            _log.LogInformation("DocumentGeneration: Found policy {PolicyId} for submission {SubmissionId}", policy.Id, submissionId);
-
-            var premium = await _db.PolicyPremiums.FirstOrDefaultAsync(pp =>
-                pp.PolicyId == policy.Id && pp.ClientId == clientId && (pp.IsCancelled == null || pp.IsCancelled == false));
-            var draft = await _db.Submissions.Where(s => s.Id == submissionId && s.ClientId == clientId)
-                .Select(s => s.Data).FirstOrDefaultAsync();
-            _log.LogInformation("DocumentGeneration: Draft data is null: {DraftNull}, Draft length: {DraftLength}", string.IsNullOrWhiteSpace(draft), draft?.Length ?? 0);
-
-            // Broker of record: resolve the intermediary from the policy link or the
-            // draft's brokerageFirmId (name + code; no address data exists in this schema).
-            var intermediaryId = policy.IntermediaryId ?? ReadDraftBrokerageFirmId(draft);
-            var broker = intermediaryId.HasValue
-                ? await _db.Database.SqlQuery<BrokerRow>(
-                        $"SELECT IntermediaryName AS name, IntermediaryCode AS code FROM [Intermediary] WHERE Id = {intermediaryId.Value} AND ClientId = {clientId}")
-                    .FirstOrDefaultAsync()
-                : null;
-
-            // GetJSON_QuoteProposalDec — merge-field payload (exact original schema).
-            var quoteJson = BuildQuoteProposalDecJson(policy, premium, draft, broker);
-            _log.LogInformation("DocumentGeneration: Quote JSON payload: {QuoteJson}", quoteJson);
-
-            // Package contents come from DocumentPackagePart (016); the built-in default is
-            // QP Declaration (required) + UW Specific Change (only when its template is configured).
-            var definition = await _packages.GetPartsAsync(clientId, DocumentPackageCodes.QuoteProposalPackage);
-            var parts = await ToDocumentPartsAsync(policy, definition, quoteJson);
-
-            // GetandDownloadDocument — poll, download, merge (shared builder), then persist.
-            var built = await _builder.BuildAsync(clientId, parts, DocumentPackageOutput.MergedPdf);
-            if (!built.Success)
-                return new GenerateDocumentResult(false, built.Message, null, null, PackageFileName);
-
-            // CreateUpdatePolicyDocument_HB → PolicyDocument entity (PRD §5.6/§7 rule 7).
-            var saved = await _store.SaveAsync(policy, built.Bytes!, PackageFileName, "pdf", null,
-                DocumentPackageCodes.QuoteProposalPackage, "application/pdf");
-            if (!saved.Success)
-                return new GenerateDocumentResult(false, saved.Message, null, null, PackageFileName);
-
-            return new GenerateDocumentResult(true, built.Message, saved.DocumentId, built.Bytes, PackageFileName);
+            return await GeneratePackageAsync(policy, submissionId, DocumentPackageCodes.QuoteProposalPackage, null, null);
         }
         catch (Exception ex)
         {
@@ -114,15 +75,78 @@ public class DocumentGenerationService : IDocumentGenerationService
         }
     }
 
-    // Names used in the package's error messages (unchanged from the original two-document code).
-    private static readonly Dictionary<string, string> TemplateLabels = new(StringComparer.OrdinalIgnoreCase)
+    // Go-Live WP-1 (SOTP-228/236/244/259/267): GenerateAndSaveNewBusinessPolicyPackage, which
+    // OutSystems launches asynchronously from IssuePolicyHB_BL. Takes the client and user
+    // explicitly because it runs in the background, outside the request.
+    public async Task<GenerateDocumentResult> GenerateNewBusinessPolicyPackageAsync(long clientId, long policyId, long createdBy, CancellationToken ct = default)
     {
-        [QuoteProposalTemplateName] = "Quote Proposal Declaration",
-        [UwChangeTemplateName] = "Underwriter Specific Change Endorsement",
-    };
+        const string fileName = DocumentPackageDefinition.NewBusinessPolicyPackageFileName;
+        try
+        {
+            var policy = await _db.Policies.FirstOrDefaultAsync(p => p.Id == policyId && p.ClientId == clientId, ct);
+            if (policy == null) return new GenerateDocumentResult(false, "Policy not found.", null, null, fileName);
+            return await GeneratePackageAsync(policy, policy.QuoteNumber, DocumentPackageCodes.NewBusinessPolicyPackage,
+                NewBusinessTransactionType, createdBy, ct);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "DocumentGeneration: New Business Policy Package failed for policy {PolicyId}", policyId);
+            return new GenerateDocumentResult(false, ex.Message, null, null, fileName);
+        }
+    }
+
+    /// <summary>PolicyDocument.TransactionType OutSystems uses for the New Business Policy Package.</summary>
+    public const string NewBusinessTransactionType = "New Business";
+
+    // Builds a configured package (DocumentPackagePart, or the built-in Go-Live list), saves it as a
+    // PolicyDocument and returns it. Plumsail templates get the Dec Page merge JSON; the Declarations
+    // Page uses the policy number where the Quote Proposal Dec uses the quote number.
+    private async Task<GenerateDocumentResult> GeneratePackageAsync(Policy policy, string? submissionId, string packageCode,
+        string? transactionType, long? createdBy, CancellationToken ct = default)
+    {
+        var clientId = policy.ClientId;
+        var fileName = DocumentPackageDefinition.FileNameFor(packageCode);
+        _log.LogInformation("DocumentGeneration: building {Package} for policy {PolicyId}", packageCode, policy.Id);
+
+        var premium = await _db.PolicyPremiums.FirstOrDefaultAsync(pp =>
+            pp.PolicyId == policy.Id && pp.ClientId == clientId && (pp.IsCancelled == null || pp.IsCancelled == false), ct);
+        var draft = string.IsNullOrEmpty(submissionId) ? null
+            : await _db.Submissions.Where(s => s.Id == submissionId && s.ClientId == clientId).Select(s => s.Data).FirstOrDefaultAsync(ct);
+        _log.LogInformation("DocumentGeneration: Draft data is null: {DraftNull}, Draft length: {DraftLength}", string.IsNullOrWhiteSpace(draft), draft?.Length ?? 0);
+
+        // Broker of record: resolve the intermediary from the policy link or the
+        // draft's brokerageFirmId (name + code; no address data exists in this schema).
+        var intermediaryId = policy.IntermediaryId ?? ReadDraftBrokerageFirmId(draft);
+        var broker = intermediaryId.HasValue
+            ? await _db.Database.SqlQuery<BrokerRow>(
+                    $"SELECT IntermediaryName AS name, IntermediaryCode AS code FROM [Intermediary] WHERE Id = {intermediaryId.Value} AND ClientId = {clientId}")
+                .FirstOrDefaultAsync(ct)
+            : null;
+
+        // GetJSON_QuoteProposalDec / GetJSON_DeclarationPage — merge-field payload (exact original schema).
+        var json = BuildQuoteProposalDecJson(policy, premium, draft, broker,
+            forPolicy: packageCode == DocumentPackageCodes.NewBusinessPolicyPackage);
+        _log.LogInformation("DocumentGeneration: merge JSON payload: {Json}", json);
+
+        var definition = await _packages.GetPartsAsync(clientId, packageCode, ct);
+        var parts = await ToDocumentPartsAsync(policy, definition, json);
+
+        // GetandDownloadDocument — poll, download, merge (shared builder), then persist.
+        var built = await _builder.BuildAsync(clientId, parts, DocumentPackageOutput.MergedPdf, ct);
+        if (!built.Success)
+            return new GenerateDocumentResult(false, built.Message, null, null, fileName);
+
+        // CreateUpdatePolicyDocument_HB → PolicyDocument entity (PRD §5.6/§7 rule 7).
+        var saved = await _store.SaveAsync(policy, built.Bytes!, fileName, "pdf", transactionType,
+            packageCode, "application/pdf", createdBy: createdBy, ct: ct);
+        if (!saved.Success)
+            return new GenerateDocumentResult(false, saved.Message, null, null, fileName);
+
+        return new GenerateDocumentResult(true, built.Message, saved.DocumentId, built.Bytes, fileName);
+    }
 
     // Turns the configured package rows into builder parts. Every Plumsail template gets the
-    // Quote Proposal Dec JSON for now (the UW schema was never captured; WP-1 adds real mappings).
+    // Dec Page JSON (the PA Specific Modification mapping was never captured separately).
     internal async Task<IReadOnlyList<DocumentPart>> ToDocumentPartsAsync(Policy policy, IReadOnlyList<DocumentPackagePart> definition, string json)
     {
         var parts = new List<DocumentPart>();
@@ -134,14 +158,15 @@ public class DocumentGenerationService : IDocumentGenerationService
             {
                 case DocumentPartTypes.Plumsail when !string.IsNullOrWhiteSpace(row.ProductDocumentName):
                     parts.Add(new PlumsailPart(row.ProductDocumentName!, json,
-                        TemplateLabels.GetValueOrDefault(row.ProductDocumentName!), optional));
+                        DocumentPackageDefinition.Labels.GetValueOrDefault(row.ProductDocumentName!), optional));
                     break;
                 case DocumentPartTypes.Static:
                     parts.Add(new StaticBlobPart(row.BlobPath ?? "", null, optional));
                     break;
                 case DocumentPartTypes.StateDocument when !string.IsNullOrWhiteSpace(row.StateDocumentKind):
                     riskState ??= await _riskState.GetRiskStateAsync(policy.Id);
-                    parts.Add(new StateDocumentPart(row.StateDocumentKind!, riskState, json, null, optional));
+                    parts.Add(new StateDocumentPart(row.StateDocumentKind!, riskState, json,
+                        $"{riskState} Mandatory Notice".Trim(), optional));
                     break;
                 default:
                     _log.LogWarning("DocumentGeneration: skipping package part {PartId} with type {PartType}", row.Id, row.PartType);
@@ -152,6 +177,8 @@ public class DocumentGenerationService : IDocumentGenerationService
     }
 
     private static bool IsConfigured(ProductDocument? template) => ProductDocumentLookup.IsConfigured(template);
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     public async Task<IReadOnlyList<GeneratedDocumentDto>> ListGeneratedAsync(string submissionId)
     {
@@ -378,7 +405,7 @@ public class DocumentGenerationService : IDocumentGenerationService
             .OrderBy(pd => pd.Name)
             .FirstOrDefaultAsync();
 
-    private sealed class BrokerRow
+    internal sealed class BrokerRow
     {
         public string? Name { get; set; }
         public string? Code { get; set; }
@@ -407,7 +434,7 @@ public class DocumentGenerationService : IDocumentGenerationService
     // of the Plumsail "Quote Dec Page" template. Data sources mirror the original
     // aggregates: policy + premium rows and the submission draft (named insured,
     // location, additional insureds/orgs, mortgagees, brokerage).
-    private static string BuildQuoteProposalDecJson(Policy policy, PolicyPremium? premium, string? draftJson, BrokerRow? broker = null)
+    internal static string BuildQuoteProposalDecJson(Policy policy, PolicyPremium? premium, string? draftJson, BrokerRow? broker = null, bool forPolicy = false)
     {
         JsonElement form = default, mortgages = default, addlIns = default, addlOrgs = default;
         JsonDocument? doc = null;
@@ -516,7 +543,8 @@ public class DocumentGenerationService : IDocumentGenerationService
                 ["AddlNameIns"] = addlNameIns,
                 ["AddlOrg"] = addlOrg,
                 ["Mortgagee"] = mortgagee,
-                ["PolicyNo"] = policy.QuoteNumber ?? policy.PolicyNumber ?? "",
+                // The one difference between the two Dec pages: the policy's number vs. the quote's.
+                ["PolicyNo"] = (forPolicy ? NullIfEmpty(policy.PolicyNumber) ?? policy.QuoteNumber : policy.QuoteNumber ?? policy.PolicyNumber) ?? "",
                 ["RenewalNo"] = "",
                 // Broker of record: intermediary name/code; address & phone have no source
                 // in this schema (intermediary carries no address rows).

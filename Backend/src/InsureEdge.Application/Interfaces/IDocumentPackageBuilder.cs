@@ -50,7 +50,7 @@ public record PolicyDocumentSaveResult(bool Success, string Message, long? Docum
 public interface IPolicyDocumentStore
 {
     Task<PolicyDocumentSaveResult> SaveAsync(Policy policy, byte[] bytes, string fileName, string fileType,
-        string? transactionType, string blobCategory, string contentType, string? version = null,
+        string? transactionType, string blobCategory, string contentType, string? version = null, long? createdBy = null,
         CancellationToken ct = default);
 }
 

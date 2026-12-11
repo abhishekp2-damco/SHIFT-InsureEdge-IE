@@ -90,5 +90,6 @@ public record IssuePolicyResponse(
     string? PolicyNumber,
     string? PolicyStatus,
     string? PolicyType,   // POLICYINDIVIDUAL | POLICYBUSINESS
-    string Message
+    string Message,
+    long? PolicyId = null   // Go-Live WP-1: the issued policy row (for the New Business Policy Package)
 );

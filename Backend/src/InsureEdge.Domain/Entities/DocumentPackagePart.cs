@@ -10,7 +10,7 @@ public class DocumentPackagePart
     public int SortOrder { get; set; }
     /// <summary>One of <see cref="DocumentPartTypes"/>.</summary>
     public string PartType { get; set; } = string.Empty;
-    /// <summary>Plumsail template (ProductDocument.Name), for PartType Plumsail.</summary>
+    /// <summary>ProductDocument.Name, for PartType Plumsail: a Plumsail template, or a fixed file when the row has a BlobPath instead of Plumsail ids.</summary>
     public string? ProductDocumentName { get; set; }
     /// <summary>Static file in blob storage, for PartType Static.</summary>
     public string? BlobPath { get; set; }
@@ -31,4 +31,5 @@ public static class DocumentPartTypes
 public static class DocumentPackageCodes
 {
     public const string QuoteProposalPackage = "QuoteProposalPackage";
+    public const string NewBusinessPolicyPackage = "NewBusinessPolicyPackage";
 }

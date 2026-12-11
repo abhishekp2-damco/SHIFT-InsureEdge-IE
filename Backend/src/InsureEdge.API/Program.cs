@@ -169,6 +169,12 @@ builder.Services.AddScoped<IProductDocumentLookup, InsureEdge.Infrastructure.Doc
 builder.Services.AddScoped<IDocumentPackageBuilder, InsureEdge.Infrastructure.Documents.DocumentPackageBuilder>();
 builder.Services.AddScoped<IPolicyDocumentStore, InsureEdge.Infrastructure.Documents.PolicyDocumentStore>();
 builder.Services.AddScoped<IDocumentPackageDefinition, InsureEdge.Infrastructure.Documents.DocumentPackageDefinition>();
+// Go-Live WP-1: fixed documents (blob storage, or STATIC_DOCUMENTS_PATH locally) and the
+// New Business Policy Package, generated in the background after Issue.
+builder.Services.AddScoped<InsureEdge.Infrastructure.Documents.IStaticDocumentSource, InsureEdge.Infrastructure.Documents.StaticDocumentSource>();
+builder.Services.AddSingleton<PolicyPackageQueue>();
+builder.Services.AddSingleton<IPolicyPackageQueue>(sp => sp.GetRequiredService<PolicyPackageQueue>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PolicyPackageQueue>());
 // Go-Live WP-0: policy emails. POLICY_EMAIL_MODE = Off (default) | Redirect (POLICY_EMAIL_REDIRECT_TO) | Live.
 builder.Services.AddSingleton(sp => InsureEdge.Infrastructure.Email.PolicyEmailOptions.FromConfiguration(
     sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("PolicyEmail")));
