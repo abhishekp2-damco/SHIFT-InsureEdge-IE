@@ -95,6 +95,34 @@ public class DoNotRenewNoticeTests
         sql.Should().Contain("FROM [PolicyNoticeUpload]").And.Contain("[EmailedOn] IS NULL").And.Contain("[PolicyDocumentId]");
     }
 
+    // ── CR-4: Submit uses the same row as the notice upload ────────────────
+
+    [Fact]
+    public void Submit_and_upload_pick_the_same_row_when_a_newer_bound_endorsement_exists()
+    {
+        // Id 100 Active, Id 120 Bound endorsement: the upload attaches the notice to the current row.
+        var rows = new[] { (Id: 100L, Type: "POLICY", Status: "Active"), (Id: 120L, Type: "POLICY", Status: "Bound") };
+        var current = InsureEdge.Application.Services.PolicyRules.PickCurrent(
+            rows.Where(r => InsureEdge.Application.Services.PolicyRules.IsCurrentCandidate(r.Type, r.Status)).Select(r => Tuple.Create(r.Id, r.Status)),
+            r => r.Item2, r => r.Item1)!;
+
+        current.Item1.Should().Be(120);
+        // Submit now loads that same row; a Bound row is refused with a clear reason instead of
+        // "Please use the Upload Non-Renew Notice button".
+        InsureEdge.Infrastructure.Repositories.PolicyQuoteRepository.DoNotRenewBlockedReason(current.Item2)
+            .Should().Contain("bound/draft quote");
+    }
+
+    [Theory]
+    [InlineData("Active", true)]
+    [InlineData("Bound", false)]
+    [InlineData("Cancelled", false)]
+    [InlineData("DONOTRENEW", false)]
+    [InlineData("PENDINGCANCELLATION", false)] // decision D9 default: no Do Not Renew while Pending Cancellation
+    [InlineData(null, false)]
+    public void Only_an_active_row_can_be_set_to_do_not_renew(string? status, bool allowed) =>
+        (InsureEdge.Infrastructure.Repositories.PolicyQuoteRepository.DoNotRenewBlockedReason(status) == null).Should().Be(allowed);
+
     // ── Background pieces ──────────────────────────────────────────────────
 
     [Fact]

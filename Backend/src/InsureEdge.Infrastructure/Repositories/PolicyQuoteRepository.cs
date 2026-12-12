@@ -2634,14 +2634,28 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
             nextDueEffective?.ToString("MM-dd-yyyy") ?? "");
     }
 
+    /// <summary>
+    /// Why the current policy row cannot be set to Do Not Renew, or null when it can (only an Active row can).
+    /// Same wording as the cancel check for a row with a bound/draft quote.
+    /// </summary>
+    internal static string? DoNotRenewBlockedReason(string? status) => status switch
+    {
+        "Active" => null,
+        "Bound" or "Draft" => "This policy cannot be set to Do Not Renew because it has an associated bound/draft quote.",
+        _ => "This transaction cannot proceed because the policy is not active.",
+    };
+
     public async Task<DoNotRenewResultDto> SubmitDoNotRenewAsync(
         long clientId, long userId, string policyNumber, DoNotRenewRequestDto request)
     {
-        var policy = await _db.Policies
-            .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber && p.PolicyStatus == "Active")
-            .OrderByDescending(p => p.Id)
-            .FirstOrDefaultAsync()
-            ?? throw new InvalidOperationException($"Policy '{policyNumber}' is not Active — cannot set Do Not Renew.");
+        // Code review CR-4: the same row the notice upload used (PolicyNoticeService.CurrentPolicyIdAsync), so the
+        // uploaded notice is found on it. Taking "the newest Active row" picked an older row whenever a newer
+        // Bound endorsement existed, and the notice check then always failed.
+        var currentId = await CurrentPolicyIdAsync(clientId, policyNumber);
+        var policy = await _db.Policies.FirstOrDefaultAsync(p => p.Id == currentId && p.ClientId == clientId)
+            ?? throw new KeyNotFoundException($"Policy '{policyNumber}' not found.");
+        if (DoNotRenewBlockedReason(policy.PolicyStatus) is { } blocked)
+            throw new InvalidOperationException(blocked);
 
         // Go-Live WP-3 (SOTP-322): the uploaded state notice replaces the reason checkboxes.
         if (!await HasUploadedNoticeAsync(clientId, policy.Id, request.NonRenewNoticeDocumentId))

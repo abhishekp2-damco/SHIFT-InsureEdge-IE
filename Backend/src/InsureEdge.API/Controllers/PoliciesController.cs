@@ -355,6 +355,10 @@ public class PoliciesController : ControllerBase
         {
             return BadRequest(new { error = ex.Message, code = "NonRenewNoticeRequired" });
         }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             return Conflict(new { error = ex.Message });
