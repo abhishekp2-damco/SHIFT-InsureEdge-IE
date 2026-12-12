@@ -1,8 +1,8 @@
 // Go-Live WP-4: Pending Cancellation for late monthly installments (SOTP-345, 352, 360, 367, 374, 381).
 //
-// SOTP-345 picks Active policies with Responsible Party = INSURED and Payment Frequency = MONTHLY whose
-// installment was due yesterday and is still unpaid (TransactionStatus PENDING, or FAILED when the nightly
-// collection did not go through). For each one:
+// SOTP-345 picks Active policies with Responsible Party = INSURED and Payment Frequency = MONTHLY with an
+// installment due in the last CatchUpDays days (up to yesterday) that is still unpaid (IsUnpaidInstallment:
+// not paid, not cancelled with the policy, any Tranzpay status but SUCCESS). For each one:
 //   1. the state "Notice of Cancellation or Nonrenewal" PDF is generated from the risk state's StateDocument
 //      (kind PendingCancelNotice, a Plumsail template), with the SOTP-360 calculated fields;
 //   2. the notice is saved under the policy's documents;
@@ -21,6 +21,7 @@ using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.Json;
 
 namespace InsureEdge.Infrastructure.Documents;
@@ -39,8 +40,28 @@ public class PendingCancellationService : IPendingCancellationService
     public const string NonPaymentReason = "Non-payment of premium";
     public const string CompanyRequestedBy = "COMPANY";
 
-    /// <summary>Unpaid installment statuses: not yet collected, or the collection failed.</summary>
-    public static readonly string[] UnpaidStatuses = { "PENDING", "FAILED" };
+    /// <summary>
+    /// How many days back the start job looks, so a missed run (API down, job off for a day) still catches the
+    /// installment. Decision D6 default: up to 7 days overdue.
+    /// </summary>
+    public const int CatchUpDays = 7;
+
+    /// <summary>
+    /// SOTP-345/367: an installment is still unpaid when it is not paid and was not cancelled with the policy.
+    /// Every Tranzpay status other than SUCCESS counts (PENDING, PROCESSING, FAILED, FAILURE, DECLINED, ERROR,
+    /// CREATE_FAILED, REVIEW_REQUIRED, a cancelled payment attempt...); a policy cancellation sets CancelledOn.
+    /// Used by both jobs so they agree on what "late" means.
+    /// </summary>
+    internal static readonly Expression<Func<PolicyPaymentTransaction, bool>> IsUnpaidInstallment =
+        t => t.IsPaid != true && t.CancelledOn == null && (t.TransactionStatus == null || t.TransactionStatus != "SUCCESS");
+
+    /// <summary>The start job's due-date window: from <see cref="CatchUpDays"/> days ago up to yesterday.</summary>
+    internal static (DateOnly From, DateOnly To) StartWindow(DateOnly today) => (today.AddDays(-CatchUpDays), today.AddDays(-1));
+
+    /// <summary>Unpaid installments due in [from, to].</summary>
+    internal static IQueryable<PolicyPaymentTransaction> UnpaidInstallmentsDue(IQueryable<PolicyPaymentTransaction> source,
+        DateOnly from, DateOnly to) =>
+        source.Where(IsUnpaidInstallment).Where(t => t.DueDate >= from && t.DueDate <= to);
 
     private readonly InsureEdgeDbContext _db;
     private readonly IDocumentPackageBuilder _builder;
@@ -96,21 +117,24 @@ public class PendingCancellationService : IPendingCancellationService
 
     public async Task<DailyJobResult> StartPendingCancellationsAsync(DateOnly today, CancellationToken ct = default)
     {
-        var dueDate = today.AddDays(-1);
+        // Only Active policies are picked, so a policy already in Pending Cancellation is not processed twice.
+        var (windowFrom, windowTo) = StartWindow(today);
         var rows = await (
                 from p in _db.Policies
                 join pr in _db.PolicyPremiums on p.Id equals pr.PolicyId
-                join t in _db.PolicyPaymentTransactions on pr.Id equals t.PolicyPremiumId
+                join t in UnpaidInstallmentsDue(_db.PolicyPaymentTransactions, windowFrom, windowTo) on pr.Id equals t.PolicyPremiumId
                 where p.PolicyStatus == "Active" && LegacyValues.PolicyCodes.Contains(p.PolicyType!)
                       && pr.ResponsibleParty == ResponsiblePartyInsured && pr.PaymentFrequency == FrequencyMonthly
                       && pr.IsCancelled != true
-                      && t.DueDate == dueDate && t.IsPaid != true && t.CancelledOn == null
-                      && UnpaidStatuses.Contains(t.TransactionStatus!)
-                select new { p.Id, p.ClientId, p.PolicyNumber, t.AmountDue })
+                select new { p.Id, p.ClientId, p.PolicyNumber, t.AmountDue, t.DueDate })
             .ToListAsync(ct);
 
         var due = rows.GroupBy(r => r.Id)
-            .Select(g => new { PolicyId = g.Key, g.First().ClientId, g.First().PolicyNumber, AmountDue = g.Sum(r => r.AmountDue) })
+            .Select(g => new
+            {
+                PolicyId = g.Key, g.First().ClientId, g.First().PolicyNumber,
+                AmountDue = g.Sum(r => r.AmountDue), DueDate = g.Min(r => r.DueDate),
+            })
             .ToList();
 
         int started = 0, skipped = 0, emailed = 0;
@@ -119,7 +143,7 @@ public class PendingCancellationService : IPendingCancellationService
             ct.ThrowIfCancellationRequested();
             try
             {
-                var outcome = await StartOneAsync(item.PolicyId, item.ClientId, item.PolicyNumber, today, dueDate, item.AmountDue, ct);
+                var outcome = await StartOneAsync(item.PolicyId, item.ClientId, item.PolicyNumber, today, item.DueDate, item.AmountDue, ct);
                 if (outcome == null) { skipped++; continue; }
                 started++;
                 if (outcome.Value) emailed++;
@@ -132,7 +156,7 @@ public class PendingCancellationService : IPendingCancellationService
         }
 
         return new DailyJobResult(started,
-            $"{due.Count} polic{(due.Count == 1 ? "y" : "ies")} with an installment due {PolicyNoticeService.FormatDate(dueDate)} unpaid; "
+            $"{due.Count} polic{(due.Count == 1 ? "y" : "ies")} with an installment due {PolicyNoticeService.FormatDate(windowFrom)}-{PolicyNoticeService.FormatDate(windowTo)} unpaid; "
             + $"moved to Pending Cancellation {started}, emailed {emailed}, skipped {skipped}.");
     }
 
@@ -223,9 +247,8 @@ public class PendingCancellationService : IPendingCancellationService
         var ids = pending.Select(p => p.Id).ToList();
         var stillLate = await (
                 from pr in _db.PolicyPremiums
-                join t in _db.PolicyPaymentTransactions on pr.Id equals t.PolicyPremiumId
-                where ids.Contains(pr.PolicyId) && t.DueDate < today && t.IsPaid != true && t.CancelledOn == null
-                      && UnpaidStatuses.Contains(t.TransactionStatus!)
+                join t in _db.PolicyPaymentTransactions.Where(IsUnpaidInstallment) on pr.Id equals t.PolicyPremiumId
+                where ids.Contains(pr.PolicyId) && t.DueDate < today
                 select pr.PolicyId)
             .Distinct().ToListAsync(ct);
 

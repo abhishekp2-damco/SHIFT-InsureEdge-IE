@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
+using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.BackgroundJobs;
 using InsureEdge.Infrastructure.Data;
 using InsureEdge.Infrastructure.Documents;
@@ -118,19 +119,67 @@ public class PendingCancellationTests
     public void Late_installment_query_joins_premium_and_transactions()
     {
         using var db = NewDb();
-        var dueDate = Today.AddDays(-1);
+        var (windowFrom, windowTo) = PendingCancellationService.StartWindow(Today);
         var sql = (
                 from p in db.Policies
                 join pr in db.PolicyPremiums on p.Id equals pr.PolicyId
-                join t in db.PolicyPaymentTransactions on pr.Id equals t.PolicyPremiumId
+                join t in PendingCancellationService.UnpaidInstallmentsDue(db.PolicyPaymentTransactions, windowFrom, windowTo) on pr.Id equals t.PolicyPremiumId
                 where p.PolicyStatus == "Active" && pr.ResponsibleParty == PendingCancellationService.ResponsiblePartyInsured
                       && pr.PaymentFrequency == PendingCancellationService.FrequencyMonthly
-                      && t.DueDate == dueDate && t.IsPaid != true
-                      && PendingCancellationService.UnpaidStatuses.Contains(t.TransactionStatus!)
                 select new { p.Id, t.AmountDue })
             .ToQueryString();
 
-        sql.Should().Contain("[ResponsibleParty]").And.Contain("[PaymentFrequency]").And.Contain("[DueDate]").And.Contain("[TransactionStatus]");
+        sql.Should().Contain("[ResponsibleParty]").And.Contain("[PaymentFrequency]").And.Contain("[DueDate]")
+            .And.Contain("[IsPaid]").And.Contain("[CancelledOn]").And.Contain("N'SUCCESS'");
+        sql.Should().NotContain("N'PENDING'");
+    }
+
+    // ── CR-1 / CR-2: what counts as unpaid, and the catch-up window ───────
+
+    private static PolicyPaymentTransaction Installment(string? status, bool? isPaid = false, DateOnly? cancelledOn = null, int daysAgo = 1) =>
+        new() { TransactionStatus = status, IsPaid = isPaid, CancelledOn = cancelledOn, DueDate = Today.AddDays(-daysAgo) };
+
+    [Theory]
+    [InlineData("PENDING")]
+    [InlineData("FAILED")]
+    [InlineData("PROCESSING")]
+    [InlineData("DECLINED")]
+    [InlineData("ERROR")]
+    [InlineData("FAILURE")]
+    [InlineData("CREATE_FAILED")]
+    [InlineData("REVIEW_REQUIRED")]
+    [InlineData("CANCELLED")] // a cancelled payment attempt; the installment itself is still owed
+    [InlineData(null)]
+    public void Any_unpaid_tranzpay_status_counts_as_late(string? status) =>
+        PendingCancellationService.IsUnpaidInstallment.Compile()(Installment(status)).Should().BeTrue();
+
+    [Fact]
+    public void Paid_or_policy_cancelled_installments_are_not_late()
+    {
+        var isUnpaid = PendingCancellationService.IsUnpaidInstallment.Compile();
+        isUnpaid(Installment("SUCCESS", isPaid: true)).Should().BeFalse();
+        isUnpaid(Installment("Approved", isPaid: true)).Should().BeFalse();
+        isUnpaid(Installment("SUCCESS", isPaid: null)).Should().BeFalse();
+        isUnpaid(Installment("CANCELLED", cancelledOn: Today)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Start_window_catches_up_missed_days_but_not_old_arrears()
+    {
+        var (windowFrom, windowTo) = PendingCancellationService.StartWindow(Today);
+        var rows = new[]
+        {
+            Installment("PENDING", daysAgo: 0),                                       // due today: not late yet
+            Installment("PENDING", daysAgo: 1),                                       // due yesterday
+            Installment("DECLINED", daysAgo: 3),                                      // missed runs
+            Installment("PENDING", daysAgo: PendingCancellationService.CatchUpDays),  // oldest day still caught
+            Installment("PENDING", daysAgo: PendingCancellationService.CatchUpDays + 1),
+            Installment("SUCCESS", isPaid: true, daysAgo: 2),
+        };
+
+        PendingCancellationService.UnpaidInstallmentsDue(rows.AsQueryable(), windowFrom, windowTo)
+            .Select(t => Today.DayNumber - t.DueDate.DayNumber)
+            .Should().BeEquivalentTo(new[] { 1, 3, PendingCancellationService.CatchUpDays });
     }
 
     private static InsureEdgeDbContext NewDb() => new(new DbContextOptionsBuilder<InsureEdgeDbContext>()
