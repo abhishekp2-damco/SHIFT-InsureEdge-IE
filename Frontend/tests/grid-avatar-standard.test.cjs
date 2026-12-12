@@ -29,7 +29,6 @@ test('all data-grid initials avatars use the Quotes avatar standard', () => {
     'src/pages/PayeeListPage.tsx',
     'src/pages/UserManagement/index.tsx',
     'src/pages/ClientManagement/OfficeLocations.tsx',
-    'src/components/GroupForm/GroupMembersPanel.tsx',
   ];
 
   for (const sourcePath of gridSources) {

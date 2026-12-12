@@ -24,8 +24,15 @@ jobs:
         working-directory: Frontend
         run: npm ci
  
+      - name: Test frontend
+        working-directory: Frontend
+        run: npm test
+
       - name: Build frontend
         working-directory: Frontend
+        env:
+          # Vite bakes this into the bundle at build time; set it as a repository secret.
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
         run: npm run build
  
       - name: Set up .NET
@@ -35,6 +42,9 @@ jobs:
  
       - name: Restore backend
         run: dotnet restore Backend/InsureEdge.sln
+
+      - name: Test backend
+        run: dotnet test Backend/InsureEdge.sln --no-restore
  
       - name: Publish API
         run: dotnet publish Backend/src/InsureEdge.API/InsureEdge.API.csproj --configuration Release --output "${{ runner.temp }}/InsureEdge-api"

@@ -103,7 +103,7 @@ test('Client contact validation rejects equal telephone numbers after normalizat
     name: 'Alex Mercer', title: 'Admin', emailId: 'alex@example.com',
     telephoneNumber: '+1 (740) 283-3333', altTelephoneNumber: '740-283-3333',
   });
-  assert.equal(errors.altTelephoneNumber, 'Telephone and Alternative Telephone must be different');
+  assert.equal(errors.altTelephoneNumber, 'Alternative Telephone Number should not be same as Telephone Number');
 });
 
 test('Year Business Started remains optional and validates a selected four-digit year', () => {

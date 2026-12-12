@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import SearchableSelect from '../ui/SearchableSelect';
-import { GoogleAddressAutocomplete } from '../../pages/QuotesPolicies/NewSubmission';
+import { GoogleAddressAutocomplete } from './GoogleAddressAutocomplete';
 import * as fv from '../../utils/fieldValidation';
 import { AddressUncheckConfirm } from './AddressUncheckConfirm';
 

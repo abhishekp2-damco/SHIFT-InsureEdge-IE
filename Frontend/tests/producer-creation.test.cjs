@@ -52,6 +52,7 @@ function setup(overrides = {}) {
       if (name.endsWith('/distribution')) return { distributionApi: api };
       if (name.endsWith('/passwordReset')) return { passwordResetApi: {} };
       if (/BulkUploadModal|SearchableSelect|IntermediaryTypeSelect/.test(name)) return { __esModule: true, default: () => null };
+      if (/GoogleAddressAutocomplete/.test(name)) return { GoogleAddressAutocomplete: () => null };
       if (name.startsWith('.')) {
         const base = path.resolve(path.dirname(filename), name);
         const target = ['.tsx', '.ts'].map(ext => base + ext).find(fs.existsSync);
@@ -79,7 +80,7 @@ function setup(overrides = {}) {
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (!tree || typeof tree !== 'object') return [];
-  return [tree, ...nodes(tree.props?.children)];
+  return [tree, ...nodes(tree.props?.children), ...nodes(tree.props?.footer)];
 }
 function text(tree) {
   if (Array.isArray(tree)) return tree.map(text).join('');
@@ -189,11 +190,12 @@ test('Existing producer codes remain unchanged and existing cards are retained',
   assert.equal(cards(tree)[1].props.producer.producerCode, 'PR00000001');
 });
 
-test('Ten-digit combined/separate license validation remains enforced', () => {
+test('License validation: optional, letters and digits, at most 10 (QA D1-29/30)', () => {
   const env = setup();
-  for (const bad of ['', '123456789', '12345678901', '12345abcde']) assert.ok(env.creation.getProducerErrors({ ...valid, combinedLicense: bad }).combinedLicense);
+  for (const bad of ['12345678901', '12345-6789', 'AB 123']) assert.ok(env.creation.getProducerErrors({ ...valid, combinedLicense: bad }).combinedLicense, bad);
+  for (const good of ['', '123456789', '12345abcde', '0123456789']) assert.equal(env.creation.getProducerErrors({ ...valid, combinedLicense: good }).combinedLicense, undefined, good);
   assert.equal(Object.keys(env.creation.getProducerErrors(valid)).length, 0);
-  const errors = env.creation.getProducerErrors({ ...valid, licReq: 'Separate', plLicense: '123', clLicense: '' });
+  const errors = env.creation.getProducerErrors({ ...valid, licReq: 'Separate', plLicense: '1234567890X', clLicense: 'A-1' });
   assert.ok(errors.plLicense); assert.ok(errors.clLicense);
 });
 
@@ -208,11 +210,13 @@ test('Failed creation retains the same reserved ID and permits retry', async () 
   assert.equal(card(env.render(Page, props)).props.producer.dbId, 1);
 });
 
-test('Partial address/state failures preserve the saved producer', async () => {
-  const fail = async () => { throw new Error('unavailable'); };
+test('Address and non-resident states are saved in the single create call', async () => {
+  const fail = async () => { throw new Error('separate address/state calls must not be made'); };
   const env = setup({ producerAddress: { create: fail }, producerNrStates: { create: fail } });
   const result = await env.creation.createStandaloneProducer(77, { ...valid, addrLine1: '123 Test Street', nrRows: [{ id: 'draft', state: 'Alaska', license: '0123456789' }] }, 'reserved-1');
-  assert.equal(result.created.id, 1); assert.equal(env.requests.length, 1); assert.equal(result.warnings.length, 2);
+  assert.equal(result.created.id, 1); assert.equal(env.requests.length, 1); assert.equal(result.warnings.length, 0);
+  assert.equal(env.requests[0].address.address_line1, '123 Test Street');
+  assert.equal(JSON.stringify(env.requests[0].nr_states), JSON.stringify([{ state: 'Alaska', license_number: '0123456789' }]));
 });
 
 test('Wizard Save remains local with its existing navigation', async () => {

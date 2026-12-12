@@ -17,7 +17,9 @@ function loadPermissionMatrix() {
     },
   }).outputText;
   const module = { exports: {} };
-  vm.runInNewContext(`(function(require,module,exports){${compiled}\n})`, {}, { filename })(require, module, module.exports);
+  // UI-only components (e.g. ../ui/SearchBits) are .tsx files Node cannot load; the tests use pure functions only.
+  const localRequire = name => (name.startsWith('.') ? { NoMatchFound: () => null, SearchClear: () => null } : require(name));
+  vm.runInNewContext(`(function(require,module,exports){${compiled}\n})`, {}, { filename })(localRequire, module, module.exports);
   return module.exports;
 }
 
@@ -29,7 +31,9 @@ test('View Group uses the same module headings as Add Group', () => {
   assert.equal(matrix.permissionSectionLabel('Claims'), 'Claims');
 
   const source = fs.readFileSync(path.resolve(__dirname, '../src/pages/GroupDetailPage.tsx'), 'utf8');
-  assert.match(source, /permissionSectionLabel\(modName\)/);
+  // Since 9-Dec View Group renders the shared PermissionMatrix (as Add Group does), which applies the labels.
+  assert.match(source, /import PermissionMatrix[^\n]*from '..\/components\/PermissionMatrix\/PermissionMatrix'/);
+  assert.match(source, /<PermissionMatrix\b/);
   assert.doesNotMatch(source, />Screen<\/th>/);
 });
 

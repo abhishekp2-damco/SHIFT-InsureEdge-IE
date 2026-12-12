@@ -20,7 +20,7 @@ test('reported Claims pages use the standard empty-state message', () => {
   assert.doesNotMatch(claimsWidget, /rows\.length === 0\s*\?\s*<div/);
   assert.match(dashboard, /headers=\{\['Claim ID', 'Policy ID', 'Claim Type', 'Claim Estimate'\]\}/);
   assert.match(dashboard, /headers=\{\['Claim No\.', 'Policy ID', 'Claim Type', 'Claim Incurred'\]\}/);
-  assert.match(letterTemplates, />No Data Available<\/td>/);
+  assert.match(letterTemplates, /<td[^>]*>[^\n]*'No Data Available'[^\n]*<\/td>/);
   assert.doesNotMatch(letterTemplates, /Failed to load templates|>Retry</);
   assert.match(masterConfig, /No Data Available/);
 
