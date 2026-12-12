@@ -3,6 +3,7 @@
 > **Status as of 23-Oct-2026.** Follow-up to *IE H&B SHIFT 1st Day Analysis* (Abhishek Ojha, 21-Oct-2026).
 > Fixes are on branch `deployment-render` (uncommitted at time of writing). Everything below is **not done**, **needs a deploy step**, or **needs QA sign-off**.
 > Companion: `CLIENT_MANAGEMENT_OPEN_ISSUES.md`.
+> **12-Dec-2026, SQL Server:** the app now runs on SQL Server. The PostgreSQL scripts named below (`Backend/db/...`) are archived in `docs/archive/postgresql/db` and must not be run; see `database/mssql-mirror/README.md` ("PostgreSQL deploy scripts 045–049 on SQL Server") for what replaces them.
 
 ---
 

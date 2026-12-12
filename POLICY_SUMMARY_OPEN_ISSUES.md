@@ -3,6 +3,7 @@
 > **Status as of 04-Nov-2026.** Follow-up to *Individual Policy – Policy Summary Screen & Sub-modules Analysis Report* (Abhishek Ojha, 02-Nov-2026).
 > Fixes are on branch `deployment-render` (uncommitted at time of writing). Everything below is **not done**, **partly done**, or **needs QA sign-off**.
 > Companions: `QUOTES_POLICIES_OPEN_ISSUES.md`, `USER_MANAGEMENT_OPEN_ISSUES.md`, `USER_GROUP_OPEN_ISSUES.md`, `DAY1_QA_OPEN_ISSUES.md`, `CLIENT_MANAGEMENT_OPEN_ISSUES.md`.
+> **12-Dec-2026, SQL Server:** the app now runs on SQL Server. The PostgreSQL scripts named below (`Backend/db/...`) are archived in `docs/archive/postgresql/db` and must not be run; see `database/mssql-mirror/README.md` ("PostgreSQL deploy scripts 045–049 on SQL Server") for what replaces them.
 
 **Count:** 21 fixed, 5 partly done (IP-11, 12, 24, 26, 28), 2 blocked (IP-03, IP-05).
 

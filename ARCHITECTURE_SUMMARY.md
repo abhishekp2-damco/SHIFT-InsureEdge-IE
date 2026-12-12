@@ -27,7 +27,8 @@ InsureEdge is a modern, cloud-native insurance management platform that handles 
 | **Backend** | ASP.NET Core | 8.0 | Modern .NET web framework |
 | **Language** | C# | 12 | Type-safe backend code |
 | **ORM** | Entity Framework Core | 8.0 | Object-relational mapping |
-| **Database** | PostgreSQL | 14+ | Production-grade RDBMS |
+| **Database** | SQL Server | 2022 | App database; mirrors the legacy OutSystems schema (3 databases) |
+| **Rater raster lookup** | PostgreSQL + PostGIS | Separate server | RPS raster lookup only (`RaterFunctions`, `Npgsql` driver) |
 | **Authentication** | Cookies | HttpOnly | Secure session management |
 | **Email** | MailKit | Latest | SMTP email service |
 | **Documents** | Plumsail | Cloud API | Document generation |
@@ -44,9 +45,9 @@ Application Services (16 services)
   ↓
 Repositories (16 data access objects)
   ↓
-Entity Framework Core
+Entity Framework Core (SqlServer provider, generated legacy mapping)
   ↓
-PostgreSQL Database
+SQL Server 2022 (InsureEdge_App_DEV → legacy mirrors via synonyms)
 ```
 
 **Benefits:**
@@ -56,7 +57,7 @@ PostgreSQL Database
 - Scalable (horizontal scaling of services)
 
 ### 2. Multi-Tenant Isolation
-- Every table has `client_id` column
+- Business rows carry a `ClientId` (in the legacy table or its `_App` companion)
 - Global query filters enforce tenant isolation at DbContext level
 - SQL injection cannot bypass tenant boundaries
 - Prevents accidental data leakage between clients
@@ -84,13 +85,12 @@ PostgreSQL Database
 | **API Controllers** | 30 | REST endpoints for all features |
 | **Application Services** | 16 | Business logic encapsulation |
 | **Repositories** | 16 | Data access abstraction |
-| **Domain Entities** | 95+ | Database models |
-| **Database Tables** | 110+ | Comprehensive schema |
+| **Domain Entities** | 113 | 72 on legacy tables, 41 on app tables |
+| **Database Tables** | 119 legacy + 41 app + 45 companion | Legacy mirrors + app database |
 | **Frontend Pages** | 48+ | Feature screens |
 | **UI Components** | 15+ | Reusable building blocks |
 | **API Endpoints** | 200+ | REST operations |
-| **Database Migrations** | 15+ | Version control for schema |
-| **SQL Scripts** | 35+ | Initialization & seed data |
+| **T-SQL Scripts** | 001–014 + Go-Live ranges 015–059 | Numbered, re-runnable schema and seed scripts (`database/mssql-app`); no EF migrations |
 
 ---
 
@@ -190,12 +190,15 @@ PostgreSQL Database
 ## Database Design
 
 ### Schema Characteristics
-- **95+ domain entities** with clear relationships
-- **Multi-tenant isolation** via client_id column
-- **ACID compliance** for data integrity
-- **Automated migrations** via Entity Framework Core
-- **Performance optimized** with strategic indexes
-- **Seed data** for development & testing
+- **SQL Server 2022**, three databases: `InsureEdge_DEV` and `InsureEdge_System_DEV` (exact copies of the legacy
+  OutSystems databases, never altered) and `InsureEdge_App_DEV` (the only one the API uses: synonyms for every legacy
+  object, 41 app-only tables, 45 `<Table>_App` companion tables)
+- **Legacy PascalCase names** (e.g. `[Policy].[PolicyNumber]`); EF mapping generated in `LegacyModelMapping.g.cs`
+- **OutSystems values** (`ACTIVE`, `NONRENEWED`, ...) kept in the data and converted on read
+- **Multi-tenant isolation** via `ClientId`
+- **Schema management** by numbered T-SQL scripts in `database/mssql-app`, not EF migrations
+- **Seed data** for development & testing (`009_dev_test_data.sql`)
+- The Rater's RPS raster lookup uses a separate PostGIS (PostgreSQL) server
 
 ### Data Flow
 ```
@@ -209,7 +212,7 @@ Repository (abstract data access)
   ↓
 EF Core (generate SQL, apply global filters)
   ↓
-PostgreSQL (execute query with client_id filter)
+SQL Server (execute query with ClientId filter)
   ↓
 Result mapped to DTO
   ↓
@@ -250,7 +253,7 @@ Frontend Dev Server (Vite) :3000
   ↓ (HTTP)
 Backend API (ASP.NET Core) :5114
   ↓
-PostgreSQL (local) :5432
+SQL Server 2022 (local) :14330 (Docker) or .\SQLEXPRESS
 ```
 
 ### Production
@@ -262,10 +265,8 @@ CDN / Load Balancer (TLS)
   ├─ API Server 2 (ASP.NET Core)
   └─ API Server 3 (ASP.NET Core)
          ↓
-    PostgreSQL Primary (RW)
-      ├─ PostgreSQL Replica (RO)
-      ├─ PostgreSQL Replica (RO)
-      └─ Automated Backups (S3/Blob)
+    SQL Server 2022 (InsureEdge_App_DEV + legacy mirrors)
+      └─ Backups / HA / replicas: not yet decided
 ```
 
 ### Containerization
@@ -304,7 +305,7 @@ CDN / Load Balancer (TLS)
 ### Horizontal Scaling
 - Stateless API servers (scale up/down dynamically)
 - Load balancer distributes requests
-- Database read replicas for queries
+- Database read replicas: not yet decided for SQL Server
 - Connection pooling ensures efficiency
 
 ### Auto-Scaling Policies
@@ -314,9 +315,8 @@ CDN / Load Balancer (TLS)
 - **Max Replicas:** 10 (cost control)
 
 ### Database Scaling
-- Read replicas for queries
-- Write to primary only
-- Connection pooling (max 30)
+- Not yet decided for SQL Server (replicas, HA, tier)
+- Connection pooling (Microsoft.Data.SqlClient defaults)
 - Query optimization & caching
 
 ---
@@ -333,9 +333,9 @@ CDN / Load Balancer (TLS)
 7. ClaimsController receives request
 8. ClaimService executes business logic
 9. ClaimRepository calls DbContext
-10. EF Core applies global filter: AND client_id = @clientId
-11. SQL generated: INSERT INTO claim (...) WHERE client_id = @clientId
-12. PostgreSQL executes insert
+10. Service sets ClientId from ICurrentTenantService
+11. SQL generated: INSERT INTO [Claim] (...) and INSERT INTO [Claim_App] (...) (legacy table + companion)
+12. SQL Server executes insert
 13. EF Core returns created entity
 14. DTO mapper converts entity
 15. Controller returns 201 Created with JSON
@@ -415,7 +415,7 @@ CDN / Load Balancer (TLS)
 ### Technical Risks
 | Risk | Likelihood | Impact | Mitigation |
 |------|-----------|--------|-----------|
-| Database scaling bottleneck | Low | High | Implement read replicas + sharding |
+| Database scaling bottleneck | Low | High | SQL Server scaling approach not yet decided |
 | Session storage scaling | Low | High | Switch to Redis for sessions |
 | API rate limiting attacks | Medium | High | Implement rate limiting |
 | Missing audit trail | High | High | Implement audit logging immediately |
@@ -425,7 +425,7 @@ CDN / Load Balancer (TLS)
 | Risk | Likelihood | Impact | Mitigation |
 |------|-----------|--------|-----------|
 | Regulatory audit failure | Low | Critical | Implement audit trail + encryption |
-| Customer data loss | Very Low | Critical | Automated backups + PITR |
+| Customer data loss | Very Low | Critical | SQL Server backup strategy not yet decided; legacy OutSystems server is the system of record |
 | System downtime | Low | High | Load balancing + failover |
 | Performance degradation | Medium | Medium | Query optimization + caching |
 
@@ -468,7 +468,7 @@ The system is **production-ready** and can handle enterprise-scale insurance ope
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** 2026-07-31  
+**Document Version:** 1.1  
+**Last Updated:** 2026-12-12 (Updated 12-Dec-2026 for the SQL Server migration)  
 **Prepared For:** Technical Leaders, Architects, Project Management
 

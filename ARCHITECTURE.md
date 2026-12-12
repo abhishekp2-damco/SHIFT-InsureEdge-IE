@@ -1,12 +1,12 @@
 # InsureEdge Solution Architecture
 
-**Last Updated:** 2026-07-31  
-**Version:** 1.0  
+**Last Updated:** 2026-12-12 (Updated 12-Dec-2026 for the SQL Server migration)  
+**Version:** 1.1  
 **Status:** Production Ready
 
 ## Executive Summary
 
-InsureEdge is a modern, cloud-native insurance management platform built using a clean, layered architecture that separates concerns across four distinct tiers: frontend (React/Vite), backend (ASP.NET Core 8), data access (Entity Framework Core), and data persistence (PostgreSQL).
+InsureEdge is a modern, cloud-native insurance management platform built using a clean, layered architecture that separates concerns across four distinct tiers: frontend (React/Vite), backend (ASP.NET Core 8), data access (Entity Framework Core), and data persistence (SQL Server 2022, mirroring the legacy OutSystems schema).
 
 The system manages the complete insurance lifecycle including New Business Quotes, Policy Management, Claims Processing, Renewals, Endorsements, Billing, and Administration through a secure, multi-tenant architecture with role-based access control.
 
@@ -77,7 +77,7 @@ The system manages the complete insurance lifecycle including New Business Quote
 │  Entity Framework Core 8                                         │
 │  ├─ DbContext with 110+ DbSets                                  │
 │  ├─ Global Query Filters (Tenant Isolation)                     │
-│  ├─ Migrations (15+ Versioned Migrations)                       │
+│  ├─ LegacyModelMapping.g.cs (generated legacy mapping)          │
 │  └─ Relationships & Navigation Properties                        │
 │                                                                  │
 │  Repository Pattern (16 Repositories)                            │
@@ -92,11 +92,11 @@ The system manages the complete insurance lifecycle including New Business Quote
 ┌─────────────────────────────────────────────────────────────────┐
 │                    Data Persistence Layer                        │
 ├──────────────────────────────────────────────────────────────────┤
-│  PostgreSQL Database                                             │
+│  SQL Server 2022 (3 databases)                                   │
 │  ├─ 95+ Domain Entities                                          │
-│  ├─ 35+ SQL Migration Scripts                                    │
-│  ├─ JSONB Support for Flexible Data                             │
-│  ├─ Multi-Tenant Architecture (client_id isolation)             │
+│  ├─ Numbered T-SQL scripts (database/mssql-app)                  │
+│  ├─ Legacy mirrors + InsureEdge_App_DEV (synonyms)              │
+│  ├─ Multi-Tenant Architecture (ClientId isolation)              │
 │  ├─ Reference Data (Products, Configurations, Templates)        │
 │  └─ Audit Logging (All Transaction History)                     │
 └─────────────────────────────────────────────────────────────────┘
@@ -359,7 +359,7 @@ App (Root)
 - **Framework:** ASP.NET Core 8.0.7
 - **Language:** C# 12
 - **ORM:** Entity Framework Core 8
-- **Database Driver:** Npgsql
+- **Database Provider:** Microsoft.EntityFrameworkCore.SqlServer (SQL Server 2022)
 - **HTTP:** REST API, Cookie Authentication
 - **Dependency Injection:** Built-in ASP.NET Core DI
 - **Logging:** ILogger (built-in)
@@ -509,20 +509,15 @@ InsureEdge/
 │
 ├── InsureEdge.Infrastructure/        # Data Access Layer
 │   ├── Data/
-│   │   └── InsureEdgeDbContext.cs    # EF Core DbContext (68KB)
-│   │       └── 110+ DbSets for all entities
+│   │   ├── InsureEdgeDbContext.cs    # EF Core DbContext
+│   │   │   └── 110+ DbSets for all entities
+│   │   ├── LegacyModelMapping.g.cs   # Generated: entities -> legacy, _App companion and app tables
+│   │   ├── LegacyConverters.cs       # Value converters for legacy types and values
+│   │   ├── LegacyRequiredDefaultsInterceptor.cs, LegacyLengthGuardInterceptor.cs
+│   │   └── SqlServerDb.cs            # sp_getapplock, sequences, SQL Server error numbers
 │   │
-│   ├── Migrations/                   # EF Core Migrations
-│   │   ├── 20260702061903_InitialCreate.cs
-│   │   ├── 20260703000000_AddClaimAuthority.cs
-│   │   ├── 20260703000001_SeedReferenceData.cs
-│   │   ├── 20260703000002_ExtendClaimAuthority.cs
-│   │   ├── 20260706000000_AddPayeeAndBankDetail.cs
-│   │   ├── 20260707000000_AddLetterTemplate.cs
-│   │   ├── 20260709000000_AddCommonAddress.cs
-│   │   ├── 20260715000000_ResetUserSequence.cs
-│   │   ├── 20260715000001_CreateProducersGroup.cs
-│   │   └── [Additional migrations...]
+│   │   (No EF migrations: the schema is managed by database/mssql-app/*.sql.
+│   │    The old Npgsql migrations are archived in docs/archive/postgresql/ef-migrations.)
 │   │
 │   ├── Repositories/                 # Data Access Abstraction (16 repos)
 │   │   ├── AdjusterRepository.cs
@@ -606,7 +601,7 @@ InsureEdge/
    ├─ Service layer executes business logic
    ├─ Repository layer accesses data
    ├─ DbContext applies global query filters (tenant isolation)
-   └─ Query executed on PostgreSQL
+   └─ Query executed on SQL Server (InsureEdge_App_DEV)
    ↓
 8. Response DTO serialization (snake_case)
    ↓
@@ -637,9 +632,8 @@ builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
 
 // Infrastructure
 builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
-    opts.UseNpgsql(connectionString)
-    .UseSnakeCaseNamingConvention()
-);
+    opts.UseSqlServer(connectionString)   // DATABASE_URL, ADO.NET SQL Server format
+        .AddInterceptors(new LegacyRequiredDefaultsInterceptor(), new LegacyLengthGuardInterceptor()));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme);
 builder.Services.AddAuthorization();
 builder.Services.AddCors(...);
@@ -651,19 +645,38 @@ builder.Services.AddCors(...);
 
 ### Technology
 
-- **Engine:** PostgreSQL 14+
-- **Client:** Npgsql (ADO.NET provider)
-- **ORM Integration:** Entity Framework Core 8
-- **Migration Tool:** EF Core Code-First
-- **Data Types:** Standard PostgreSQL + JSONB
-- **Naming Convention:** snake_case (columns, tables)
+- **Engine:** SQL Server 2022, collation `SQL_Latin1_General_CP1_CI_AS` (case-insensitive)
+- **Provider:** `Microsoft.EntityFrameworkCore.SqlServer` (`UseSqlServer`)
+- **ORM Integration:** Entity Framework Core 8, mapped onto the legacy schema by the generated `LegacyModelMapping.g.cs`
+- **Schema management:** numbered, re-runnable T-SQL scripts in `database/mssql-app` (not EF migrations)
+- **Data Types:** SQL Server types of the legacy schema; JSON stored as `nvarchar(max)`
+- **Naming Convention:** legacy OutSystems PascalCase (e.g. `[Policy].[PolicyNumber]`)
+
+### Three Databases
+
+| Database | Contents |
+|---|---|
+| `InsureEdge_DEV` | Exact structural copy of the legacy OutSystems business database (93 tables, 7 views, 1 procedure); never altered |
+| `InsureEdge_System_DEV` | Exact copy of the OutSystems system database (26 tables, 1 view): users, groups, modules, screens, countries, states |
+| `InsureEdge_App_DEV` | The only database the API connects to: a synonym for every legacy object, 41 app-only tables, 45 `<Table>_App` companion tables |
+
+Companion tables hold the new app's extra columns for legacy tables (EF Core `SplitToTable`, INNER JOIN: a legacy row
+without its companion row is invisible to the app). OutSystems values (`ACTIVE`, `NONRENEWED`, ...) stay as they are in
+the data and are converted on read (`LegacyConverters`, `LegacyValues`). PostgreSQL-specific features were replaced in
+`Infrastructure/Data/SqlServerDb.cs`: advisory locks → `sp_getapplock`; `nextval` → `NEXT VALUE FOR` sequences;
+unique violation 23505 → `SqlException` 2627/2601; `ILIKE` → `LIKE` under the case-insensitive collation.
+
+The Rater's RPS raster lookup (`Infrastructure/Rating/RaterFunctions.cs`) is separate: it uses its own PostGIS
+(PostgreSQL) server through the plain `Npgsql` driver and the optional `ConnectionStrings__RpsRaster` setting.
+
+Full detail: `DATABASE_ARCHITECTURE.md` and `database/mssql-mirror/README.md`.
 
 ### Database Schema Overview
 
-**Total Entities:** 95+  
-**Total Tables:** 110+  
-**Migrations:** 15+ versioned migrations  
-**SQL Scripts:** 35+ initialization/seed scripts
+**Total Entities:** 113 (72 on legacy tables, 41 on app tables)  
+**Legacy tables:** 119 (93 business + 26 system)  
+**App database:** 41 app-only tables, 45 companion tables, synonyms for all legacy objects  
+**T-SQL scripts:** `database/mssql-app/001`–`014`, plus Go-Live ranges 015–059
 
 ### Entity Categories
 
@@ -841,20 +854,23 @@ modelBuilder.Entity<Claim>()
 4. Data isolation enforced at database query level
 5. SQL injection attempts cannot breach tenant boundaries
 
-### SQL Migrations (35+ Scripts)
+### T-SQL Scripts (`database/mssql-app`)
 
-Located in `Backend/db/`
+Numbered, re-runnable scripts run against `InsureEdge_App_DEV`. EF migrations are not used.
 
-**Categories:**
-1. **Core Schema** (001-003) - Initial tables, modules, dev data
-2. **Claims Module** (004-006) - Claims workflow, temp tables
-3. **Client Management** (009) - Client entities
-4. **Quotes & Policies** (010-011, 013, 019-020, 029-031) - Underwriting
-5. **Billing** (012, 015-016) - Transactions, payments
-6. **Rating** (014-027) - HB Rater integration data
-7. **Access Control** (021, 023, 026, 028, 034-035) - Permissions
-8. **Auditing** (018, 022, 032) - Audit trail, user tracking
-9. **Other** (024, 033) - Miscellaneous adjustments
+**Scripts:**
+1. **001** synonyms, **002** app schema (generated from the EF model), **003** companion sync (generated)
+2. **004** raw-SQL tables, **005** report catalogue seed (embedded in the API at
+   `Backend/src/InsureEdge.API/Database/005_report_catalog_seed.sql` and re-applied at startup)
+3. **006** local screens/admin, **007** product catalogue, **008** worksheet upgrade, **009** dev test data
+4. **010–014** companion client IDs, server-data logins, Client Rights, LOB/sub-product master, Tranzpay columns
+5. **Go-Live ranges:** 015–019 WP-0, 020–029 WP-1, 030–039 WP-2, 040–049 WP-3, 050–059 WP-4
+
+Local setup: `database/mssql-mirror/setup-local-sqlserver.ps1` (publishes the legacy dacpacs, builds the app
+database, seeds), `copy-server-data.ps1` (copies data from the legacy OutSystems DEV server, read-only),
+`verify-mirror.ps1` (0 differences against the server).
+
+The old PostgreSQL scripts (formerly `Backend/db`) are archived in `docs/archive/postgresql/db` for reference only.
 
 ---
 
@@ -920,7 +936,7 @@ Located in `Backend/db/`
    
 7. EF Core applies global filters (tenant isolation)
    
-8. PostgreSQL returns data
+8. SQL Server returns data
    
 9. DTO mapper converts entity → DTO
    
@@ -1361,7 +1377,7 @@ End (Endorsement Effective)
 ```
 Backend:
   API Server: http://localhost:5114
-  Database: PostgreSQL localhost:5432
+  Database: SQL Server 2022 (Docker on localhost,14330 or .\SQLEXPRESS), InsureEdge_App_DEV
   .env configuration for MailKit/Plumsail
 
 Frontend:
@@ -1419,11 +1435,11 @@ npm run dev
               ↓
 ┌─────────────────────────────────────────────────────┐
 │                                                       │
-│   PostgreSQL Database Cluster                        │
-│   ├─ Primary server (read/write)                    │
-│   ├─ Replica servers (read-only)                    │
-│   ├─ Automated backups                              │
-│   ├─ Point-in-time recovery                         │
+│   SQL Server 2022 (app database)                     │
+│   ├─ InsureEdge_App_DEV + legacy mirrors            │
+│   ├─ Backup/HA/scaling: not yet decided             │
+│   ├─ System of record: legacy                       │
+│   ├─   OutSystems database server                   │
 │   └─ Monitoring & alerting                          │
 │                                                       │
 └─────────────────────────────────────────────────────┘
@@ -1458,7 +1474,8 @@ EXPOSE 80
 
 **Backend Configuration (appsettings.json + .env):**
 ```
-DATABASE_URL=postgresql://user:password@host:5432/insureedge
+DATABASE_URL=Server=<host>;Database=InsureEdge_App_DEV;User ID=<user>;Password=<password>;TrustServerCertificate=True
+ConnectionStrings__RpsRaster=<optional; Rater PostGIS server, Npgsql format>
 ASPNETCORE_ENVIRONMENT=Production
 PLUMSAIL_PROCESS_ID=xxx-xxx-xxx
 PLUMSAIL_USER_ID=xxx-xxx-xxx
@@ -1627,7 +1644,6 @@ Backend/
 │   │
 │   └── InsureEdge.Infrastructure/
 │       ├── Data/                  # EF DbContext
-│       ├── Migrations/            # 15+ EF Core migrations
 │       ├── Repositories/          # 16 data access classes
 │       ├── Services/              # Infrastructure services
 │       ├── Identity/              # Tenant, permissions
@@ -1635,9 +1651,6 @@ Backend/
 │       ├── Documents/             # Plumsail integration
 │       ├── BackgroundJobs/        # Auto-renewal timer
 │       └── Rating/                # HB Rater reference data
-│
-├── db/
-│   └── [35+ SQL migration scripts] # PostgreSQL initialization
 │
 ├── tests/
 │   └── InsureEdge.UnitTests/      # 4 test suites
@@ -1674,13 +1687,21 @@ Frontend/
 ### Database/
 
 ```
-Backend/db/
-├── 001_initial_schema.sql          # Core tables
-├── 002_seed_modules_screens.sql    # Module setup
-├── 003_dev_seed.sql                # Development data
-├── 004_claims_schema.sql           # Claims tables
-├── [31 additional migration scripts...]
-└── 035_README.md                   # Database documentation
+database/
+├── mssql-mirror/                   # Local SQL Server setup
+│   ├── README.md                   # Setup, mapping rules, status
+│   ├── docker-compose.yml          # SQL Server 2022 Developer (port 14330)
+│   ├── setup-local-sqlserver.ps1   # Publish mirrors, build app DB, seed
+│   ├── copy-server-data.ps1        # Copy data from the legacy DEV server (read-only)
+│   ├── verify-mirror.ps1           # Compare mirrors with the server
+│   ├── mapping-report.md           # Generated per-entity mapping
+│   └── dacpac/                     # Legacy database packages
+├── mssql-app/                      # Numbered T-SQL scripts for InsureEdge_App_DEV
+│   ├── 001_synonyms.sql ... 014_tranzpay_columns.sql
+│   └── 015-059                     # Go-Live work package ranges
+└── tools/                          # map-model.ps1, regenerate.ps1, ModelDump, export-dev-data.ps1
+
+docs/archive/postgresql/            # Old PostgreSQL scripts and Npgsql EF migrations (reference only)
 ```
 
 ---
@@ -1802,27 +1823,27 @@ Backend/db/
 │  }                                                               │
 │                                                                  │
 │  // Resulting SQL query (Step 5b):                              │
-│  // SELECT * FROM claim                                         │
-│  // WHERE id = @id AND client_id = @client_id                   │
+│  // SELECT ... FROM [Claim] JOIN [Claim_App]                    │
+│  // WHERE [Id] = @id AND [ClientId] = @clientId                 │
 └─────────────────────────────────────────────────────────────────┘
-                            ↓ Step 6: PostgreSQL Query
+                            ↓ Step 6: SQL Server Query
 ┌─────────────────────────────────────────────────────────────────┐
-│ PostgreSQL Database                                             │
+│ SQL Server (InsureEdge_App_DEV)                                 │
 │                                                                  │
 │  1. Parse SQL query                                             │
 │  2. Validate table/columns                                      │
-│  3. Check indexes (id, client_id)                               │
+│  3. Check indexes (Id, ClientId)                                │
 │  4. Execute query plan                                          │
 │  5. Retrieve data                                               │
 │  6. Return result set                                           │
 │                                                                  │
 │  Result:                                                        │
 │  {                                                              │
-│    id: 123,                                                    │
-│    client_id: 1,                                               │
-│    claim_number: 'CLM-2026-001',                               │
-│    status: 'open',                                             │
-│    created_date: '2026-07-31T12:34:56Z',                       │
+│    Id: 123,                                                    │
+│    ClientId: 1,                                                │
+│    ClaimNumber: 'CLM-2026-001',                                │
+│    Status: 'open',                                             │
+│    CreatedOn: '2026-07-31T12:34:56',                           │
 │    ...                                                          │
 │  }                                                              │
 └─────────────────────────────────────────────────────────────────┘
@@ -1830,13 +1851,13 @@ Backend/db/
 ┌─────────────────────────────────────────────────────────────────┐
 │ EF Core                                                         │
 │                                                                  │
-│  1. Read result set from PostgreSQL                             │
+│  1. Read result set from SQL Server                             │
 │  2. Map columns to Claim entity:                                │
-│     - id → Claim.Id                                            │
-│     - client_id → Claim.ClientId                               │
-│     - claim_number → Claim.ClaimNumber                         │
-│     - status → Claim.Status                                    │
-│     - created_date → Claim.CreatedDate                         │
+│     - Id → Claim.Id                                            │
+│     - ClientId → Claim.ClientId                                │
+│     - ClaimNumber → Claim.ClaimNumber                          │
+│     - Status → Claim.Status (via converters)                   │
+│     - CreatedOn → Claim.CreatedOn                              │
 │  3. Load navigation properties (Claimant, Coverage, etc.)      │
 │  4. Return Claim entity object                                 │
 └─────────────────────────────────────────────────────────────────┘
@@ -1876,7 +1897,7 @@ Backend/db/
 │ ASP.NET Core JSON Serializer                                   │
 │                                                                  │
 │  1. Convert DTO to JSON                                         │
-│  2. Apply UseSnakeCaseNamingConvention():                       │
+│  2. Apply the DTO's JSON property names:                        │
 │     - ClaimId → claim_id                                       │
 │     - ClaimNumber → claim_number                               │
 │     - CreatedDate → created_date                               │
@@ -1931,7 +1952,7 @@ Backend/db/
 ### Performance
 
 **Database:**
-- Indexes on frequently queried columns (id, client_id, created_date)
+- Indexes on frequently queried columns (Id, ClientId); legacy indexes are those of the OutSystems schema
 - Query filters applied at DbContext level
 - Async/await throughout for I/O operations
 
@@ -1942,7 +1963,7 @@ Backend/db/
 - Lazy component loading
 
 **API:**
-- Connection pooling (Npgsql)
+- Connection pooling (Microsoft.Data.SqlClient default)
 - Async controllers
 - Response compression (gzip)
 
@@ -1950,7 +1971,7 @@ Backend/db/
 
 **Database:**
 - Multi-tenant isolation by design
-- Horizontal read scaling (replicas)
+- Read scaling / replicas: not yet decided for SQL Server
 - Connection pooling
 - Query optimization
 
@@ -1970,14 +1991,14 @@ See Section 10: Security Architecture
 ### Availability
 
 **Uptime:**
-- Database replication (failover)
+- Database high availability: not yet decided for SQL Server
 - Load balancer for API (failover)
 - Health checks (liveness probes)
 - Graceful shutdown on updates
 
 **Disaster Recovery:**
-- PostgreSQL automated backups
-- Point-in-time recovery
+- SQL Server backup and recovery: not yet decided
+- The legacy OutSystems database server remains the system of record that is mirrored
 - Multi-region deployment option
 
 ### Maintainability
@@ -2018,8 +2039,9 @@ See Section 10: Security Architecture
 | **Vite** | Webpack, Create React App | Faster dev server, optimized production builds, HMR support, modern tooling |
 | **TypeScript** | JavaScript | Type safety, better IDE support, catch errors at compile time |
 | **ASP.NET Core 8** | Node.js, Go, Python | Enterprise-grade, strong typing, built-in DI, performance, Microsoft support |
-| **Entity Framework Core** | Dapper, SQL, Hibernate | LINQ support, automatic migrations, relationship handling, ease of development |
-| **PostgreSQL** | MySQL, SQL Server, MongoDB | Open-source, ACID compliance, JSONB for flexible data, strong querying |
+| **Entity Framework Core** | Dapper, SQL, Hibernate | LINQ support, relationship handling, ease of development (schema now managed by T-SQL scripts, not EF migrations) |
+| **PostgreSQL** (superseded) | MySQL, SQL Server, MongoDB | Open-source, ACID compliance, JSONB for flexible data, strong querying. **Superseded (Dec 2026):** the app database moved to SQL Server 2022 so it can mirror the legacy OutSystems schema; see the row below |
+| **SQL Server 2022** (since Dec 2026) | PostgreSQL | Same engine, collation and schema as the legacy OutSystems system of record; the app reads and writes the mirrored legacy tables directly. The Rater's PostGIS raster lookup stays on PostgreSQL |
 | **Cookie Auth** | JWT, OAuth | Simplicity, CSRF protection (SameSite), HttpOnly prevents XSS, stateless session (cookie stores claims) |
 | **MailKit SMTP** | SendGrid, AWS SES | Self-hosted option, no external dependencies, simple configuration |
 | **Plumsail** | iText, LibreOffice, Word Interop | Cloud API (no local dependencies), reliability, templating support, document formats |
@@ -2106,6 +2128,8 @@ modelBuilder.Entity<Claim>()
 
 ### ADR-005: Snake_case Database Naming
 
+**Status:** Superseded (Dec 2026) by the move to SQL Server; see the note at the end of this ADR.
+
 **Decision:** Use snake_case for PostgreSQL columns/tables with UseSnakeCaseNamingConvention()
 
 **Rationale:**
@@ -2121,6 +2145,11 @@ modelBuilder.Entity<Claim>()
 // Database Column: user_id
 // JSON Response: "user_id"
 ```
+
+> **Superseded (Dec 2026):** with the move to SQL Server the database uses the legacy OutSystems PascalCase
+> table and column names (e.g. `[User].[UserCode]`), because the app now reads and writes the mirrored OutSystems
+> schema. `UseSnakeCaseNamingConvention()` is no longer used; the generated `LegacyModelMapping.g.cs` sets every
+> table and column name. API JSON naming is not affected by this change.
 
 ---
 
@@ -2234,7 +2263,7 @@ InsureEdge is a well-architected, modern insurance management platform that comb
 
 - **Frontend Excellence:** React 18 with TypeScript, Vite, and React Query for a responsive SPA
 - **Backend Robustness:** ASP.NET Core 8 with layered architecture, dependency injection, and service-oriented design
-- **Data Integrity:** PostgreSQL with multi-tenant isolation, ACID compliance, and comprehensive schema
+- **Data Integrity:** SQL Server 2022 mirroring the legacy OutSystems schema, with multi-tenant isolation
 - **Security:** HttpOnly cookies, role-based access control, permission filters, tenant isolation
 - **Scalability:** Stateless API design, connection pooling, query optimization
 - **Maintainability:** Clear separation of concerns, DTOs, repository pattern, comprehensive documentation
@@ -2243,6 +2272,6 @@ The system is **production-ready** and handles complex insurance workflows (quot
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** 2026-07-31  
+**Document Version:** 1.1  
+**Last Updated:** 2026-12-12 (Updated 12-Dec-2026 for the SQL Server migration)  
 **Architecture Level:** Complete Implementation Documentation

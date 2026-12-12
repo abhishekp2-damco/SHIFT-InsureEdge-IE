@@ -2,7 +2,7 @@
 // The snake_case names and PostgreSQL column types (e.g. jsonb) below are the original model. They are kept
 // because database/tools/ModelDump reads them to regenerate LegacyModelMapping.g.cs; at runtime that
 // generated SQL Server mapping is applied last and overrides them (see the end of OnModelCreating).
-// ADR-010: Global Query Filters enforce tenant isolation on every query
+// Tenant isolation: there are no EF global query filters; every query filters by ClientId from ICurrentTenantService.
 using InsureEdge.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 

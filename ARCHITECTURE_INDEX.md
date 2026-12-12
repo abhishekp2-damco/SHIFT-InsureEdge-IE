@@ -83,10 +83,11 @@ InsureEdge architecture documentation is organized into multiple specialized doc
 **Size:** ~30KB | **Read Time:** 45 minutes | **Target Audience:** DBAs, Backend developers, Architects
 
 **What It Covers:**
-- PostgreSQL technology stack
-- Database naming conventions (snake_case)
-- Complete entity relationship diagram (ERD)
-- All table categories:
+- SQL Server 2022 technology stack
+- Three-database design (two legacy OutSystems mirrors + `InsureEdge_App_DEV`), synonyms, `_App` companion tables
+- Legacy PascalCase naming and the generated EF mapping (`LegacyModelMapping.g.cs`), converters, interceptors
+- Replacements for PostgreSQL-specific features (`SqlServerDb.cs`)
+- All table categories (legacy table, entity, database):
   - Access control & user management
   - Client management
   - Distribution & intermediaries
@@ -98,11 +99,11 @@ InsureEdge architecture documentation is organized into multiple specialized doc
 - Multi-tenancy implementation
 - Data integrity (constraints, keys)
 - Indexes (performance)
-- JSONB support
-- Migrations strategy
-- Initialization & seed data
+- Schema management: numbered T-SQL scripts and their ranges (no EF migrations)
+- Local setup scripts (`setup-local-sqlserver.ps1`, `copy-server-data.ps1`, `verify-mirror.ps1`)
 - Connection management
-- Backup & disaster recovery
+- Backup & disaster recovery (not yet decided for SQL Server)
+- The Rater's separate PostGIS server
 - Performance optimization
 - Monitoring & maintenance
 
@@ -110,7 +111,7 @@ InsureEdge architecture documentation is organized into multiple specialized doc
 - Need to understand database schema
 - Working with SQL or EF Core
 - Optimizing database queries
-- Setting up database backups
+- Setting up a local SQL Server database
 - Understanding multi-tenant isolation
 
 ---
@@ -185,7 +186,7 @@ InsureEdge architecture documentation is organized into multiple specialized doc
 **What It Covers:**
 - Development environment setup
   - Prerequisites
-  - PostgreSQL setup (local + Docker)
+  - Database setup (local + Docker)
   - Backend setup
   - Frontend setup
   - Testing dev build
@@ -463,8 +464,8 @@ Before starting any work, ensure you have:
 
 ## 📈 Documentation Maintenance
 
-Last Updated: 2026-07-31
-Version: 1.0
+Last Updated: 2026-12-12 (Updated 12-Dec-2026 for the SQL Server migration)
+Version: 1.1
 
 ### When to Update
 - Architecture changes

@@ -2,6 +2,8 @@
 
 **REST API Design, Endpoints, and Integration Patterns**
 
+_Updated 12-Dec-2026 for the SQL Server migration._
+
 ---
 
 ## 1. API Overview
@@ -853,7 +855,7 @@ public async Task<IActionResult> GetClaim(int id)
 4. Authorization Filter
    [Permission("CLAIMS_DASHBOARD", "view")]
    ├─ Get user_id from ClaimsPrincipal
-   ├─ Query screen_permissions for user's groups
+   ├─ Query ScreenPermissions for user's groups
    ├─ Check if CLAIMS_DASHBOARD + view permission exists
    └─ If no: return 403 Forbidden
    
@@ -867,8 +869,8 @@ public async Task<IActionResult> GetClaim(int id)
    await _claimService.GetClaimAsync(123)
    ├─ Call repository
    ├─ Repository calls DbContext
-   ├─ DbContext applies global filters (client_id)
-   ├─ Execute on PostgreSQL
+   ├─ DbContext applies global filters (ClientId)
+   ├─ Execute on SQL Server (InsureEdge_App_DEV)
    └─ Return Claim entity
    
 7. DTO Mapping

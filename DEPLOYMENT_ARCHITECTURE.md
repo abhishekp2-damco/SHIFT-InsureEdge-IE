@@ -2,6 +2,8 @@
 
 **Complete Guide to Development, Staging, and Production Deployment**
 
+_Updated 12-Dec-2026 for the SQL Server migration. The app database is SQL Server 2022; production hosting, the SQL Server tier, backups and HA are not yet decided._
+
 ---
 
 ## 1. Development Environment
@@ -10,91 +12,94 @@
 
 **Prerequisites:**
 - .NET 8.0 SDK or later
-- PostgreSQL 14+ (local or Docker)
-- Node.js 18+ and npm
+- SQL Server 2022 (Developer edition in Docker, or Express/Developer installed locally)
+- SqlPackage (`dotnet tool install -g microsoft.sqlpackage`) and PowerShell (the setup scripts are `.ps1`)
+- Node.js 20 (the CI version) and npm
 - Git
 - Visual Studio Code or Visual Studio
 
 ### Database Setup
 
-#### Option 1: Local PostgreSQL
+The app uses three SQL Server databases (details in `database/mssql-mirror/README.md`):
 
-```bash
-# Install PostgreSQL (macOS)
-brew install postgresql@14
+| Database | What it is |
+|---|---|
+| `InsureEdge_DEV` | Exact structural copy of the legacy OutSystems business database. Never altered. |
+| `InsureEdge_System_DEV` | Exact copy of the OutSystems system database (users, groups, screens, countries, states). Never altered. |
+| `InsureEdge_App_DEV` | The only database the API connects to: a synonym for every legacy table/view, the app-only tables and the `<Table>_App` companion tables. |
 
-# Start PostgreSQL
-brew services start postgresql@14
+The schema is **not** managed by EF Core migrations. It comes from the numbered, re-runnable T-SQL scripts in
+`database/mssql-app/*.sql`. The old PostgreSQL scripts and EF migrations are archived in `docs/archive/postgresql/`
+for reference only; never run them.
 
-# Create database
-createdb insureedge
+#### Option 1: Local SQL Server install
 
-# Create user
-createuser -P insureedge_user  # Enter password when prompted
+Install SQL Server 2022 Express or Developer and set `LOCAL_SQL_SERVER=.\SQLEXPRESS` (or `localhost`) in
+`database/mssql-mirror/.env.mssql`.
 
-# Set user permissions
-psql -c "ALTER ROLE insureedge_user WITH SUPERUSER;"
+#### Option 2: Docker SQL Server
 
-# Connection string
-DefaultConnection=postgresql://insureedge_user:password@localhost:5432/insureedge
-```
+`database/mssql-mirror/docker-compose.yml` runs SQL Server 2022 Developer edition with the legacy server's collation:
 
-#### Option 2: Docker PostgreSQL
-
-```dockerfile
-# docker-compose.yml
-version: '3.8'
-
+```yaml
 services:
-  postgres:
-    image: postgres:14
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: insureedge-mssql
     environment:
-      POSTGRES_DB: insureedge
-      POSTGRES_USER: insureedge_user
-      POSTGRES_PASSWORD: password
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_COLLATION: "SQL_Latin1_General_CP1_CI_AS"
+      MSSQL_SA_PASSWORD: "${LOCAL_SQL_PASSWORD:?Set LOCAL_SQL_PASSWORD in .env.mssql}"
     ports:
-      - "5432:5432"
+      - "14330:1433"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-volumes:
-  postgres_data:
+      - insureedge-mssql-data:/var/opt/mssql
 ```
 
 ```bash
-docker-compose up -d
+cd database/mssql-mirror
+docker compose --env-file .env.mssql up -d
 ```
+
+#### Build the databases
+
+```powershell
+cd database/mssql-mirror
+copy .env.mssql.example .env.mssql        # fill in your own local SQL login (git-ignored)
+powershell -File setup-local-sqlserver.ps1  # publishes both mirrors, builds InsureEdge_App_DEV, seeds, verifies
+```
+
+`copy-server-data.ps1` optionally replaces the local rows with all rows from the legacy OutSystems DEV server
+(read-only). See the README for details.
 
 ### Backend Setup
 
 ```bash
 cd Backend
 
-# Create .env file
+# Create .env from the template (see Backend/.env.example for all settings)
 cat > .env << EOF
-DATABASE_URL=postgresql://insureedge_user:password@localhost:5432/insureedge
 ASPNETCORE_ENVIRONMENT=Development
+# SQL Server app database, ADO.NET format. Docker: Server=localhost,14330
+DATABASE_URL=Server=.\SQLEXPRESS;Database=InsureEdge_App_DEV;User ID=<your login>;Password=<yours>;TrustServerCertificate=True
+# Optional: separate PostGIS server for the Rater's RPS raster lookup. Blank = 0 surcharge.
+ConnectionStrings__RpsRaster=
 PLUMSAIL_PROCESS_ID=REPLACE_WITH_ID
 PLUMSAIL_USER_ID=REPLACE_WITH_ID
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USERNAME=noreply@example.com
+SMTP_USER=noreply@example.com
 SMTP_PASSWORD=your_app_password
 EOF
 
-# Restore packages
-dotnet restore
-
-# Apply migrations
-dotnet ef database update \
-  --project src/InsureEdge.Infrastructure \
-  --startup-project src/InsureEdge.API
-
-# Run API server
-dotnet run --project src/InsureEdge.API
+# Restore and run (no EF migrations: the schema comes from database/mssql-app)
+dotnet restore InsureEdge.sln
+cd src/InsureEdge.API
+dotnet run --urls http://localhost:5000
 ```
 
-**API runs on:** `http://localhost:5114`
+**API runs on:** `http://localhost:5000`
 
 ### Frontend Setup
 
@@ -104,12 +109,12 @@ cd Frontend
 # Install dependencies
 npm install
 
-# Create .env file
+# Optional: Google Maps key for address search (see Frontend/.env.example)
 cat > .env.local << EOF
-VITE_API_BASE_URL=http://localhost:5114/api
+VITE_GOOGLE_MAPS_API_KEY=
 EOF
 
-# Run dev server
+# Run dev server (Vite proxies /api to http://localhost:5000; override with VITE_API_PROXY)
 npm run dev
 ```
 
@@ -121,12 +126,12 @@ npm run dev
 # Open browser
 open http://localhost:3000
 
-# Login with dev credentials
-Email: admin@insureedge.com
-Password: (set in dev_seed.sql)
+# Login with a shared test login (loaded by database/mssql-app/009_dev_test_data.sql)
+Email: admin@insureedge.local
+Password: (get it from the team; only the hash is in git)
 
-# Test API directly
-curl -X GET http://localhost:5114/api/claims
+# Test API directly (needs the auth cookie from a login)
+curl -X GET http://localhost:5000/api/claims
 ```
 
 ---
@@ -135,40 +140,38 @@ curl -X GET http://localhost:5114/api/claims
 
 ### Backend Dockerfile
 
+`Backend/Dockerfile` (build context: `Backend/`):
+
 ```dockerfile
-# Stage 1: Build
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
-COPY ["Backend/src/InsureEdge.API/InsureEdge.API.csproj", "InsureEdge.API/"]
-COPY ["Backend/src/InsureEdge.Application/InsureEdge.Application.csproj", "InsureEdge.Application/"]
-COPY ["Backend/src/InsureEdge.Domain/InsureEdge.Domain.csproj", "InsureEdge.Domain/"]
-COPY ["Backend/src/InsureEdge.Infrastructure/InsureEdge.Infrastructure.csproj", "InsureEdge.Infrastructure/"]
+COPY InsureEdge.sln ./
+COPY src/InsureEdge.API/InsureEdge.API.csproj src/InsureEdge.API/
+COPY src/InsureEdge.Application/InsureEdge.Application.csproj src/InsureEdge.Application/
+COPY src/InsureEdge.Domain/InsureEdge.Domain.csproj src/InsureEdge.Domain/
+COPY src/InsureEdge.Infrastructure/InsureEdge.Infrastructure.csproj src/InsureEdge.Infrastructure/
+COPY tests/InsureEdge.UnitTests/InsureEdge.UnitTests.csproj tests/InsureEdge.UnitTests/
+RUN dotnet restore InsureEdge.sln
 
-RUN dotnet restore "InsureEdge.API/InsureEdge.API.csproj"
+COPY src/ src/
+COPY tests/ tests/
+RUN dotnet publish src/InsureEdge.API/InsureEdge.API.csproj -c Release -o /app/publish --no-restore
 
-COPY Backend/src .
-RUN dotnet publish "InsureEdge.API/InsureEdge.API.csproj" -c Release -o /app/publish
-
-# Stage 2: Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
-
-# Install curl for health checks
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
-
+ENV ASPNETCORE_URLS=http://0.0.0.0:10000
 COPY --from=build /app/publish .
-
-ENV ASPNETCORE_URLS=http://+:5114
-EXPOSE 5114
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:5114/health || exit 1
-
+EXPOSE 10000
 ENTRYPOINT ["dotnet", "InsureEdge.API.dll"]
 ```
 
+The image contains no database. Pass `DATABASE_URL` (SQL Server, ADO.NET format) at run time, pointing at a
+server reachable from the container (for the local Docker SQL Server: `Server=host.docker.internal,14330;...`).
+
 ### Frontend Dockerfile
+
+Not in the repository; example only.
 
 ```dockerfile
 # Stage 1: Build
@@ -231,79 +234,31 @@ server {
 
 ### docker-compose.yml (Development)
 
-```yaml
-version: '3.8'
-
-services:
-  postgres:
-    image: postgres:14
-    environment:
-      POSTGRES_DB: insureedge
-      POSTGRES_USER: insureedge_user
-      POSTGRES_PASSWORD: password
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U insureedge_user"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  api:
-    build:
-      context: .
-      dockerfile: Backend/Dockerfile
-    environment:
-      DATABASE_URL: postgresql://insureedge_user:password@postgres:5432/insureedge
-      ASPNETCORE_ENVIRONMENT: Development
-    ports:
-      - "5114:5114"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5114/health"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Frontend/Dockerfile
-      args:
-        VITE_API_BASE_URL: http://api:5114/api
-    ports:
-      - "3000:80"
-    depends_on:
-      - api
-
-volumes:
-  postgres_data:
-```
+The only compose file in the repository is `database/mssql-mirror/docker-compose.yml`, which runs the local
+SQL Server 2022 (see section 1). The API and frontend run on the host with `dotnet run` and `npm run dev`.
 
 ### Run with Docker Compose
 
 ```bash
-# Build and start all services
-docker-compose up --build
+cd database/mssql-mirror
+
+# Start SQL Server (data survives restarts in the insureedge-mssql-data volume)
+docker compose --env-file .env.mssql up -d
 
 # View logs
-docker-compose logs -f api
-docker-compose logs -f frontend
+docker compose logs -f mssql
 
-# Stop services
-docker-compose down
-
-# Rebuild after code changes
-docker-compose up --build
+# Stop
+docker compose down
 ```
 
 ---
 
 ## 3. Production Deployment
+
+> **Not yet decided:** production hosting, the SQL Server tier/edition, backups, HA and scaling. The diagram and the
+> Kubernetes/registry examples below are illustrative only. What is fixed: the app database is SQL Server 2022 and
+> its schema comes from the `database/mssql-app` scripts.
 
 ### Architecture Diagram
 
@@ -326,15 +281,16 @@ docker-compose up --build
         └──────────────────┘    └──────────────────┘
                     ↓                      ↓
         ┌──────────────────────────────────────────┐
-        │     PostgreSQL Database Cluster          │
-        │  ┌────────────┐      ┌────────────┐      │
-        │  │  Primary   │      │  Replica   │      │
-        │  │  (RW)      │──────│  (RO)      │      │
-        │  └────────────┘      └────────────┘      │
-        │        ↓                                  │
-        │  ┌────────────────────────────────┐      │
-        │  │  Automated Backups (S3/Blob)   │      │
-        │  └────────────────────────────────┘      │
+        │     SQL Server 2022                      │
+        │  App database (InsureEdge_App_DEV)       │
+        │   + legacy databases reached through     │
+        │     synonyms (same instance)             │
+        │  Tier, HA and backups: not yet decided   │
+        └──────────────────────────────────────────┘
+                    ↓ (optional, Rater only)
+        ┌──────────────────────────────────────────┐
+        │  PostGIS server: RPS raster lookup       │
+        │  (ConnectionStrings__RpsRaster)          │
         └──────────────────────────────────────────┘
                     ↓                      ↓
         ┌──────────────────┐    ┌──────────────────┐
@@ -350,7 +306,8 @@ docker-compose up --build
 ```bash
 # Create Azure/AWS resources
 # - Kubernetes cluster (or App Service/ECS)
-# - PostgreSQL managed database
+# - SQL Server 2022 for the app database (tier/hosting not yet decided)
+# - Optional PostGIS server for the Rater's RPS raster (ConnectionStrings__RpsRaster)
 # - Load balancer
 # - CDN
 # - S3/Blob storage for backups
@@ -375,26 +332,36 @@ docker push myregistry.azurecr.io/insureedge-frontend:v1.0.0
 
 ```bash
 # Create production .env
-export DATABASE_URL=postgresql://user:pass@prod-db.database.azure.com:5432/insureedge
+export DATABASE_URL="Server=<sql-server-host>;Database=<app database>;User ID=<login>;Password=<secret>;Encrypt=True"
+export ConnectionStrings__RpsRaster=<PostGIS connection string, optional>
 export ASPNETCORE_ENVIRONMENT=Production
 export PLUMSAIL_PROCESS_ID=<production-id>
 export PLUMSAIL_USER_ID=<production-id>
 export SMTP_HOST=smtp.office365.com
 export SMTP_PORT=587
-export SMTP_USERNAME=noreply@insureedge.com
+export SMTP_USER=noreply@insureedge.com
 export SMTP_PASSWORD=<secure-password>
 export CORS_ORIGINS=https://app.insureedge.com
 ```
 
-#### Step 4: Database Migration
+#### Step 4: Database Scripts
+
+There are no EF Core migrations. Run the numbered T-SQL scripts in `database/mssql-app` in order against the app
+database (they are re-runnable and change only the app database). For the current Go-Live release
+(`GOLIVE_OPEN_ISSUES.md`, section 4):
 
 ```bash
-# Create migration script
-dotnet ef database update \
-  --project Backend/src/InsureEdge.Infrastructure \
-  --startup-project Backend/src/InsureEdge.API \
-  --configuration Release
+# 015, 016, 017 (WP-0), 020 (WP-1), 030 (WP-2), 040 (WP-3), 050 (WP-4)
+for f in 015 016 017 020 030 040 050; do
+  sqlcmd -S <server> -d <app database> -U <login> -P <secret> -C -b -i database/mssql-app/${f}_*.sql
+done
 ```
+
+Then set the Go-Live settings (`POLICY_EMAIL_MODE`, `STATIC_DOCUMENTS_PATH`, `JOBS__<NAME>__*`, `CORS_ORIGINS`;
+see `Backend/.env.example`) and load the data rows listed in `GOLIVE_OPEN_ISSUES.md` section 1. A new QA or
+production app database also needs the app lookup rows (for example the `PolicyTransactionType` row `Bound`),
+which `009_dev_test_data.sql` loads only for local databases. The report catalogue
+(`Backend/src/InsureEdge.API/Database/005_report_catalog_seed.sql`) is re-applied by the API at startup.
 
 #### Step 5: Deploy to Kubernetes
 
@@ -519,30 +486,8 @@ kubectl apply -f kubernetes/ingress.yaml
 
 ### Database Backup & Recovery
 
-#### Automated Backups
-
-```bash
-# PostgreSQL automated backup (daily at 2 AM UTC)
-30 2 * * * pg_basebackup -D /backups/daily_$(date +\%Y\%m\%d) -Ft -z
-
-# Upload to cloud storage
-aws s3 sync /backups s3://insureedge-backups/
-```
-
-#### Point-in-Time Recovery
-
-```bash
-# List available backups
-aws s3 ls s3://insureedge-backups/
-
-# Download backup
-aws s3 cp s3://insureedge-backups/daily_20260731.tar.gz /restore/
-
-# Restore to specific point
-pg_basebackup -D /var/lib/postgresql/14/main -Ft -z
-# Set recovery_target_time in postgresql.conf
-recovery_target_time = '2026-07-31 14:30:00 UTC'
-```
+Not yet decided for the SQL Server app database (no backup schedule, HA setup or recovery target is chosen yet).
+The legacy OutSystems database server stays the system of record that the local databases mirror.
 
 ---
 
@@ -629,16 +574,8 @@ Load Balancer
 
 ### Database Scaling
 
-**Read Replicas:**
-```
-PostgreSQL Primary (Write)
-  ├─ Replica 1 (Read)
-  ├─ Replica 2 (Read)
-  └─ Replica 3 (Read)
-
-// Application reads from replica
-var readDb = dbOptions.UseNpgsql(readReplicaConnectionString);
-```
+**Read Replicas:** not yet decided. The API uses a single SQL Server connection (`DATABASE_URL`,
+`UseSqlServer`) and has no read-replica code.
 
 **Connection Pooling:**
 - Min pool size: 5
@@ -669,14 +606,15 @@ export PLUMSAIL_USER_ID=$(kubectl get secret insureedge-secrets -o jsonpath='{.d
 ### Environment Variables (Production)
 
 ```
-DATABASE_URL: secure-connection-string
+DATABASE_URL: SQL Server connection string (ADO.NET format, from secrets)
+ConnectionStrings__RpsRaster: PostGIS connection string (optional, Rater only)
 ASPNETCORE_ENVIRONMENT: Production
-ASPNETCORE_URLS: http://+:5114
+ASPNETCORE_URLS: http://0.0.0.0:10000 (set in Backend/Dockerfile)
 PLUMSAIL_PROCESS_ID: actual-process-id
 PLUMSAIL_USER_ID: actual-user-id
 SMTP_HOST: smtp.office365.com
 SMTP_PORT: 587
-SMTP_USERNAME: production-email@insureedge.com
+SMTP_USER: production-email@insureedge.com
 SMTP_PASSWORD: (from secrets)
 CORS_ORIGINS: https://app.insureedge.com
 ```
@@ -685,54 +623,34 @@ CORS_ORIGINS: https://app.insureedge.com
 
 ## 7. CI/CD Pipeline (GitHub Actions)
 
+`.github/workflows/deploy.yml` ("InsureEdge CI") is started by hand (`workflow_dispatch`) and runs on a
+self-hosted runner. It builds, tests and publishes; it does not deploy, build Docker images or touch a database.
+
 ```yaml
-# .github/workflows/deploy.yml
-name: Deploy to Production
+name: InsureEdge CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v3
-      
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v3
-        with:
-          dotnet-version: '8.0.x'
-      
-      - name: Restore dependencies
-        run: dotnet restore Backend
-      
-      - name: Build
-        run: dotnet build Backend --configuration Release --no-restore
-      
-      - name: Run tests
-        run: dotnet test Backend --configuration Release --no-build --verbosity normal
-      
-      - name: Publish
-        run: dotnet publish Backend/src/InsureEdge.API -c Release -o ./publish
-      
-      - name: Build Docker images
-        run: |
-          docker build -t insureedge-api:${{ github.sha }} -f Backend/Dockerfile .
-          docker build -t insureedge-frontend:${{ github.sha }} -f Frontend/Dockerfile .
-      
-      - name: Push to registry
-        run: |
-          docker tag insureedge-api:${{ github.sha }} myregistry.azurecr.io/insureedge-api:latest
-          docker push myregistry.azurecr.io/insureedge-api:latest
-      
-      - name: Deploy to Kubernetes
-        run: |
-          kubectl set image deployment/insureedge-api \
-            insureedge-api=myregistry.azurecr.io/insureedge-api:latest
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4        # Node 20, npm cache from Frontend/package-lock.json
+      - run: npm ci                        # working-directory: Frontend
+      - run: npm test                      # frontend tests
+      - run: npm run build                 # env: VITE_GOOGLE_MAPS_API_KEY from the repository secret
+      - uses: actions/setup-dotnet@v4      # 8.0.x
+      - run: dotnet restore Backend/InsureEdge.sln
+      - run: dotnet test Backend/InsureEdge.sln --no-restore      # backend unit tests (no database needed)
+      - run: dotnet publish Backend/src/InsureEdge.API/InsureEdge.API.csproj --configuration Release --output "${{ runner.temp }}/InsureEdge-api"
 ```
+
+Database scripts are run separately at deploy time (section 3, step 4).
 
 ---
 
@@ -742,10 +660,10 @@ InsureEdge deployment architecture provides:
 
 ✅ **Automated Setup** via Docker Compose for development  
 ✅ **Production Ready** with Kubernetes orchestration  
-✅ **High Availability** with load balancing & replicas  
+✅ **SQL Server 2022** app database with scripted schema (`database/mssql-app`)  
 ✅ **Secure Credentials** via secrets management  
 ✅ **Monitoring** with health checks & alerts  
 ✅ **Scalability** with auto-scaling policies  
-✅ **Backup & Recovery** with automated backups  
-✅ **CI/CD** with GitHub Actions  
+⏳ **Backup, HA & hosting** not yet decided  
+✅ **CI** with GitHub Actions (manual build, test, publish)  
 

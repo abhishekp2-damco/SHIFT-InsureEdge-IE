@@ -3,6 +3,7 @@
 > **Status as of 27-Oct-2026.** Follow-up to *User Group Management Analysis Report* (Abhishek Ojha, 26-Oct-2026).
 > Fixes are on branch `deployment-render` (uncommitted at time of writing). Everything below is **not done**, **partly done**, or **needs QA sign-off**.
 > Companions: `DAY1_QA_OPEN_ISSUES.md`, `CLIENT_MANAGEMENT_OPEN_ISSUES.md`.
+> **12-Dec-2026, SQL Server:** the app now runs on SQL Server. The PostgreSQL scripts named below (`Backend/db/...`) are archived in `docs/archive/postgresql/db` and must not be run; see `database/mssql-mirror/README.md` ("PostgreSQL deploy scripts 045–049 on SQL Server") for what replaces them.
 
 ---
 

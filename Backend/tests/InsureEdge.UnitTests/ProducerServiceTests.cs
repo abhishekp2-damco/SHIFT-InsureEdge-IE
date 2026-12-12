@@ -18,7 +18,6 @@ public class ProducerServiceTests
         first.Should().NotBeNullOrWhiteSpace();
         first.Length.Should().BeGreaterThanOrEqualTo(24);
         first.Should().NotBe(second);
-        first.Should().NotBe("Producer@123");
     }
 
     [Fact]

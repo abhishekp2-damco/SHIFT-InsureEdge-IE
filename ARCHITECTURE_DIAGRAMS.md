@@ -2,6 +2,8 @@
 
 **Visual representations of the solution architecture using Mermaid**
 
+**Updated 12-Dec-2026 for the SQL Server migration.**
+
 ---
 
 ## 1. High-Level System Architecture
@@ -33,11 +35,13 @@ graph TB
     
     subgraph Data["🗄️ Data Access Layer"]
         Repositories["16 Repositories<br/>IClaimRepository, etc."]
-        EFCore["Entity Framework Core 8<br/>DbContext + Migrations"]
+        EFCore["Entity Framework Core 8<br/>DbContext + LegacyModelMapping.g.cs"]
     end
     
     subgraph Database["📊 Database Layer"]
-        PostgreSQL["PostgreSQL 14+<br/>110+ Tables<br/>95+ Entities"]
+        AppDB["SQL Server 2022<br/>InsureEdge_App_DEV<br/>synonyms + 41 app tables + 45 _App companions"]
+        LegacyDB["InsureEdge_DEV + InsureEdge_System_DEV<br/>exact copies of the legacy OutSystems databases"]
+        RpsDB["PostGIS server (PostgreSQL)<br/>Rater RPS raster lookup only"]
     end
     
     subgraph External["🔗 External Services"]
@@ -56,10 +60,12 @@ graph TB
     Services -->|Tenant Isolation| PermissionResolver
     Services -->|CRUD| Repositories
     Repositories -->|Entity Queries| EFCore
-    EFCore -->|Global Filters| PostgreSQL
-    PostgreSQL <-->|Email| Email
-    PostgreSQL <-->|Documents| Docs
-    PostgreSQL <-->|Rating Data| Rating
+    EFCore -->|Global Filters| AppDB
+    AppDB -->|synonyms| LegacyDB
+    Services -->|Npgsql, RpsRaster| RpsDB
+    AppDB <-->|Email| Email
+    AppDB <-->|Documents| Docs
+    AppDB <-->|Rating Data| Rating
     
     style Users fill:#e1f5ff
     style Client fill:#f3e5f5
@@ -194,8 +200,8 @@ graph TB
         Entities["95+ Domain Entities<br/>Claim, Policy, User, etc."]
     end
     
-    subgraph DB["PostgreSQL Database"]
-        Tables["110+ Tables"]
+    subgraph DB["SQL Server 2022 (InsureEdge_App_DEV)"]
+        Tables["Synonyms to 119 legacy tables<br/>41 app tables, 45 _App companions"]
     end
     
     Request --> Exception
@@ -248,7 +254,7 @@ sequenceDiagram
     participant Service
     participant Repository
     participant EFCore as EF Core
-    participant DB as PostgreSQL
+    participant DB as SQL Server
     
     Browser->>Middleware: GET /api/claims/123
     Middleware->>Middleware: Exception Handler
@@ -265,8 +271,8 @@ sequenceDiagram
     
     Repository->>EFCore: _db.Claims.FirstOrDefaultAsync(...)
     
-    EFCore->>EFCore: Apply GlobalQueryFilter<br/>(client_id == tenant)
-    EFCore->>DB: SQL: SELECT * FROM claim<br/>WHERE id = 123 AND client_id = @clientId
+    EFCore->>EFCore: Apply GlobalQueryFilter<br/>(ClientId == tenant)
+    EFCore->>DB: SQL: SELECT ... FROM [Claim] JOIN [Claim_App]<br/>WHERE [Id] = 123 AND [ClientId] = @clientId
     
     DB->>DB: Validate permissions
     DB->>DB: Execute query
@@ -324,7 +330,7 @@ graph TB
     subgraph DataAccess["Data Access"]
         Service["Service Layer"]
         TenantCheck["ICurrentTenantService<br/>Extract client_id"]
-        Query2["All Queries Filtered<br/>by client_id"]
+        Query2["All Queries Filtered<br/>by ClientId"]
         Return["Return Tenant Data Only"]
     end
     
@@ -391,11 +397,11 @@ graph TB
     
     subgraph SQL["SQL Generation"]
         Query["Original Query:<br/>WHERE id = @id"]
-        Auto["Auto-append:<br/>AND client_id = @clientId"]
+        Auto["Auto-append:<br/>AND [ClientId] = @clientId"]
     end
     
-    subgraph DB["PostgreSQL Execution"]
-        Execute["Execute Modified Query<br/>WHERE id = @id<br/>AND client_id = @clientId"]
+    subgraph DB["SQL Server Execution"]
+        Execute["Execute Modified Query<br/>WHERE [Id] = @id<br/>AND [ClientId] = @clientId"]
         Result["Only Tenant's Data"]
     end
     
@@ -886,14 +892,15 @@ graph TB
     subgraph DevEnv["Development Environment"]
         DevFront["Frontend Dev Server<br/>Vite localhost:3000"]
         DevBack["Backend Dev Server<br/>ASP.NET Core localhost:5114"]
-        DevDB["PostgreSQL<br/>localhost:5432"]
+        DevDB["SQL Server 2022<br/>Docker localhost,14330 or SQLEXPRESS<br/>3 databases"]
     end
     
     subgraph ProdEnv["Production Environment"]
         CDN["CDN/Static Assets<br/>React Bundle"]
         LB["Load Balancer<br/>TLS Termination"]
         APIServers["API Servers<br/>ASP.NET Core (3+ instances)"]
-        DBCluster["Database Cluster<br/>PostgreSQL Primary<br/>+ Read Replicas<br/>+ Backups"]
+        DBCluster["SQL Server 2022<br/>InsureEdge_App_DEV + legacy mirrors<br/>Backups/HA: not yet decided"]
+        RpsProd["PostGIS server (PostgreSQL)<br/>Rater RPS raster only"]
     end
     
     subgraph Services["Services"]
@@ -915,8 +922,7 @@ graph TB
     LB -->|routes /| CDN
     APIServers -->|query| DBCluster
     
-    DBCluster -->|replicates to| DBCluster
-    DBCluster -->|backups| DBCluster
+    APIServers -->|RpsRaster, optional| RpsProd
     
     APIServers -->|calls| EmailSvc
     APIServers -->|calls| DocSvc

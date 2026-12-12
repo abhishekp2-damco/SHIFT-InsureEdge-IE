@@ -1,8 +1,10 @@
 # Azure Blob Storage Integration – Technical Handover
 
+_Updated 12-Dec-2026 for the SQL Server migration. The PDF copy (`AZURE_BLOB_STORAGE_HANDOVER.pdf`) predates the migration and still says PostgreSQL; this Markdown file is current._
+
 ## 1. Integration overview
 
-InsureEdge uses Azure Blob Storage as the binary store for policy/quote documents and claim attachments. PostgreSQL stores document metadata and the blob path; authenticated backend APIs proxy upload/download operations so the frontend does not receive Azure credentials or direct blob URLs.
+InsureEdge uses Azure Blob Storage as the binary store for policy/quote documents and claim attachments. The SQL Server app database (`InsureEdge_App_DEV`) stores document metadata and the blob path; authenticated backend APIs proxy upload/download operations so the frontend does not receive Azure credentials or direct blob URLs.
 
 The implemented flows are:
 
@@ -19,11 +21,11 @@ No Azure usage was found for task documents, letter-template documents, notes, b
 
 | File/document type | Source module | Purpose | Blob/DB storage |
 | --- | --- | --- | --- |
-| Quote Proposal Package (`PDF`) | Quote/Policy Documents screen; generated through Plumsail and merged by InsureEdge | Customer quote/policy package | Policy blob path; `policy_document` row |
-| Notice of Policy Nonrenewal (`PDF`) | Policy Summary → Do Not Renew | Persist generated nonrenewal notice | Policy blob path; `policy_document` row with transaction type/version |
-| Client Document upload | Quote/Policy Documents → Client Documents | User-provided policy/quote attachment | Policy blob path; `policy_document.transaction_type = 'ClientUpload'` |
-| FNOL attachment | FNOL Step 4 | Supporting claim-registration evidence | Claim blob path; `claim_document` row |
-| Claims Workflow attachment | Claim Workflow → Documents | Supporting claim document, optional notify target/comment | Claim blob path; `claim_document` row |
+| Quote Proposal Package (`PDF`) | Quote/Policy Documents screen; generated through Plumsail and merged by InsureEdge | Customer quote/policy package | Policy blob path; `PolicyDocument` row |
+| Notice of Policy Nonrenewal (`PDF`) | Policy Summary → Do Not Renew | Persist generated nonrenewal notice | Policy blob path; `PolicyDocument` row with transaction type/version |
+| Client Document upload | Quote/Policy Documents → Client Documents | User-provided policy/quote attachment | Policy blob path; `PolicyDocument.TransactionType = 'ClientUpload'` |
+| FNOL attachment | FNOL Step 4 | Supporting claim-registration evidence | Claim blob path; `ClaimDocument` row |
+| Claims Workflow attachment | Claim Workflow → Documents | Supporting claim document, optional notify target/comment | Claim blob path; `ClaimDocument` row |
 
 ### Containers, paths, names, and metadata
 
@@ -44,7 +46,7 @@ Every upload sets the blob HTTP `Content-Type` and these string metadata values:
 | `DocumentName` | Original/application-supplied file name |
 | `UploadedDate` | UTC ISO-8601 timestamp |
 
-Only the relative blob path is stored in PostgreSQL; the application does not persist an Azure account URL, public URL, or SAS URL. Older records can fall back to database binary columns (`policy_document.binary_file_temp` and `claim_document.document_file`).
+Only the relative blob path is stored in the SQL Server app database; the application does not persist an Azure account URL, public URL, or SAS URL. Older records can fall back to database binary columns (`PolicyDocument.BinaryFile_Temp` and `ClaimDocument.DocumentFile`).
 
 ### Validation and size rules
 
@@ -87,8 +89,8 @@ The code never changes container public-access settings. Whether the existing co
 ### Download/view
 
 1. The frontend requests an authenticated InsureEdge endpoint, never Azure directly.
-2. The backend tenant-scopes the database record, reads `blob_path`, calls `DownloadContentAsync`, and returns the bytes with content type/file name.
-3. If `blob_path` is absent, legacy database binary content is returned when available.
+2. The backend tenant-scopes the database record, reads `BlobPath`, calls `DownloadContentAsync`, and returns the bytes with content type/file name.
+3. If `BlobPath` is absent, legacy database binary content is returned when available.
 4. An unconfigured client or Azure/download failure results in a null storage result and normally an HTTP `404` from the controller.
 
 ### Delete
@@ -101,17 +103,17 @@ sequenceDiagram
     participant API as Authenticated API
     participant Service as Document/Claim service
     participant Blob as Azure Blob container
-    participant DB as PostgreSQL
+    participant DB as SQL Server app DB
 
     UI->>API: Multipart file or base64 JSON
     API->>Service: Tenant-scoped upload request
     Service->>Service: Validate and build document metadata
     Service->>Blob: UploadAsync(path, content type, metadata)
     Blob-->>Service: Upload completed
-    Service->>DB: Insert row with blob_path
+    Service->>DB: Insert row with BlobPath
     UI->>API: View/download by document ID
-    API->>DB: Resolve tenant-scoped blob_path
-    API->>Blob: DownloadContentAsync(blob_path)
+    API->>DB: Resolve tenant-scoped BlobPath
+    API->>Blob: DownloadContentAsync(BlobPath)
     Blob-->>API: Binary and content type
     API-->>UI: Authenticated file response
 ```
@@ -165,27 +167,27 @@ There is no Azure-specific background job.
 
 ### Database
 
-- `policy_document`: `id`, `client_id`, `policy_id`, `blob_path`, `file_name`, `file_type`, legacy `binary_file_temp`, `transaction_type`, `version`, and audit columns. Defined in `Backend/db/010_quotes_policies_schema.sql`; mapped by `PolicyDocument` and `InsureEdgeDbContext`.
-- `claim_document`: `id`, `claim_id`, `client_id`, `file_name`, `content_type`, `file_size`, legacy `document_file`, `blob_path`, `notify_to`, `comment`, `created_by`, `created_on`. Defined/extended by `Backend/db/004_claims_schema.sql`, `Backend/db/006_temp_claim_workflow_tables.sql`, and `Backend/db/041_claim_document_blob_path.sql`; mapped by `ClaimDocument` and `InsureEdgeDbContext`.
+- `PolicyDocument` (legacy OutSystems table, reached through a synonym in `InsureEdge_App_DEV`): `Id`, `ClientId`, `PolicyId`, `BlobPath`, `FileName`, `FileType`, legacy `BinaryFile_Temp`, `TransactionType`, `Version`, and audit columns. Mapped by `PolicyDocument` in `LegacyModelMapping.g.cs`; no companion table.
+- `ClaimDocument` (legacy OutSystems table): `Id`, `ClaimId`, `FileName`, legacy `DocumentFile`, `NotifyTo`, `Comment`, `CreatedBy`, `CreatedOn`. The app-only columns `BlobPath`, `ClientId`, `ContentType` and `FileSize` live in the companion table `ClaimDocument_App` (created by `database/mssql-app/002_app_schema.sql`). Mapped by `ClaimDocument` in `LegacyModelMapping.g.cs`.
 - Entity files: `Backend/src/InsureEdge.Domain/Entities/PolicyDocument.cs` and `Backend/src/InsureEdge.Domain/Entities/ClaimDocument.cs`.
 
 ### Tests
 
-- `Backend/tests/InsureEdge.UnitTests/ClaimRegistrationIntegrationTests.cs` exercises claim document persistence with a fake `NullBlobStorageService`, not Azure.
+- The former opt-in database test `ClaimRegistrationIntegrationTests.cs` (fake `NullBlobStorageService`) is no longer in the repository; only unit tests remain.
 - No direct tests for `AzureBlobStorageService`, blob naming/metadata, policy/client uploads, Azure failures, or real Azurite/Azure operations were found.
 
 ## 6. Developer handover
 
-Review these first: `AzureBlobStorageService.cs`, `IBlobStorageService.cs`, `DocumentGenerationService.cs`, and the document methods in `ClaimRepository.cs`; then inspect the controllers and `policy_document`/`claim_document` schemas.
+Review these first: `AzureBlobStorageService.cs`, `IBlobStorageService.cs`, `DocumentGenerationService.cs`, and the document methods in `ClaimRepository.cs`; then inspect the controllers and the `PolicyDocument`/`ClaimDocument` (+ `ClaimDocument_App`) tables.
 
 For local development:
 
 1. Obtain an approved development connection string and pre-created container. Do not commit either value.
 2. Configure `AzureBlobStorage__ConnectionString=<redacted>`, `AzureBlobStorage__Container=<approved-container>`, and a distinct `AzureBlobStorage__RootFolder` such as `dev/<developer>` in `Backend/.env` or process environment.
 3. Ensure the credential permits blob upload, read, and delete in that container. The current connection-string implementation does not use Azure RBAC/managed identity directly.
-4. Apply the document schema scripts, especially `041_claim_document_blob_path.sql`.
+4. Build the local SQL Server databases (`database/mssql-mirror/README.md`); `002_app_schema.sql` creates `ClaimDocument_App`.
 
-Do not change the path structure, metadata keys, `blob_path` meaning, tenant checks, legacy binary fallback, or document status/type conventions without checking existing database rows and both Claims and Quotes/Policies consumers. A path change requires a migration strategy for existing blobs.
+Do not change the path structure, metadata keys, `BlobPath` meaning, tenant checks, legacy binary fallback, or document status/type conventions without checking existing database rows and both Claims and Quotes/Policies consumers. A path change requires a migration strategy for existing blobs.
 
 After changes, test policy generation, client upload, FNOL upload, Claims Workflow upload, view/download, claim deletion, missing configuration, permission/tenant isolation, invalid/oversized files, duplicate concurrent names, database failure after upload, and legacy binary rows. Prefer Azurite or an isolated non-production container; do not use production documents.
 

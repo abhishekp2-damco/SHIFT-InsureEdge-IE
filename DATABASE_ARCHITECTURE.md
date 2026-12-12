@@ -1,855 +1,412 @@
 # InsureEdge Database Architecture
 
-**Comprehensive Database Schema, Design, and Implementation**
+**Database schema, design, and implementation**
+
+**Updated 12-Dec-2026 for the SQL Server migration.** Detailed setup and status: `database/mssql-mirror/README.md`.
+Per-entity mapping: `database/mssql-mirror/mapping-report.md`.
 
 ---
 
 ## 1. Database Overview
 
 ### Technology Stack
-- **Engine:** PostgreSQL 14+
-- **Client Library:** Npgsql (ADO.NET provider for .NET)
-- **ORM Integration:** Entity Framework Core 8
-- **Migration Strategy:** Code-First (EF Core Migrations)
-- **Connection Pooling:** Npgsql connection pooling
-- **Naming Convention:** snake_case (columns, tables)
+- **Engine:** SQL Server 2022 (local: Developer edition in Docker on port 14330, or SQL Server Express)
+- **Collation:** `SQL_Latin1_General_CP1_CI_AS` (case-insensitive, same as the legacy OutSystems server)
+- **ORM:** Entity Framework Core 8 with `Microsoft.EntityFrameworkCore.SqlServer` (`UseSqlServer`)
+- **Raw SQL:** Dapper and `ExecuteSql` for a few controllers and repositories
+- **Schema management:** numbered, re-runnable T-SQL scripts in `database/mssql-app` (not EF migrations)
+- **Naming convention:** the legacy OutSystems PascalCase table and column names (e.g. `[Policy].[PolicyNumber]`)
+- **System of record:** the legacy OutSystems database, whose schema is mirrored exactly
 
 ### Database Characteristics
-- **Total Tables:** 110+
-- **Total Entities:** 95+ domain models
-- **Total Migrations:** 15+ versioned migrations
-- **SQL Scripts:** 35+ initialization/seed scripts
-- **Multi-Tenancy:** Client-based (client_id isolation)
-- **ACID Compliance:** Full ACID support
-- **Data Integrity:** Constraints, foreign keys, defaults
+- **Databases:** three (see section 2)
+- **Legacy business database:** 93 tables, 7 views, 1 procedure
+- **Legacy system database:** 26 tables, 1 view
+- **App database:** a synonym for every legacy object, 41 app-only tables, 45 `<Table>_App` companion tables
+- **Entities:** 72 on legacy tables, 41 on app tables
+- **Multi-tenancy:** `ClientId` on business rows (section 6)
+
+### Not on this database
+The Rater's RPS raster lookup (`Infrastructure/Rating/RaterFunctions.cs`) uses a separate PostGIS (PostgreSQL)
+server through the plain `Npgsql` driver and the optional `ConnectionStrings__RpsRaster` setting. That server is
+not part of the app database and is unchanged by the migration.
 
 ---
 
-## 2. Core Schema Architecture
+## 2. Three-Database Design
 
-### Naming Convention
+| Database | Contents | Who changes it |
+|---|---|---|
+| `InsureEdge_DEV` | Exact structural copy of the legacy OutSystems business database (93 tables, 7 views, 1 procedure) | Nobody: never alter its structure |
+| `InsureEdge_System_DEV` | Exact copy of the OutSystems system database (26 tables, 1 view): users, groups, modules, screens, countries, states | Nobody: never alter its structure |
+| `InsureEdge_App_DEV` | Synonyms for every legacy table and view, 41 app-only tables, 45 companion tables | The app and the `database/mssql-app/*.sql` scripts |
 
-**Database Convention (PostgreSQL):**
-```sql
-CREATE TABLE user (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(255),
-    first_name VARCHAR(100),
-    last_name VARCHAR(100),
-    password_hash VARCHAR(255),
-    client_id INTEGER,
-    is_active BOOLEAN,
-    created_date TIMESTAMPTZ,
-    updated_date TIMESTAMPTZ
-);
-```
-
-**C# Code Mapping:**
-```csharp
-public class User
-{
-    public int Id { get; set; }
-    public string Email { get; set; }
-    public string FirstName { get; set; }
-    public string LastName { get; set; }
-    public string PasswordHash { get; set; }
-    public int ClientId { get; set; }
-    public bool IsActive { get; set; }
-    public DateTime CreatedDate { get; set; }
-    public DateTime UpdatedDate { get; set; }
-}
-
-// DbContext configuration:
-builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
-    opts.UseNpgsql(connectionString)
-    .UseSnakeCaseNamingConvention()  // ADR-005
-);
-```
-
-**JSON Response (API):**
-```json
-{
-  "id": 1,
-  "email": "john@example.com",
-  "first_name": "John",
-  "last_name": "Doe",
-  "client_id": 1,
-  "is_active": true,
-  "created_date": "2026-07-31T12:34:56Z"
-}
-```
-
----
-
-## 3. Entity Relationship Diagram (ERD)
+The API connects only to `InsureEdge_App_DEV`.
 
 ```mermaid
-erDiagram
-    USER ||--o{ GROUP_USER : belongs_to
-    GROUP ||--o{ GROUP_USER : has
-    USER ||--o{ USER_PASSWORD_RESET : requests
-    
-    MODULE ||--o{ APP_SCREEN : contains
-    APP_SCREEN ||--o{ SCREEN_PERMISSIONS : has
-    GROUP ||--o{ SCREEN_PERMISSIONS : granted_to
-    
-    CLIENT ||--o{ CLIENT_ADDRESS : has
-    CLIENT ||--o{ CLIENT_CONTACT : has
-    CLIENT ||--o{ CLIENT_OFFICE : has
-    
-    INTERMEDIARY ||--o{ PRODUCER : has
-    PRODUCER ||--o{ ACCOUNT : has
-    INTERMEDIARY ||--o{ INTERMEDIARY_SCREEN_PERMISSION : has
-    
-    POLICY ||--o{ INSURED : has_primary
-    POLICY ||--o{ ADDITIONAL_INSURED : has
-    POLICY ||--o{ RISK_LOCATION : has
-    POLICY ||--o{ POLICY_PRODUCT : has
-    POLICY ||--o{ POLICY_LIMIT_COVERAGE : has
-    POLICY ||--o{ POLICY_PREMIUM : has
-    POLICY ||--o{ POLICY_PAYMENT_TRANSACTION : has
-    POLICY ||--o{ POLICY_DOCUMENT : has
-    POLICY ||--o{ RENEWAL_NOTICE : has
-    POLICY ||--o{ POLICY_MORTGAGE : has
-    POLICY ||--o{ POLICY_COMMISSION : has
-    
-    SUBMISSION ||--o{ POLICY : creates
-    
-    POLICY ||--o{ CLAIM : related_to
-    CLAIM ||--o{ CLAIM_COVERAGE : affects
-    CLAIM ||--o{ CLAIM_COVERAGE_LIMIT : limits
-    CLAIM ||--o{ CLAIMANT : involves
-    CLAIM ||--o{ CLAIM_TASK : has
-    CLAIM ||--o{ CLAIM_WORKSHEET : calculates
-    CLAIM ||--o{ CLAIM_LETTER : generates
-    CLAIM ||--o{ CLAIM_DOCUMENT : has
-    
-    CLAIM_WORKSHEET ||--o{ WORKSHEET_RESERVE : has
-    CLAIM_WORKSHEET ||--o{ WORKSHEET_PAYMENT : has
-    
-    LETTER_TEMPLATE ||--o{ LETTER_TEMPLATE_DOCUMENT : has
-    LETTER_TEMPLATE ||--o{ LETTER_TEMPLATE_STATE : has
-    
-    CONFIGURATION ||--o{ CONFIGURATION_VALUE : has
-    
-    PAYEE ||--o{ BANK_DETAIL : has
+flowchart LR
+    API[".NET 8 API<br/>InsureEdgeDbContext"] --> APP["InsureEdge_App_DEV<br/>synonyms + app tables + _App companions"]
+    APP -- "synonyms" --> DEV["InsureEdge_DEV<br/>legacy business tables"]
+    APP -- "synonyms" --> SYS["InsureEdge_System_DEV<br/>legacy system tables"]
+    RATER["Rater (RaterFunctions)"] -.-> PGIS[("Separate PostGIS server<br/>RPS raster")]
 ```
 
----
-
-## 4. Table Categories
-
-### A. Access Control & User Management
-
-#### `user`
-- Core user accounts
-- Columns: id, email, first_name, last_name, password_hash, client_id, is_active, created_date, last_login_on
-- Primary Key: id
-- Foreign Key: client_id → client.id
-- Indexes: email (unique), client_id
-
-#### `group`
-- User groups (departments, roles)
-- Columns: id, name, description, status, client_id
-- Primary Key: id
-- Foreign Key: client_id → client.id
-
-#### `group_user`
-- User-to-group membership
-- Columns: id, user_id, group_id, client_id
-- Primary Key: id
-- Foreign Keys: user_id, group_id, client_id
-
-#### `module`
-- Feature modules (Claims, Quotes & Policies, etc.)
-- Columns: id, name, description
-
-#### `app_screen`
-- Individual screens within modules
-- Columns: id, module_id, name, description, route
-
-#### `screen_permissions`
-- Group-to-screen permissions
-- Columns: id, group_id, app_screen_id, client_id, can_create, can_read, can_update, can_delete
-- Foreign Keys: group_id, app_screen_id, client_id
-
-#### `user_password_reset`
-- Password reset tokens
-- Columns: id, user_id, token, token_expiry, created_date
-- Foreign Key: user_id
-
----
-
-### B. Client Management
-
-#### `client`
-- Insurance client master
-- Columns: id, name, code, status, industry, created_date
-- Primary Key: id
-
-#### `client_address`
-- Client addresses
-- Columns: id, client_id, type, street, city, state, postal_code, country
-- Foreign Key: client_id
-
-#### `client_contact`
-- Client contacts/representatives
-- Columns: id, client_id, name, title, email, phone
-- Foreign Key: client_id
-
-#### `client_office`
-- Client office locations
-- Columns: id, client_id, office_name, address, phone
-
-#### `client_company`
-- Company associated with client
-- Columns: id, client_id, company_name, registration_number
-
-#### `company_address`, `company_contact`
-- Company-specific addresses and contacts
-
-#### `common_address`
-- Shared address definitions (for reuse)
-- Columns: id, address_type, street, city, state, postal_code
-
----
-
-### C. Distribution & Intermediaries
-
-#### `intermediary`
-- Distribution channels/agencies
-- Columns: id, name, code, status, address, phone, email, allow_full_producer_visibility, client_id
-- Primary Key: id
-- Foreign Key: client_id
-
-#### `producer`
-- Insurance producers/agents
-- Columns: id, intermediary_id, name, email, license_number, status, client_id
-- Foreign Key: intermediary_id
-
-#### `account`
-- Producer accounts (billing/commission)
-- Columns: id, producer_id, account_type, balance
-
-#### `intermediary_screen_permission`
-- Producer access to specific screens
-- Columns: id, intermediary_id, app_screen_id, can_create, can_read, can_update, can_delete
-
----
-
-### D. Products
-
-#### `insurance_product`
-- Product master (Homeowners, Auto, etc.)
-- Columns: id, name, code, description, product_type, client_id
-
-#### `insurance_sub_product`
-- Product variants
-- Columns: id, product_id, name, code
-
-#### `company_product_access`
-- Client-to-product entitlements
-- Columns: id, client_id, product_id, is_active
-
-#### `product_document`
-- Product-related documents (Plumsail templates)
-- Columns: id, product_id, name, plumsail_process_id, plumsail_user_id, client_id
-
----
-
-### E. Quotes & Policies (Core Underwriting)
-
-#### `policy`
-- Policy master record (most critical table)
-- Columns: id, policy_number (unique), client_id, status, issue_date, effective_date, expiration_date, created_date, created_by
-- Primary Key: id
-- Foreign Key: client_id
-- Indexes: policy_number (unique), client_id, status, effective_date
-
-#### `policy_account`
-- Policy account information
-- Columns: id, policy_id, account_holder_name, account_address
-- Foreign Key: policy_id
-
-#### `policy_extended`
-- Extended policy fields (JSONB or additional columns)
-- Columns: id, policy_id, custom_data
-- Foreign Key: policy_id
-
-#### `insured`
-- Primary insured party
-- Columns: id, policy_id, name, type (individual/business), email, phone
-- Foreign Key: policy_id
-
-#### `additional_insured`
-- Additional insureds on policy
-- Columns: id, policy_id, name, relationship
-
-#### `risk_location`
-- Property risk locations
-- Columns: id, policy_id, location_number, location_type, description
-- Foreign Key: policy_id
-
-#### `risk_address`
-- Risk property addresses
-- Columns: id, risk_location_id, street, city, state, postal_code, country
-- Foreign Key: risk_location_id
-
-#### `policy_product`
-- Products included in policy
-- Columns: id, policy_id, product_id, premium_amount
-- Foreign Keys: policy_id, product_id
-
-#### `policy_limit_coverage`
-- Coverage limits selected for policy
-- Columns: id, policy_id, coverage_type, limit_amount, deductible_amount
-- Foreign Key: policy_id
-
-#### `policy_premium`
-- Premium calculations
-- Columns: id, policy_id, base_premium, rate_factor, calculated_premium, effective_date
-- Foreign Key: policy_id
-
-#### `policy_mortgage`
-- Mortgage/lien information
-- Columns: id, policy_id, mortgagee_name, loan_amount
-- Foreign Key: policy_id
-
-#### `policy_commission`
-- Commission tracking
-- Columns: id, policy_id, producer_id, commission_rate, commission_amount
-- Foreign Keys: policy_id, producer_id
-
-#### `policy_payment_transaction`
-- Payment history
-- Columns: id, policy_id, transaction_date, amount, payment_method, status
-- Foreign Key: policy_id
-
-#### `policy_document`
-- Policy documents
-- Columns: id, policy_id, document_type, file_path, created_date
-- Foreign Key: policy_id
-
-#### `submission`
-- Quote submission workflow
-- Columns: id, policy_id, submitted_by, submitted_date, status
-- Foreign Keys: policy_id, submitted_by (user_id)
-
-#### `renewal_notice`
-- Renewal notifications
-- Columns: id, policy_id, renewal_date, notice_sent_date, status
-- Foreign Key: policy_id
-
-#### `quote_document`
-- Quote documents generated
-- Columns: id, policy_id, document_type, file_path, created_date
-
----
-
-### F. Claims Management
-
-#### `claim`
-- Claim master record
-- Columns: id, claim_number (unique), policy_id, client_id, status, incident_date, reported_date, assigned_adjuster_id, reserve_amount, settlement_amount, closed_date
-- Primary Key: id
-- Foreign Keys: policy_id, client_id, assigned_adjuster_id
-- Indexes: claim_number (unique), client_id, status, incident_date
-
-#### `claim_coverage`
-- Coverage involved in claim
-- Columns: id, claim_id, coverage_type, is_covered
-- Foreign Key: claim_id
-
-#### `claim_coverage_limit`
-- Coverage limits affected
-- Columns: id, claim_coverage_id, limit_type, limit_amount
-- Foreign Key: claim_coverage_id
-
-#### `claim_impacted_coverage`
-- Coverages impacted by claim
-- Columns: id, claim_id, coverage_description, status
-
-#### `claimant`
-- Parties to the claim
-- Columns: id, claim_id, name, role, contact_info
-- Foreign Key: claim_id
-
-#### `claim_task`
-- Workflow tasks for claim
-- Columns: id, claim_id, task_type, assigned_to, due_date, status, created_date
-- Foreign Keys: claim_id, assigned_to
-
-#### `claim_task_audit_log`
-- Task change history
-- Columns: id, task_id, changed_by, changed_date, change_description
-- Foreign Key: task_id
-
-#### `claim_task_document`
-- Documents attached to tasks
-- Columns: id, task_id, file_path, uploaded_date
-- Foreign Key: task_id
-
-#### `claim_worksheet`
-- Claim reserve/payment worksheet
-- Columns: id, claim_id, worksheet_type, total_reserve, total_payment, created_date
-- Foreign Key: claim_id
-
-#### `worksheet_reserve`
-- Reserve line items
-- Columns: id, worksheet_id, reserve_type, amount, description
-- Foreign Key: worksheet_id
-
-#### `worksheet_payment`
-- Payment line items
-- Columns: id, worksheet_id, payee_id, amount, payment_type, status
-- Foreign Keys: worksheet_id, payee_id
-
-#### `claim_letter`
-- Generated claim letters
-- Columns: id, claim_id, letter_type, recipient, sent_date
-- Foreign Key: claim_id
-
-#### `claim_authority`
-- Claims authority configuration
-- Columns: id, name, description, authority_level, client_id
-- Foreign Key: client_id
-
-#### `claim_document`
-- Claim-related documents
-- Columns: id, claim_id, document_type, file_path, uploaded_date
-- Foreign Key: claim_id
-
-#### `cause_of_loss_group`, `cause_of_loss_description`
-- Reference data for loss causes
-- Lookup tables for claim classification
-
-#### Temporary Tables (FNOL Workflow)
-- `temp_claim_report` - Temporary FNOL data
-- `temp_claim_party` - Temporary party information
-- `temp_claim_witness` - Temporary witness data
-
----
-
-### G. Adjusters
-
-#### `temp_adjuster`
-- Adjuster staging table
-- Columns: id, name, email, license_number, status
-
-#### `temp_adjuster_license`
-- Adjuster license staging
-- Columns: id, adjuster_id, state, license_number, expiration_date
-
----
-
-### H. Administration
-
-#### `configuration`
-- System configuration master
-- Columns: id, name, description, value_type, client_id
-
-#### `configuration_value`
-- Configuration values
-- Columns: id, configuration_id, value, created_date
-- Foreign Key: configuration_id
-
-#### `letter_template`
-- Letter template master
-- Columns: id, name, template_type, description, client_id
-- Foreign Key: client_id
-
-#### `letter_template_document`
-- Template documents
-- Columns: id, template_id, template_file_path, plumsail_id
-- Foreign Key: template_id
-
-#### `letter_template_state`
-- Template workflow states
-- Columns: id, template_id, state_name, description
-
-#### `payee`
-- Payment recipients
-- Columns: id, payee_name, payee_type (individual/business), email, client_id
-- Foreign Key: client_id
-
-#### `bank_detail`
-- Bank account information
-- Columns: id, payee_id, bank_name, account_number, routing_number, account_type
-- Foreign Key: payee_id
-
-#### `note`
-- Notes/comments
-- Columns: id, note_text, created_by, created_date, related_entity_type, related_entity_id
-- Foreign Key: created_by
-
-#### `note_file`
-- Files attached to notes
-- Columns: id, note_id, file_path, uploaded_date
-- Foreign Key: note_id
-
-#### `task`
-- Task management
-- Columns: id, task_title, description, assigned_to, due_date, status, created_date
-- Foreign Key: assigned_to
-
-#### `audit`
-- Audit trail
-- Columns: id, entity_type, entity_id, action, changed_by, changed_date, old_value, new_value
-
-#### `bulk_upload_audit`
-- Bulk upload tracking
-- Columns: id, upload_file, record_count, status, uploaded_by, uploaded_date
-
----
-
-### I. Rating Engine (HB Rater Integration)
-
-#### `hb_rater_excess_flood_coverage`
-- Flood coverage ratings
-- Columns: id, location_code, coverage_type, rate_factor
-
-#### `hb_rater_hr_hexzone`
-- High-risk hexagon zones
-- Columns: id, hex_id, zone_code, risk_level
-
-#### `hb_rater_lr_hexzones`
-- Low-risk hexagon zones
-- Columns: id, hex_id, zone_code, risk_level
-
-#### `hb_rater_rating_wildfire`
-- Wildfire risk ratings
-- Columns: id, location_code, wildfire_risk_level, rate_adjustment
-
-#### `hb_rater_state_tax_sheet`
-- State tax reference data
-- Columns: id, state_code, tax_rate, effective_date
-
----
-
-## 5. Multi-Tenancy Implementation
-
-### Tenant Isolation Strategy
-
-Every table that contains tenant-specific data has a `client_id` column:
+### Synonyms
+`001_synonyms.sql` creates a synonym in `InsureEdge_App_DEV` for every legacy table and view, with the same name, e.g.
 
 ```sql
-ALTER TABLE policy ADD COLUMN client_id INTEGER NOT NULL;
-ALTER TABLE claim ADD COLUMN client_id INTEGER NOT NULL;
-ALTER TABLE user ADD COLUMN client_id INTEGER NOT NULL;
--- ... [Applied to 90+ tables]
+CREATE SYNONYM [dbo].[Client] FOR [InsureEdge_System_DEV].[dbo].[Client];
 ```
 
-### Global Query Filters (EF Core)
+One EF context can therefore read and write the real legacy tables as if they were local.
 
-In `InsureEdgeDbContext.OnModelCreating()`:
+### Companion (`_App`) tables
+Where an entity has properties the legacy table lacks, they go to a 1:1 companion table `<Table>_App` with the same
+`Id` (e.g. `Policy` → `Policy_App`, `Claim` → `Claim_App`). EF Core maps the entity to both tables with
+`SplitToTable`.
+
+**Rule:** the split uses an INNER JOIN, so a legacy row without its companion row is invisible to the app. Rows the
+app creates get one automatically. For rows created any other way (e.g. copied from the server), run
+`003_sync_companions.sql` (and `010_companion_client_ids.sql`, `012_client_rights.sql`).
+
+### App-only tables
+Entities with no legacy equivalent live in `InsureEdge_App_DEV` as ordinary tables, also with PascalCase names, e.g.
+`Submission`, `Insured`, `RiskLocation`, `RenewalNotice`, `ReportDefinition`, `TempClaimReport`, `ClaimLossExposure`.
+
+---
+
+## 3. Naming and Type Conventions
+
+**Legacy table (mirrored, not changed):**
+```sql
+-- InsureEdge_DEV.dbo.Policy (excerpt)
+[Id]             bigint IDENTITY PRIMARY KEY,
+[PolicyNumber]   nvarchar(50),
+[PolicyStatus]   nvarchar(50),
+[ClientId]       bigint,
+[EffectiveDate]  date,
+[CreatedOn]      datetime,
+[WrittingCompany] nvarchar(50)   -- legacy misspelling, kept
+```
+
+**Generated EF mapping (`LegacyModelMapping.g.cs`, excerpt):**
+```csharp
+// Policy: Legacy -> DEV.Policy  (name match)
+modelBuilder.Entity<Policy>(b =>
+{
+    b.ToTable("Policy");
+    b.Property("PolicyNumber").HasColumnName("PolicyNumber").HasColumnType("nvarchar(50)");
+    b.Property("WritingCompany").HasColumnName("WrittingCompany").HasColumnType("nvarchar(50)");
+    b.SplitToTable("Policy_App", t =>
+    {
+        t.Property("InsuredName").HasColumnName("InsuredName");
+        t.Property("Status").HasColumnName("Status");
+    });
+});
+```
+
+- Table and column names are PascalCase, as in OutSystems. There is no snake_case naming convention.
+- Keys and `ClientId` are `bigint`; flags are `bit` or legacy `Yes`/`No` text; dates are `date` or `datetime`.
+- JSON values are stored as `nvarchar(max)`.
+- Comparisons are case-insensitive because of the collation, so `LIKE` replaces PostgreSQL's `ILIKE`.
+- API responses use ASP.NET Core's default camelCase JSON; they do not depend on the column names.
+
+**OutSystems values.** Server rows keep OutSystems values (`ACTIVE`, `NONRENEWED`, `POLICIESINDIVIDUAL`,
+`CORPORATION`, ...); rows the new app writes use its own (`Active`, `DONOTRENEW`, `POLICY`, `Business`). The data is not
+rewritten. EF value converters (`LegacyConverters`) convert on read, and raw SQL filters use the code lists in
+`InsureEdge.Application/Services/LegacyValues.cs`.
+
+---
+
+## 4. EF Core Mapping
+
+### DbContext and generated mapping
+- One `InsureEdgeDbContext` (`Infrastructure/Data/InsureEdgeDbContext.cs`). Its hand-written configuration still
+  carries the original model; `LegacyModelMapping.Apply` runs last in `OnModelCreating` and overrides table, column
+  and type settings for SQL Server.
+- `Infrastructure/Data/LegacyModelMapping.g.cs` is generated by `database/tools/map-model.ps1` (with the `ModelDump`
+  tool) from the EF model and the legacy dacpacs. Do not edit it by hand.
+- After changing an entity or the DbContext, run `database/tools/regenerate.ps1`. It regenerates
+  `LegacyModelMapping.g.cs`, `mapping-report.md` and the generated `mssql-app` scripts, and fails if the model is
+  invalid. Overrides (which legacy table an entity uses, misspellings, converters) are at the top of `map-model.ps1`.
+
+### Converters
+`LegacyConverters.cs` converts where the legacy type differs from the entity type, for example numbers or dates
+stored as text (`DecimalAsString`, `StringAsDate`, `LongAsString`), `Yes`/`No` flags (`BoolAsYesNo`),
+`DateTimeOffset` stored as `datetime` (`DateTimeOffsetAsDateTime`), and upper-case status values
+(`GroupStatusAsUpperText`).
+
+### Interceptors
+Registered in `Program.cs`:
 
 ```csharp
-protected override void OnModelCreating(ModelBuilder modelBuilder)
-{
-    var clientId = _currentTenantService.ClientId;
-    
-    // Policy queries always filter by client
-    modelBuilder.Entity<Policy>()
-        .HasQueryFilter(p => p.ClientId == clientId);
-    
-    // Claim queries always filter by client
-    modelBuilder.Entity<Claim>()
-        .HasQueryFilter(c => c.ClientId == clientId);
-    
-    // User queries filter by client
-    modelBuilder.Entity<User>()
-        .HasQueryFilter(u => u.ClientId == clientId);
-    
-    // ... [Applied to 90+ entities]
-}
+builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
+    opts.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")
+            ?? builder.Configuration["DATABASE_URL"]
+            ?? throw new InvalidOperationException("No connection string configured."))
+        .AddInterceptors(new LegacyRequiredDefaultsInterceptor(), new LegacyLengthGuardInterceptor()));
 ```
+
+- `LegacyRequiredDefaultsInterceptor` fills legacy NOT NULL columns the code never sets (e.g. `User.UserCode`,
+  `CreatedBy`).
+- `LegacyLengthGuardInterceptor` guards writes against the legacy column lengths.
+
+### Replacements for PostgreSQL-specific features
+`Infrastructure/Data/SqlServerDb.cs`:
+
+| PostgreSQL (before) | SQL Server (now) |
+|---|---|
+| Advisory locks | `sp_getapplock` with a transaction-owned exclusive lock (`AcquireTransactionLockAsync`) |
+| `nextval(...)` | `NEXT VALUE FOR` sequences `WsNumberSeq`, `ProducerDraftIdSeq` (`NextSequenceValueAsync`) |
+| Unique violation `23505` | `SqlException` 2627 / 2601 (`IsUniqueViolation`) |
+| Undefined table | `SqlException` 208 (`IsMissingTable`) |
+| `ILIKE` | `LIKE` under the case-insensitive collation |
+
+---
+
+## 5. Table Categories
+
+Legacy tables are in `InsureEdge_DEV` (DEV) or `InsureEdge_System_DEV` (SYS); app tables are in
+`InsureEdge_App_DEV` (APP). Where the entity name differs from the table, both are given. Companion tables are not
+listed; see `mapping-report.md`.
+
+### A. Access Control & User Management
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `User` | `User` | SYS (+ `User_App`) | User accounts |
+| `Group` | `Group` | SYS (+ `Group_App`) | User groups |
+| `GroupUser` | `GroupUser` | SYS | Group membership |
+| `Module` | `Module` | SYS | Feature modules (Claims, Quotes & Policies, ...) |
+| `AppScreen` | `AppScreen` | SYS (+ `AppScreen_App`) | Screens within modules |
+| `ScreenPermissions` | `ScreenPermissions` | SYS (+ `ScreenPermissions_App`) | Group and Client Rights per screen |
+| `UserPasswordReset` | `UserPasswordReset` | SYS | Password reset codes |
+| `IntermediaryScreenPermission` | `IntermediaryScreenPermission` | APP | Intermediary access to screens |
+
+A Client Right is a `ScreenPermissions` row with no group and no intermediary or adjuster
+(`InsureEdgeDbContext.ClientScreenPermissions`).
+
+### B. Client Management
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `Client` | `Client` | SYS | Insurance client (tenant) master |
+| `Company` | `ClientCompany` | SYS | Company of a client |
+| `ClientOffice` | `ClientOffice` | SYS | Client office locations |
+| `Address`, `Contact` | `CompanyAddress`, `CompanyContact` | SYS | Company addresses and contacts |
+| `ClientAddress`, `ClientContact`, `ClientOfficeContact` | same | APP | Client addresses and contacts |
+| `CommonAddress` | `CommonAddress` | DEV | Shared address records |
+
+### C. Distribution & Intermediaries
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `Intermediary` | `Intermediary` | DEV | Agencies |
+| `Producer` | `Producer` | DEV | Producers (agents) |
+| `Account` | `Account` | DEV | Insured accounts |
+| `IntermediaryContact`, `IntermediaryCommission` | same | DEV | Contacts and commission rates |
+| `IntermediaryNonResidentState` | `IntermediaryNrState` | DEV | Non-resident licence states |
+| `IntermediaryProducerAddress` | `IntermediaryProducerAddress` | DEV | Addresses |
+| `IntermediaryAddress`, `ProducerAddress`, `ProducerNrState` | same | APP | App-side address and state tables |
+
+### D. Products
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `InsuranceProductCatalog`, `InsuranceSubProduct` | `InsuranceProduct`, `InsuranceSubProduct` | APP | Lines of business and sub-products |
+| `CompanyProduct` | `CompanyProductAccess` | SYS | Client-to-product access |
+| `CompanyProductJurisdiction`, `CompanyProductSubProduct` | same | APP | Product access detail |
+| `ProductDocument` | `ProductDocument` | DEV | Product documents (Plumsail templates) |
+
+### E. Quotes & Policies
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `Policy` | `Policy` | DEV (+ `Policy_App`) | Policy master (`PolicyNumber`, `PolicyStatus`, dates) |
+| `Policy_Extended` | `PolicyExtended` | DEV | Extended policy fields |
+| `PolicyAccounts` | `PolicyAccount` | DEV | Policy-to-account link |
+| `Insured` | `Insured` | APP | Primary insured |
+| `AdditionalInsured`, `AdditionalOrganisation` | same | DEV | Additional insureds |
+| `RiskLocation` | `RiskLocation` | APP | Risk locations |
+| `RiskAddress` | `RiskAddress` | DEV | Risk addresses |
+| `PolicyRiskInformation` | `PolicyRiskInformation` | DEV | Risk details |
+| `PolicyProduct`, `PolicyLimitCoverage`, `PolicyPremium` | same | DEV | Products, limits, premium |
+| `PolicyMortgage`, `PolicyCommission` | same | DEV | Mortgagees, commission |
+| `PolicyPaymentTransaction` (+ `_Extended`) | same | DEV | Payment history (Tranzpay columns in `PolicyPaymentTransaction_App`) |
+| `PolicyTransactions` | `PolicyTransaction` | DEV | Transaction history |
+| `PolicyTransactionType` | same | APP | Transaction type lookup (needs the `Bound` row) |
+| `PolicyDocument` | `PolicyDocument` | DEV | Policy documents |
+| `Submission` | `Submission` | APP | Quote submission workflow |
+| `RenewalNotice`, `QuoteDocument` | same | APP | Renewal notices, quote documents |
+| `PolicyNoticeUpload`, `PolicyEmailTemplate`, `StateDocument`, `DocumentPackagePart`, `StateCancellationDays` | same | APP | Go-Live documents, notices and emails |
+
+### F. Claims Management
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `Claim` | `Claim` | DEV (+ `Claim_App`) | Claim master |
+| `ClaimCoverage`, `ClaimCoverageLimit`, `ClaimImpactedCoverage` | same | DEV | Coverages and limits |
+| `Claimant` | `Claimant` | DEV | Parties to the claim |
+| `Task` | `ClaimTask` | DEV | Claim tasks |
+| `ClaimTaskAuditLog`, `ClaimTaskDocument` | same | APP | Task history and documents |
+| `Worksheet` | `ClaimWorksheet` | DEV | Reserve/payment worksheet |
+| `WorksheetReserve`, `WorksheetPayment` | same | DEV | Worksheet lines |
+| `ClaimLetter`, `ClaimDocument`, `ClaimAuthority` | same | DEV | Letters, documents, authority limits |
+| `CauseOfLossGroup`, `CauseOfLossDescription` | same | DEV | Loss cause reference data |
+| `CauseOfLoss`, `ConsequenceOfLoss` | same | APP | Claim lookups (seeded by `009`) |
+| `ClaimLossExposure` | (raw SQL) | APP | Loss exposures (`004_raw_sql_tables.sql`) |
+| `TempClaimReport`, `TempClaimParty`, `TempClaimWitness` | same | APP | FNOL staging |
+
+### G. Adjusters
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `TempAdjuster` | `TempAdjuster` | APP | Adjuster staging |
+| `AdjusterLicense` | `TempAdjusterLicense` | DEV | Adjuster licences |
+
+### H. Administration
+| Table | Entity | Where | Purpose |
+|---|---|---|---|
+| `Configuration`, `ConfigurationValue` | same | DEV | Configuration lists |
+| `Template`, `TemplateDocument`, `TemplateState` | `LetterTemplate`, `LetterTemplateDocument`, `LetterTemplateState` | DEV | Letter templates |
+| `Payee`, `BankDetail` | same | DEV | Payees and bank details |
+| `Note`, `NoteFile` | same | DEV | Notes and attachments |
+| `Audits` | `Audit` | DEV | Audit trail |
+| `BulkUploadAudit` | same | DEV | Bulk upload tracking |
+| `Report*`, `GeneratedReport`, `StoredReportFile` | same | APP | Report Management |
+
+### I. Rating Engine (HB Rater)
+| Table | Entity | Where |
+|---|---|---|
+| `HBRater_ExcessFloodCoverage` | `HbRaterExcessFloodCoverage` | DEV |
+| `HBRater_HRHexzone` | `HbRaterHrHexzone` | DEV |
+| `HBRater_LRHexzones` | `HbRaterLrHexzones` | DEV |
+| `HBRater_RatingWildfire` | `HbRaterRatingWildfire` | DEV |
+| `HBRater_StateTaxSheet` | `HbRaterStateTaxSheet` | DEV |
+
+The RPS raster lookup is not in these tables; it uses the separate PostGIS server (section 1).
+
+---
+
+## 6. Multi-Tenancy Implementation
+
+### Tenant Isolation Strategy
+Business rows carry a `ClientId` (`bigint`). For legacy tables that have no `ClientId` column, it is kept in the
+companion table; `010_companion_client_ids.sql` fills it from the parent policy, claim, intermediary or adjuster for
+rows copied from the server (otherwise they stay at 0 and are hidden).
 
 ### How It Works
+1. The HttpOnly auth cookie carries the user's claims.
+2. `ICurrentTenantService` exposes `ClientId` (and, for producer logins, `ProducerId` / `IntermediaryId`).
+3. Services, repositories and controllers filter every query by that `ClientId`:
 
-1. **Request Arrives:**
-   - HttpOnly cookie contains ClaimsPrincipal
-   - Middleware extracts claims
+```csharp
+var claim = await _db.Claims
+    .Where(c => c.Id == id && c.ClientId == _tenant.ClientId)
+    .FirstOrDefaultAsync(ct);
+```
 
-2. **Extract Tenant:**
-   - `ICurrentTenantService.ClientId` extracted from claim
-   - Stored in scoped service
+```sql
+-- SQL Server sees:
+SELECT ... FROM [Claim] AS [c] INNER JOIN [Claim_App] AS [c0] ON [c].[Id] = [c0].[Id]
+WHERE [c].[Id] = @id AND [c].[ClientId] = @clientId
+```
 
-3. **DbContext Filter Applied:**
-   - Every query automatically appended with `WHERE client_id = @clientId`
-   - Enforced at DbContext level, before SQL generation
-
-4. **SQL Example:**
-   ```sql
-   // Original query:
-   SELECT * FROM claim WHERE id = @id
-   
-   // With global filter:
-   SELECT * FROM claim WHERE id = @id AND client_id = @clientId
-   ```
-
-5. **Data Isolation Guaranteed:**
-   - Even if developer forgets to filter, database query enforces it
-   - SQL injection cannot bypass tenant filter
+The filter is written in each query; the code has no EF global query filter (`HasQueryFilter`), so new queries must
+include it.
 
 ---
 
-## 6. Data Integrity
+## 7. Data Integrity
 
-### Primary Keys
-- All tables have `id` (SERIAL) as primary key
-- Ensures uniqueness within table
-
-### Unique Constraints
-- `policy.policy_number` - Unique policy identifiers
-- `claim.claim_number` - Unique claim identifiers
-- `user.email` - Unique email per client
-- `producer.license_number` - Unique producer licenses
-
-### Foreign Keys
-- `policy_id` → `policy.id`
-- `claim_id` → `claim.id`
-- `user_id` → `user.id`
-- `client_id` → `client.id`
-- ... (200+ foreign key relationships)
-
-### Not Null Constraints
-- Critical fields: client_id, status, created_date, policy_number, claim_number
-- Ensures data completeness
-
-### Default Values
-```sql
-created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-is_active BOOLEAN DEFAULT true
-status VARCHAR DEFAULT 'active'
-```
+- **Primary keys:** `Id` (`bigint IDENTITY`) on legacy tables; companion tables share the parent's `Id`.
+- **Legacy constraints:** keys, foreign keys and NOT NULL columns are those of the OutSystems schema and are not
+  changed. NOT NULL columns the code does not set are filled by `LegacyRequiredDefaultsInterceptor`.
+- **App tables:** keys, foreign keys and indexes come from the EF model (generated `002_app_schema.sql`). Defaults,
+  CHECK constraints and seed rows that the model cannot express are added in each table's own numbered script,
+  guarded so either order gives the same result (see `015`–`017`).
+- **Unique violations** are detected as `SqlException` 2627 / 2601.
 
 ---
 
-## 7. Indexes
+## 8. Indexes
 
-### Primary Indexes (Performance)
-```sql
--- User lookups
-CREATE UNIQUE INDEX idx_user_email ON user(email, client_id);
-CREATE INDEX idx_user_client ON user(client_id);
-
--- Policy queries
-CREATE UNIQUE INDEX idx_policy_number ON policy(policy_number);
-CREATE INDEX idx_policy_client_status ON policy(client_id, status);
-CREATE INDEX idx_policy_effective_date ON policy(effective_date);
-
--- Claim queries
-CREATE UNIQUE INDEX idx_claim_number ON claim(claim_number);
-CREATE INDEX idx_claim_client_status ON claim(client_id, status);
-CREATE INDEX idx_claim_incident_date ON claim(incident_date);
-
--- Foreign key lookups
-CREATE INDEX idx_claim_policy_id ON claim(policy_id);
-CREATE INDEX idx_policy_product_id ON policy_product(policy_id);
-CREATE INDEX idx_worksheet_claim_id ON claim_worksheet(claim_id);
-```
-
-### Composite Indexes (Multi-column queries)
-- `idx_policy_client_status` - Query: `WHERE client_id = ? AND status = ?`
-- `idx_claim_client_status` - Query: `WHERE client_id = ? AND status = ?`
-- `idx_user_email` - Query: `WHERE email = ? AND client_id = ?`
+- Legacy tables keep the OutSystems indexes; they are not changed.
+- App-table indexes are defined in the EF model and created by `002_app_schema.sql`.
+- Index tuning for production on SQL Server has not been done yet.
 
 ---
 
-## 8. JSONB Support
+## 9. Schema Management (T-SQL Scripts)
 
-Some tables use JSONB for flexible, unstructured data:
+Not EF migrations. Nothing calls `Migrate()`. The schema is built by numbered, re-runnable scripts in
+`database/mssql-app`, all run against `InsureEdge_App_DEV`:
 
-```sql
-CREATE TABLE policy_extended (
-    id SERIAL PRIMARY KEY,
-    policy_id INTEGER NOT NULL,
-    custom_data JSONB,
-    FOREIGN KEY (policy_id) REFERENCES policy(id)
-);
-```
+| Script | Purpose |
+|---|---|
+| `001_synonyms.sql` | Synonyms for every legacy table and view (generated) |
+| `002_app_schema.sql` | App tables, companion tables and sequences (generated from the EF model) |
+| `003_sync_companions.sql` | Missing companion rows for legacy rows (generated) |
+| `004_raw_sql_tables.sql` | Tables used only by raw SQL (`ClaimLossExposure`) |
+| `005_report_catalog_seed.sql` | Report catalogue; embedded in the API (`Backend/src/InsureEdge.API/Database/`) and re-applied at startup |
+| `006_local_screens_and_admin.sql` | New-app screens, modules, Administrators/Producers groups, local admin |
+| `007_product_catalog_seed.sql` | Product catalogue |
+| `008_upgrade_worksheet.sql` | Moves `ClaimWorksheet` onto legacy `Worksheet` |
+| `009_dev_test_data.sql` | Shared development test data (exported by `database/tools/export-dev-data.ps1`) |
+| `010_companion_client_ids.sql` | `ClientId` on companion rows of copied legacy rows |
+| `011_server_data_logins.sql` | Local producer login on top of copied server data |
+| `012_client_rights.sql` | Client Rights (`ScreenPermissions_App`) |
+| `013_lob_sub_products_master.sql` | LOB / sub-product master with `DisplayOrder` |
+| `014_tranzpay_columns.sql` | Tranzpay columns in `PolicyPaymentTransaction_App` |
 
-**Example JSONB Content:**
-```json
-{
-  "underwriting_notes": "Client has excellent claims history",
-  "special_conditions": [
-    "Alarm system required",
-    "Annual inspection mandatory"
-  ],
-  "risk_profile": {
-    "hazard_level": "low",
-    "mitigation_measures": ["sprinkler system", "security gates"]
-  }
-}
-```
+Go-Live work packages each have their own number range, so parallel branches do not collide:
 
-**Querying JSONB:**
-```sql
--- Find policies with specific condition
-SELECT * FROM policy_extended 
-WHERE custom_data @> '{"hazard_level":"low"}';
+| Range | Work package |
+|---|---|
+| 015–019 | WP-0 Go-Live foundation (state documents, document package parts, policy email templates) |
+| 020–029 | WP-1 Documents |
+| 030–039 | WP-2 Cancellation |
+| 040–049 | WP-3 Do Not Renew |
+| 050–059 | WP-4 Pending Cancellation |
 
--- Query array elements
-SELECT * FROM policy_extended 
-WHERE custom_data->'special_conditions' @> '"Alarm system required"';
-```
+Every new script must also be added to `setup-local-sqlserver.ps1` and `copy-server-data.ps1`.
+
+**Archived:** the old PostgreSQL scripts (`docs/archive/postgresql/db`) and the Npgsql EF migrations
+(`docs/archive/postgresql/ef-migrations`) are kept for reference only. Never run them.
 
 ---
 
-## 9. Database Migrations
+## 10. Local Setup
 
-### Migration Strategy: Code-First (EF Core)
+Needs SQL Server 2022 (Docker via `database/mssql-mirror/docker-compose.yml`, or a native Express/Developer
+install) and SqlPackage (`dotnet tool install -g microsoft.sqlpackage`). Settings go in
+`database/mssql-mirror/.env.mssql` (git-ignored; copy from `.env.mssql.example`).
 
-**Initial Migration (20260702061903_InitialCreate):**
-- Creates all core tables
-- Sets up foreign keys
-- Defines indexes
+| Script (`database/mssql-mirror/`) | What it does |
+|---|---|
+| `setup-local-sqlserver.ps1` | Publishes the two legacy dacpacs, builds `InsureEdge_App_DEV`, loads reference and shared test data, runs `verify-mirror.ps1` |
+| `copy-server-data.ps1` | Replaces local rows with all rows from the legacy OutSystems DEV server (read-only), then rebuilds companions, logins and catalogues |
+| `verify-mirror.ps1` | Compares the mirrors with the legacy server; must report 0 differences |
 
-**Subsequent Migrations:**
-```
-20260703000000_AddClaimAuthority.cs
-20260703000001_SeedReferenceData.cs
-20260703000002_ExtendClaimAuthority.cs
-20260706000000_AddPayeeAndBankDetail.cs
-20260707000000_AddLetterTemplate.cs
-20260709000000_AddCommonAddress.cs
-20260715000000_ResetUserSequence.cs
-20260715000001_CreateProducersGroup.cs
-... [15+ total]
-```
-
-### Migration Execution
-
-```bash
-# Create migration
-dotnet ef migrations add "MigrationName" \
-  --project Backend/src/InsureEdge.Infrastructure \
-  --startup-project Backend/src/InsureEdge.API
-
-# Apply migration to database
-dotnet ef database update \
-  --project Backend/src/InsureEdge.Infrastructure \
-  --startup-project Backend/src/InsureEdge.API
-
-# Rollback (remove last migration)
-dotnet ef migrations remove
-```
-
----
-
-## 10. Database Initialization
-
-### Seed Data (SQL Scripts)
-
-**003_dev_seed.sql - Development Data:**
-```sql
-INSERT INTO client (id, name, code, status) VALUES
-    (1, 'Default Insurance Co', 'DEFAULT', 'active');
-
-INSERT INTO "user" (email, first_name, last_name, password_hash, client_id, is_active) VALUES
-    ('admin@insureedge.com', 'Admin', 'User', '$2a$11$...', 1, true),
-    ('producer@insureedge.com', 'John', 'Producer', '$2a$11$...', 1, true);
-
-INSERT INTO "group" (name, description, status, client_id) VALUES
-    ('Administrators', 'Full system access', 'active', 1),
-    ('Producers', 'Producer self-service', 'active', 1);
-```
-
-**002_seed_modules_screens.sql - Module Setup:**
-```sql
-INSERT INTO module (id, name, description) VALUES
-    (1, 'Claims', 'Claims management'),
-    (2, 'Quotes & Policies', 'Underwriting'),
-    (3, 'Distribution', 'Producer management');
-
-INSERT INTO app_screen (module_id, name, description, route) VALUES
-    (1, 'Claims Dashboard', 'View claims analytics', '/claims'),
-    (1, 'Claim Workflow', 'Manage claim', '/claims/workflow/:id');
-```
+The legacy server is only ever read. Shared test logins and data are described in the mirror README.
 
 ---
 
 ## 11. Connection Management
 
 ### Connection String
+`DATABASE_URL` in `Backend/.env` (or `ConnectionStrings__DefaultConnection`), in ADO.NET SQL Server format:
 
-**Development (PostgreSQL local):**
 ```
-DefaultConnection=postgresql://postgres:password@localhost:5432/insureedge
-```
-
-**Production (Environment Variable):**
-```
-DATABASE_URL=postgresql://user:password@prod-postgres.example.com:5432/insureedge_prod
+DATABASE_URL=Server=.\SQLEXPRESS;Database=InsureEdge_App_DEV;User ID=<login>;Password=<password>;TrustServerCertificate=True
 ```
 
-### Connection Pooling
-
-**Npgsql Configuration (Program.cs):**
-```csharp
-builder.Services.AddDbContext<InsureEdgeDbContext>(opts =>
-    opts.UseNpgsql(
-        connectionString,
-        dbOpts => dbOpts.CommandTimeout(30)
-    )
-    .UseSnakeCaseNamingConvention()
-);
-
-// Npgsql connection pooling (automatic)
-// Default: 25 connections per connection string
-```
+For Docker use `Server=localhost,14330`. The Rater's PostGIS server has its own optional setting,
+`ConnectionStrings__RpsRaster`.
 
 ### Connection Handling
-
-```csharp
-// Scoped DbContext (1 per request)
-var policy = await _db.Policies.FirstOrDefaultAsync(p => p.Id == id);
-
-// Connection automatically returned to pool when DbContext disposed
-using (var context = new InsureEdgeDbContext(options))
-{
-    // Connection acquired from pool
-    var user = await context.Users.FirstOrDefaultAsync();
-    // Connection released back to pool
-}
-```
+- Scoped `InsureEdgeDbContext` (one per request).
+- Connection pooling is the default `Microsoft.Data.SqlClient` pooling; no custom pool settings are configured.
 
 ---
 
 ## 12. Backup & Disaster Recovery
 
-### Backup Strategy
-
-**Daily Automated Backups:**
-```
-Time: 02:00 UTC (off-peak)
-Frequency: Daily full backups
-Retention: 30 days
-Location: Cloud storage (AWS S3, Azure Blob)
-```
-
-### Point-in-Time Recovery (PITR)
-
-**PostgreSQL WAL (Write-Ahead Logging):**
-```
-Archive command: pg_basebackup runs continuously
-Recovery: Restore base backup + WAL replay to any point
-Example: Restore to 2026-07-31 14:30:00 UTC
-```
-
-**Recovery Process:**
-```bash
-# Stop PostgreSQL
-sudo systemctl stop postgresql
-
-# Restore from backup
-pg_basebackup -D /var/lib/postgresql/14/main -Ft -z
-
-# Restore to specific point-in-time
-recovery_target_timeline = 'latest'
-recovery_target_time = '2026-07-31 14:30:00 UTC'
-```
+Not yet decided. Backup, high availability and scaling for the SQL Server app database have not been chosen by the
+team. The legacy OutSystems database server remains the system of record that is mirrored.
 
 ---
 
@@ -857,98 +414,60 @@ recovery_target_time = '2026-07-31 14:30:00 UTC'
 
 ### Query Optimization
 
-**N+1 Query Problem Prevention:**
+**N+1 query prevention:**
 ```csharp
-// Bad: N+1 queries (1 + N)
-var policies = _db.Policies.ToList(); // 1 query
+// Bad: one query per policy
+var policies = _db.Policies.ToList();
 foreach (var policy in policies)
 {
-    var products = policy.PolicyProducts.ToList(); // N queries
+    var products = policy.PolicyProducts.ToList();
 }
 
-// Good: Eager loading (1 query with join)
+// Good: eager loading (one query with JOIN)
 var policies = _db.Policies
     .Include(p => p.PolicyProducts)
-    .ToList(); // 1 query with JOIN
+    .ToList();
 ```
 
-### Large Result Sets
-
-**Pagination:**
+**Pagination and projection:**
 ```csharp
-var pageSize = 50;
-var pageNumber = 1;
-
 var claims = await _db.Claims
     .Where(c => c.ClientId == clientId)
-    .OrderByDescending(c => c.CreatedDate)
+    .OrderByDescending(c => c.CreatedOn)
     .Skip((pageNumber - 1) * pageSize)
     .Take(pageSize)
+    .Select(c => new ClaimListDto { ClaimId = c.Id, ClaimNumber = c.ClaimNumber })
     .ToListAsync();
 ```
 
-**Projection (Only needed columns):**
-```csharp
-// Good: Project only needed columns
-var claims = await _db.Claims
-    .Where(c => c.ClientId == clientId)
-    .Select(c => new ClaimListDto
-    {
-        ClaimId = c.Id,
-        ClaimNumber = c.ClaimNumber,
-        Status = c.Status
-    })
-    .ToListAsync();
-
-// Avoids loading entire entity + unused columns
-```
+Every query on a split entity joins its companion table; project only the columns needed.
 
 ---
 
 ## 14. Monitoring & Maintenance
 
-### Database Health Checks
+Monitoring and maintenance jobs for the SQL Server app database are not yet decided. For local checks:
 
 ```sql
--- Check database size
-SELECT pg_size_pretty(pg_database_size('insureedge'));
+-- Table sizes
+EXEC sp_spaceused N'dbo.Policy_App';
 
--- Check table sizes
-SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename))
-FROM pg_tables
-ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
-
--- Check index usage
-SELECT schemaname, tablename, indexname, idx_scan, idx_tup_read, idx_tup_fetch
-FROM pg_stat_user_indexes
-ORDER BY idx_scan DESC;
-
--- Check for missing indexes
-SELECT * FROM pg_stat_user_tables WHERE seq_scan > idx_scan;
+-- Index usage in the app database
+SELECT OBJECT_NAME(s.object_id) AS TableName, i.name AS IndexName, s.user_seeks, s.user_scans, s.user_updates
+FROM sys.dm_db_index_usage_stats AS s
+JOIN sys.indexes AS i ON i.object_id = s.object_id AND i.index_id = s.index_id
+WHERE s.database_id = DB_ID();
 ```
-
-### Maintenance Tasks
-
-**Weekly:**
-- VACUUM ANALYZE (cleanup and statistics)
-- Reindex (rebuild fragmented indexes)
-
-**Monthly:**
-- Full backup verification
-- Slow query log analysis
-- Connection pool monitoring
 
 ---
 
-## Conclusion
+## Summary
 
-InsureEdge's database architecture provides:
-
-✅ **Multi-Tenancy:** Client-based isolation with global query filters  
-✅ **Data Integrity:** ACID compliance, foreign keys, constraints  
-✅ **Performance:** Optimized indexes, connection pooling, query optimization  
-✅ **Security:** Tenant isolation, SQL injection prevention  
-✅ **Scalability:** Horizontal read scaling via replicas  
-✅ **Reliability:** Automated backups, point-in-time recovery  
-✅ **Maintainability:** Code-First migrations, clear schema design  
-
+- SQL Server 2022, three databases: two exact legacy mirrors and the app database the API uses.
+- Synonyms expose the legacy tables in the app database; companion `_App` tables hold the new app's extra columns.
+- `LegacyModelMapping.g.cs` (generated) maps the EF model onto the legacy PascalCase schema; converters and
+  interceptors handle legacy types and NOT NULL columns.
+- Schema is managed by numbered T-SQL scripts, not EF migrations.
+- Tenant isolation by `ClientId` in every query.
+- The Rater's RPS raster lookup stays on its own PostGIS server.
+- Backup, HA and scaling: not yet decided.

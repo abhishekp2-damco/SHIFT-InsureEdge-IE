@@ -1,6 +1,6 @@
 # Go-Live CRs (SOTP-219 … 381) — Open Issues
 
-> **Status as of 11-Dec-2026.** Covers the Go-Live work packages built on `feature/sqlserver-migration`.
+> **Status as of 12-Dec-2026.** Covers the Go-Live work packages built on `feature/sqlserver-migration`.
 > No story is complete. Each needs the inputs in section 2, then QA.
 > Companions: `QUOTES_POLICIES_OPEN_ISSUES.md`, `POLICY_SUMMARY_OPEN_ISSUES.md`.
 
@@ -10,7 +10,7 @@
 | WP-1 Documents | SOTP-219, 228, 236, 244, 251, 259, 267, 280 (+ IN-2362) | `feature/golive-wp1-documents` | Merged |
 | WP-2 Cancellation | SOTP-274, 286, 292, 300 (+ IN-2504) | `feature/golive-wp2-cancellation` | Merged |
 | WP-3 Do Not Renew | SOTP-308, 316, 322, 330, 338 | `feature/golive-wp3-do-not-renew` | Merged |
-| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | `feature/golive-wp4-pending-cancellation` | Built, pushed (not merged) |
+| WP-4 Pending Cancellation | SOTP-345, 352, 360, 367, 374, 381 | `feature/golive-wp4-pending-cancellation` | Merged (12-Dec) |
 
 In Jira, the active stories are in **Dev Ready**. The SOTP workflow has no "In Progress" status.
 
@@ -123,7 +123,14 @@ VALUES (1, N'CancelNonrenewNotice', N'AL', N'AlabamaNoticeOfCancellationOrNonren
    - `CORS_ORIGINS` — if the frontend runs on another origin.
 3. Load the data rows from section 1 as the inputs in section 2 arrive.
 
-## 5. Pre-existing issues seen along the way (not fixed)
+## 5. Pre-existing issues seen along the way
 
-- `AdminController` is `[AllowAnonymous]`, so its "temporary" endpoints are open to anyone. The new `POST /api/admin/jobs/{name}/run` is admin-only.
+- ~~`AdminController` is `[AllowAnonymous]`~~ — fixed on `fix/sqlserver-migration-cleanup`: it now needs Edit rights on User Groups (like `JobsController`) and only finds policies on the caller's client.
 - One policy number has many policy rows. The Client Documents list (`/submissions/{id}/documents`) is keyed by the row's quote number, so a document saved on one row does not show on another row of the same policy.
+
+## 6. Found in the SQL Server clean-up (12-Dec-2026, `fix/sqlserver-migration-cleanup`)
+
+- **First run on a real SQL Server:** the local setup, login, 60+ GET endpoints and the billing search work on SQL Server 2022. The write flows (bind, endorse, cancel, renew, payments) and `copy-server-data.ps1` with server data were not run. See `database/mssql-mirror/README.md`.
+- **Canada is not in the SQL Server data.** The PostgreSQL script `048_canada_reference` added Canada and its provinces (UM-12). On SQL Server, `Country`/`State` are legacy OutSystems tables copied from the server. Check whether the server has Canada before adding rows.
+- **`PolicyTransactionType` (incl. `Bound`) and the other app lookup tables are only seeded by the local dev data (`009`).** A QA/production app database needs them loaded, or Bind fails.
+- **Group import has no API endpoint.** The Import button on User Groups posts to `/api/groups/import`, which does not exist. It used to close as if it worked; it now shows the error.

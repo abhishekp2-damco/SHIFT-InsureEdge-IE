@@ -2,6 +2,7 @@
 
 **Status:** ✅ IMPLEMENTED  
 **Date:** 2026-07-13  
+**Updated:** 12-Dec-2026 for the SQL Server migration (T-SQL examples, table/column names)  
 **Architecture:** .NET Core Hosted Background Service (equivalent to OutSystems BPT Timer)
 
 ---
@@ -35,8 +36,8 @@ The **AutoRenewalTimerJob** is an automated background process that runs on a sc
 │  ├─ Query: Policies that are:                                  │
 │  │   • Status = Active                                         │
 │  │   • Expiry Date exists                                      │
-│  │   • Expiry between TODAY and TODAY + 60 days               │
-│  │   • No existing renewal quote                               │
+│  │   • Expiry between TODAY - 30 and TODAY + 60 days          │
+│  │   • Premium has a paid transaction                         │
 │  └─ Result: List of eligible policies                          │
 │                                                                  │
 │  Step 2: For Each Policy - ValidatePreviousPolicy              │
@@ -177,34 +178,54 @@ Next Day 02:00 UTC ⏰ TIMER FIRES AGAIN!
 
 The timer finds eligible policies using these criteria:
 
+T-SQL equivalent of the EF Core query in `GetRenewalQuotesAsync()` (SQL Server app database `InsureEdge_App_DEV`;
+legacy tables are reached through synonyms, and EF inner-joins each `<Table>_App` companion table):
+
 ```sql
-SELECT 
-  p.id,
-  p.policy_number,
-  p.status,
-  p.expiry_date,
-  p.intermediary_id,
-  p.producer_name
-FROM policy p
-WHERE p.client_id = @current_client_id
-  AND p.status = 'Active'
-  AND p.expiry_date IS NOT NULL
-  AND p.expiry_date >= TODAY()
-  AND p.expiry_date <= TODAY() + INTERVAL '60 days'
-  AND NOT EXISTS (
-    -- Exclude if renewal already created
-    SELECT 1 FROM policy pr
-    WHERE pr.policy_type = 'RENEWAL'
-      AND pr.policy_extended_prior_policy_id = p.id
+DECLARE @ClientId bigint = 1;                          -- tenant of the run
+DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);
+
+SELECT
+  p.[Id],
+  p.[PolicyNumber],
+  pa.[Status],
+  p.[ExpiryDate],
+  p.[IntermediaryId],
+  p.[ProducerId]
+FROM [Policy] p
+INNER JOIN [Policy_App] pa ON pa.[Id] = p.[Id]          -- companion row holds the app's Status
+WHERE p.[ClientId] = @ClientId
+  AND pa.[Status] = 'Active'                            -- CI collation: also matches 'ACTIVE'
+  AND p.[ExpiryDate] IS NOT NULL
+  AND p.[ExpiryDate] >= DATEADD(day, -30, @Today)       -- 30-day grace period after expiry
+  AND p.[ExpiryDate] <= DATEADD(day, 60, @Today)        -- 60-day renewal window
+  AND EXISTS (                                          -- premium exists and has a paid transaction
+    SELECT 1
+    FROM [PolicyPremium] pp
+    INNER JOIN [PolicyPaymentTransaction] ppt ON ppt.[PolicyPremiumId] = pp.[Id]
+    WHERE pp.[PolicyId] = p.[Id]
+      AND ppt.[IsPaid] = 1
   );
 ```
 
+The duplicate check runs per policy in `ValidatePreviousPolicyAsync()`:
+
+```sql
+SELECT TOP (1) r.[PolicyNumber]
+FROM [Policy] r
+INNER JOIN [Policy_Extended] pe ON pe.[PolicyId] = r.[Id]
+WHERE r.[ClientId] = @ClientId
+  AND r.[PolicyType] IN ('RENEWAL', 'RENEWALINDIVIDUAL', 'RENEWALBUSINESS')  -- LegacyValues.RenewalCodes
+  AND pe.[PriorPolicyId] = @PolicyId;
+```
+
 **Criteria Explained:**
-- `status = 'Active'` — Only active policies (not expired/cancelled)
-- `expiry_date IS NOT NULL` — Must have an expiry date
-- `expiry_date >= TODAY()` — Not already expired (or within grace period)
-- `expiry_date <= TODAY() + 60 days` — Expiring within next 60 days (configurable window)
-- `NOT EXISTS renewal` — Don't create if renewal already exists
+- `Policy_App.Status = 'Active'` — Only active policies (not expired/cancelled)
+- `ExpiryDate IS NOT NULL` — Must have an expiry date
+- `ExpiryDate >= DATEADD(day, -30, @Today)` — Expired at most 30 days ago (grace period)
+- `ExpiryDate <= DATEADD(day, 60, @Today)` — Expiring within next 60 days (configurable window)
+- Paid premium — `PolicyPremium` row with at least one `PolicyPaymentTransaction.IsPaid = 1`
+- No existing renewal — checked in validation, not in this query
 
 ---
 
@@ -247,7 +268,7 @@ New Policy Created:
 ├─ status:        Draft (not yet active)
 ├─ policy_number: {ClientId}-{IntermedId}-{Suffix}-R{increment}
 ├─ stage:         Quote Received
-└─ linked_to:     Prior policy via prior_policy_id
+└─ linked_to:     Prior policy via Policy_Extended.PriorPolicyId
 ```
 
 ### 2. Copy Products & Coverages
@@ -295,8 +316,8 @@ var renewalWindow = 60; // Days before expiry to start renewal
 
 All queries automatically scoped to current client:
 ```csharp
-var clientId = _tenantService.GetClientId();
-// All queries filtered by: WHERE client_id = clientId
+var clientId = _tenantService.ClientId;
+// All queries filtered by: WHERE [ClientId] = @ClientId
 ```
 
 ---
@@ -479,7 +500,7 @@ Sending renewal notification to broker for HB-2024-00001
 
 ### Duplicate Renewals?
 1. Check: Not creating multiple times same day
-2. Check: Database constraint on prior_policy_id
+2. Check: `Policy_Extended.PriorPolicyId` of the existing renewals
 3. Solution: Implement duplicate detection in timer
 
 ### Performance Issues?

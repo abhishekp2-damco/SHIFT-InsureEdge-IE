@@ -2,6 +2,8 @@
 
 **Comprehensive Security Implementation and Best Practices**
 
+_Updated 12-Dec-2026 for the SQL Server migration._
+
 ---
 
 ## 1. Authentication Architecture
@@ -544,7 +546,7 @@ CREATE TABLE audit (
 
 ### Development Environment
 ```
-Database: Unencrypted local PostgreSQL
+Database: Local SQL Server 2022 (Docker or SQLEXPRESS), TrustServerCertificate=True
 API: HTTP (unencrypted)
 Cookies: Secure=false (HTTP)
 Logging: Verbose (detailed error messages)
@@ -553,7 +555,7 @@ CORS: Permissive (localhost)
 
 ### Production Environment
 ```
-Database: Encrypted PostgreSQL over SSL/TLS
+Database: SQL Server with encrypted connections (Encrypt=True, trusted certificate); hosting not yet decided
 API: HTTPS (TLS 1.2+)
 Cookies: Secure=true (HTTPS only)
 Logging: Minimal (no sensitive data)
@@ -671,7 +673,7 @@ builder.Services.AddCors(opts =>
 
 1. Set environment variables (never hardcode secrets):
    ```bash
-   export DATABASE_URL=postgresql://user:pass@host/db
+   export DATABASE_URL="Server=<host>;Database=<app database>;User ID=<login>;Password=<secret>;Encrypt=True"
    export PLUMSAIL_PROCESS_ID=xxx
    export SMTP_PASSWORD=xxx
    ```
