@@ -1,11 +1,9 @@
-# Seeds reference data only (no client, policy, claim or personal data):
-#   1. Legacy lookup/config tables copied from the legacy DEV server (read-only) into the local mirrors.
-#   2. App-only lookup tables in InsureEdge_App_DEV copied from the current local PostgreSQL database.
+# Seeds reference data only (no client, policy, claim or personal data): legacy lookup/config tables copied
+# from the legacy DEV server (read-only) into the local mirrors.
+# The app-only lookup tables (CauseOfLoss, ConsequenceOfLoss, CoverageType, ImpactedAsset, ClaimInitiationChannel,
+# PolicyTransactionType, PolicyConfigurationRequestedBy) come from mssql-app/009_dev_test_data.sql, so no local
+# PostgreSQL database is needed.
 # Safe to re-run: tables that already have rows are skipped.
-param(
-    [string]$PgHost = 'localhost', [string]$PgDatabase = 'insuredge', [string]$PgUser = 'postgres',
-    [string]$Psql = 'C:\Program Files\PostgreSQL\18\bin\psql.exe'
-)
 . "$PSScriptRoot\db-common.ps1"
 
 # Parents before children. Tables whose foreign keys point at data we do not copy are reported and skipped.
@@ -37,38 +35,5 @@ foreach ($db in $legacyReference.Keys) {
         }
         catch { Write-Warning "  $db.$t skipped: $($_.Exception.Message)" }
         finally { $srcCn.Close() }
-    }
-}
-
-# App lookup tables: PostgreSQL table -> InsureEdge_App_DEV table. Columns are matched by name ignoring "_" and case.
-$appLookups = [ordered]@{
-    cause_of_loss = 'CauseOfLoss'; consequence_of_loss = 'ConsequenceOfLoss'; coverage_type = 'CoverageType'
-    impacted_asset = 'ImpactedAsset'; claim_initiation_channel = 'ClaimInitiationChannel'
-    policy_transaction_type = 'PolicyTransactionType'; policy_configurations_requested_by = 'PolicyConfigurationRequestedBy'
-}
-Write-Host '== App lookup tables (local PostgreSQL -> InsureEdge_App_DEV)'
-if (-not $env:PGPASSWORD) { Write-Warning '  PGPASSWORD not set; skipping PostgreSQL lookups.' }
-else {
-    $app = Get-LocalConnectionString 'InsureEdge_App_DEV'
-    foreach ($pg in $appLookups.Keys) {
-        $t = $appLookups[$pg]
-        if ((Invoke-Sql $app "SELECT COUNT(*) FROM [dbo].[$t]" -Scalar) -gt 0) { Write-Host "  $t already seeded, skipped"; continue }
-        $csv = & $Psql -h $PgHost -U $PgUser -d $PgDatabase -c "\copy (SELECT * FROM $pg) TO STDOUT WITH CSV HEADER" 2>&1
-        if ($LASTEXITCODE -ne 0) { Write-Warning "  $pg could not be read: $csv"; continue }
-        $rows = @($csv | ConvertFrom-Csv)
-        if (-not $rows) { Write-Host "  $pg is empty"; continue }
-        $targetCols = (Invoke-Sql $app "SELECT name, is_identity FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.[$t]')").Rows
-        $map = @{}; foreach ($c in $targetCols) { $map[($c.name -replace '_', '').ToLower()] = $c }
-        $pairs = foreach ($p in $rows[0].PSObject.Properties.Name) { $tc = $map[($p -replace '_', '').ToLower()]; if ($tc) { [pscustomobject]@{ Src = $p; Dst = $tc.name; Identity = $tc.is_identity } } }
-        $hasIdentity = @($pairs | Where-Object Identity).Count -gt 0
-        $sb = New-Object Text.StringBuilder
-        if ($hasIdentity) { [void]$sb.AppendLine("SET IDENTITY_INSERT [dbo].[$t] ON;") }
-        foreach ($r in $rows) {
-            $vals = foreach ($p in $pairs) { $v = $r.($p.Src); if ($v -eq '') { 'NULL' } elseif ($v -in 't', 'f') { if ($v -eq 't') { '1' } else { '0' } } else { "N'" + $v.Replace("'", "''") + "'" } }
-            [void]$sb.AppendLine("INSERT INTO [dbo].[$t] ($(($pairs | ForEach-Object { "[$($_.Dst)]" }) -join ', ')) VALUES ($($vals -join ', '));")
-        }
-        if ($hasIdentity) { [void]$sb.AppendLine("SET IDENTITY_INSERT [dbo].[$t] OFF;") }
-        [void](Invoke-Sql $app $sb.ToString())
-        Write-Host "  ${t}: $($rows.Count) rows from $pg"
     }
 }

@@ -17,8 +17,9 @@
     <ProjectReference Include="..\InsureEdge.Domain\InsureEdge.Domain.csproj" />
     <ProjectReference Include="..\InsureEdge.Application\InsureEdge.Application.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.0" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.0" />
-    <PackageReference Include="EFCore.NamingConventions" Version="8.0.3" />
+    <!-- PostgreSQL driver for the Rater's PostGIS RPS raster lookup only (Rating/RaterFunctions.cs,
+         ConnectionStrings__RpsRaster). The app database itself is SQL Server. -->
+    <PackageReference Include="Npgsql" Version="8.0.3" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="MailKit" Version="4.17.0" />
     <PackageReference Include="MimeKit" Version="4.17.0" />

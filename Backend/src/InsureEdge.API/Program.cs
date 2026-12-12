@@ -1,5 +1,5 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
-// ADR-002: Cookie auth (HttpOnly, SameSite=Strict). ADR-005: UseSnakeCaseNamingConvention.
+// ADR-002: Cookie auth (HttpOnly, SameSite=Strict). Database: SQL Server (see database/mssql-mirror/README.md).
 // ADR-007: MailKit SMTP from env vars. ADR-009: PermissionContext via /api/auth/me/permissions.
 // ADR-010: ICurrentTenantService scoped per request.
 using InsureEdge.Application.Interfaces;
@@ -119,7 +119,7 @@ builder.Services.AddDailyJob<PendingCancellationJob>(PendingCancellationJob.JobN
 builder.Services.AddDailyJob<PendingCancellationReinstateJob>(PendingCancellationReinstateJob.JobName); // Go-Live WP-4, SOTP-367
 
 // DisburseCloud: monthly intermediary commission payout (ported from OutSystems
-// IntermediaryCommissionDisburseCloud). See Backend/db/042_intermediary_disbursement.sql.
+// IntermediaryCommissionDisburseCloud). See docs/archive/postgresql/db/042_intermediary_disbursement.sql (PostgreSQL reference).
 builder.Services.AddHttpClient("disbursecloud", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<InsureEdge.Application.Interfaces.IDisburseCloudClient, InsureEdge.Infrastructure.Services.DisburseCloudClient>();
 builder.Services.AddScoped<InsureEdge.Infrastructure.BackgroundJobs.IntermediaryCommissionDisburseTimerJob>();

@@ -1,5 +1,5 @@
 -- InsureEdge_App_DEV: Tranzpay hosted-payment reconciliation columns on SQL Server
--- (PostgreSQL version: Backend/db/059_tranzpay_integration.sql, branch SHIFT).
+-- (PostgreSQL version: docs/archive/postgresql/db/059_tranzpay_integration.sql, branch SHIFT).
 -- PolicyPaymentTransaction is a legacy table (DEV) and is not changed; the new columns go in its
 -- PolicyPaymentTransaction_App companion (EF SplitToTable).
 -- Not ported:

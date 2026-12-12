@@ -1,4 +1,4 @@
--- InsureEdge_App_DEV: SOTP-146 Client Rights on SQL Server (PostgreSQL version: Backend/db/057_client_screen_permissions.sql).
+-- InsureEdge_App_DEV: SOTP-146 Client Rights on SQL Server (PostgreSQL version: docs/archive/postgresql/db/057_client_screen_permissions.sql).
 -- Client Rights are rows in the legacy SYS.ScreenPermissions table with no group. That table already allows a null
 -- GroupId, so its structure is not changed. OutSystems also stores intermediary/adjuster rights there with no group,
 -- so the app reads a Client Right as GroupId NULL AND IntermediaryId NULL/0 AND AdjusterId NULL/0

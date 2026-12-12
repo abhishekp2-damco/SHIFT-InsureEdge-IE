@@ -1,5 +1,5 @@
 -- InsureEdge_App_DEV: SOTP-177 Client Company Products - LOB & Products Access, on SQL Server
--- (PostgreSQL version: Backend/db/059_lob_sub_products_master.sql).
+-- (PostgreSQL version: docs/archive/postgresql/db/059_lob_sub_products_master.sql).
 -- Aligns the Line of Business / Sub-Product master with the story's mapping table and adds DisplayOrder so
 -- sub-products list in the story's order. LOBs with no sub-products (Personal/Commercial Inland Marine and
 -- Umbrella, Commercial Business Owners) end up with none.

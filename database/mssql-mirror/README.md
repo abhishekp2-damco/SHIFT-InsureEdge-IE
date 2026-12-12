@@ -149,5 +149,5 @@ All code builds and the 274 unit tests pass; **nothing has been run against a SQ
   `IntermediaryAddress`, `ProducerAddress` (legacy `IntermediaryProducerAddress`), `ClientOfficeContact` (legacy `Contact`),
   `IntermediaryScreenPermission` (legacy `ScreenPermissions`).
 - `ClaimAuthority.DateOfAuthorityAssignment` is read as UTC text converted to UTC+05:30 (`LegacyConverters.LegacyTimeZone`) — confirm.
-- Claim lookups (`CauseOfLoss`, `ConsequenceOfLoss`) are app tables seeded from PostgreSQL; the legacy system keeps them in
+- Claim lookups (`CauseOfLoss`, `ConsequenceOfLoss`) are app tables seeded by `009_dev_test_data.sql`; the legacy system keeps them in
   `Configuration`/`ConfigurationValue` (`CAUSEOFLOSS`, `CONSEQUENCEOFLOSS`).

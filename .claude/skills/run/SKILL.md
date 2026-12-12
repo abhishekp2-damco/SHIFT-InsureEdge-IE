@@ -18,9 +18,11 @@ be built.
   Settings come from `database/mssql-mirror/.env.mssql` (git-ignored; copy
   `.env.mssql.example`).
 - Schema is NOT managed by EF Core migrations. Changes are numbered T-SQL
-  scripts in `database/mssql-app/*.sql`. `Backend/db/*.sql` and
-  `Backend/src/InsureEdge.Infrastructure/Migrations` are old PostgreSQL files
-  kept only as a reference while team branches are merged; never run them.
+  scripts in `database/mssql-app/*.sql`. The old PostgreSQL scripts and EF
+  migrations are archived in `docs/archive/postgresql/` as a reference only;
+  never run them.
+- The Rater's PostGIS RPS raster lookup still uses its own PostgreSQL server
+  (`ConnectionStrings__RpsRaster`, optional). Do not point it at SQL Server.
 - `Backend/.env` must set
   `DATABASE_URL=Server=.\SQLEXPRESS;Database=InsureEdge_App_DEV;...;TrustServerCertificate=True`
   (see `Backend/.env.example`). It is loaded by

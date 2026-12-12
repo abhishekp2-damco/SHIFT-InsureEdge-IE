@@ -1,5 +1,7 @@
 // AI_GENERATED | HUMAN_VALIDATION_REQUIRED
-// ADR-005: UseSnakeCaseNamingConvention â€” all column/table names are snake_case in PostgreSQL
+// The snake_case names and PostgreSQL column types (e.g. jsonb) below are the original model. They are kept
+// because database/tools/ModelDump reads them to regenerate LegacyModelMapping.g.cs; at runtime that
+// generated SQL Server mapping is applied last and overrides them (see the end of OnModelCreating).
 // ADR-010: Global Query Filters enforce tenant isolation on every query
 using InsureEdge.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -1511,7 +1513,7 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
                 b.Property(x => x.UpdatedBy).HasColumnType("bigint");
                 b.Property(x => x.UpdatedOn).HasColumnType("datetimeoffset");
             });
-            // Tranzpay (SHIFT, Backend/db/059_tranzpay_integration.sql): the reconciliation columns live in the
+            // Tranzpay (SHIFT; SQL Server: database/mssql-app/014_tranzpay_columns.sql): the reconciliation columns live in the
             // PolicyPaymentTransaction_App companion (database/mssql-app/014_tranzpay_columns.sql). The PostgreSQL unique index on
             // (client_id, customer_reference_id) cannot exist here: ClientId is in the companion, CustomerReferenceId in the legacy table.
             modelBuilder.Entity<PolicyPaymentTransaction>(b =>
