@@ -25,20 +25,11 @@ public sealed class BillingController(
         [FromQuery] string? policyholderAddress,
         CancellationToken cancellationToken)
     {
-        var query = db.PolicyPaymentTransactions.AsNoTracking()
-            .Include(x => x.PolicyPremium)!.ThenInclude(x => x!.Policy)!.ThenInclude(x => x!.Mortgages)
-            .Where(x => x.ClientId == tenant.ClientId && x.IsPaid != true);
-
-        if (!string.IsNullOrWhiteSpace(policyholderName))
-            query = query.Where(x => EF.Functions.ILike(x.PolicyPremium!.Policy!.InsuredName ?? "", $"%{policyholderName.Trim()}%"));
-        if (!string.IsNullOrWhiteSpace(policyNumber))
-            query = query.Where(x => EF.Functions.ILike(x.PolicyPremium!.Policy!.PolicyNumber, $"%{policyNumber.Trim()}%"));
-        if (!string.IsNullOrWhiteSpace(policyholderAddress))
-            query = query.Where(x => EF.Functions.ILike(x.PolicyPremium!.Policy!.Address ?? "", $"%{policyholderAddress.Trim()}%"));
-        if (!string.IsNullOrWhiteSpace(mortgageeName))
-            query = query.Where(x => x.PolicyPremium!.Policy!.Mortgages.Any(m => EF.Functions.ILike(m.MortgageName ?? "", $"%{mortgageeName.Trim()}%")));
-        if (!string.IsNullOrWhiteSpace(loanNumber))
-            query = query.Where(x => x.PolicyPremium!.Policy!.Mortgages.Any(m => EF.Functions.ILike(m.LoanNumber ?? "", $"%{loanNumber.Trim()}%")));
+        var query = FilterPolicyPayments(
+            db.PolicyPaymentTransactions.AsNoTracking()
+                .Include(x => x.PolicyPremium)!.ThenInclude(x => x!.Policy)!.ThenInclude(x => x!.Mortgages)
+                .Where(x => x.ClientId == tenant.ClientId && x.IsPaid != true),
+            mortgageeName, loanNumber, policyholderName, policyNumber, policyholderAddress);
 
         var rows = await query.OrderBy(x => x.DueDate).ThenBy(x => x.Id).ToListAsync(cancellationToken);
         var totalDueByPremium = rows.GroupBy(x => x.PolicyPremiumId).ToDictionary(g => g.Key, g => g.Sum(x => x.AmountDue));
@@ -65,6 +56,54 @@ public sealed class BillingController(
             };
         }));
     }
+
+    // Search filters for the policy payments list. Contains-matching uses LIKE, which is
+    // case-insensitive under the database's CI collation (SQL_Latin1_General_CP1_CI_AS).
+    // The search text is escaped so %, _ and [ match literally.
+    public static IQueryable<Domain.Entities.PolicyPaymentTransaction> FilterPolicyPayments(
+        IQueryable<Domain.Entities.PolicyPaymentTransaction> query,
+        string? mortgageeName,
+        string? loanNumber,
+        string? policyholderName,
+        string? policyNumber,
+        string? policyholderAddress)
+    {
+        if (!string.IsNullOrWhiteSpace(policyholderName))
+        {
+            var pattern = ContainsPattern(policyholderName);
+            query = query.Where(x => EF.Functions.Like(x.PolicyPremium!.Policy!.InsuredName ?? "", pattern, LikeEscape));
+        }
+        if (!string.IsNullOrWhiteSpace(policyNumber))
+        {
+            var pattern = ContainsPattern(policyNumber);
+            query = query.Where(x => EF.Functions.Like(x.PolicyPremium!.Policy!.PolicyNumber, pattern, LikeEscape));
+        }
+        if (!string.IsNullOrWhiteSpace(policyholderAddress))
+        {
+            var pattern = ContainsPattern(policyholderAddress);
+            query = query.Where(x => EF.Functions.Like(x.PolicyPremium!.Policy!.Address ?? "", pattern, LikeEscape));
+        }
+        if (!string.IsNullOrWhiteSpace(mortgageeName))
+        {
+            var pattern = ContainsPattern(mortgageeName);
+            query = query.Where(x => x.PolicyPremium!.Policy!.Mortgages.Any(m => EF.Functions.Like(m.MortgageName ?? "", pattern, LikeEscape)));
+        }
+        if (!string.IsNullOrWhiteSpace(loanNumber))
+        {
+            var pattern = ContainsPattern(loanNumber);
+            query = query.Where(x => x.PolicyPremium!.Policy!.Mortgages.Any(m => EF.Functions.Like(m.LoanNumber ?? "", pattern, LikeEscape)));
+        }
+        return query;
+    }
+
+    private const string LikeEscape = "\\";
+
+    public static string ContainsPattern(string value) =>
+        "%" + value.Trim()
+            .Replace("\\", "\\\\")
+            .Replace("%", "\\%")
+            .Replace("_", "\\_")
+            .Replace("[", "\\[") + "%";
 
     [HttpGet("payment-detail/{transactionId:long}")]
     public async Task<IActionResult> GetPaymentDetail(long transactionId, CancellationToken cancellationToken)
