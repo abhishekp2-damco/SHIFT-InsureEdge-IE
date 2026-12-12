@@ -4,6 +4,7 @@
 // Not scoped by ICurrentTenantService — LenderDock calls these with no session, so lookups
 // are by PolicyNumber alone (cross-tenant), same as the source SQL (no ClientId filter).
 using InsureEdge.Application.DTOs.LenderDock;
+using InsureEdge.Application.Services;
 using InsureEdge.Domain.Entities;
 using InsureEdge.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,15 @@ public class LenderDockInboundService
         _db = db;
     }
 
+    /// <summary>
+    /// In-force statuses a lender can pay. Go-Live WP-4 (CR-3): a Pending Cancellation policy is still in force,
+    /// and a lender payment is exactly what clears its late installment (the reinstate job then sets it Active).
+    /// </summary>
+    internal static readonly string[] PayableStatuses = { "Active", PolicyRules.StatusPendingCancellation };
+
+    /// <summary>Statuses LenderDock search returns: the payable ones plus Cancelled.</summary>
+    internal static readonly string[] SearchableStatuses = { "Active", PolicyRules.StatusPendingCancellation, "Cancelled" };
+
     // POST /payment
     public async Task<bool> RecordPaymentAsync(LenderDockPaymentRequest req)
     {
@@ -29,7 +39,7 @@ public class LenderDockInboundService
         var transactions = await _db.PolicyPaymentTransactions
             .Where(t => _db.PolicyPremiums.Any(pp =>
                 pp.Id == t.PolicyPremiumId &&
-                _db.Policies.Any(p => p.Id == pp.PolicyId && p.PolicyNumber == req.PolicyNumber && p.PolicyStatus == "Active")))
+                _db.Policies.Any(p => p.Id == pp.PolicyId && p.PolicyNumber == req.PolicyNumber && PayableStatuses.Contains(p.PolicyStatus!))))
             .ToListAsync();
 
         if (transactions.Count == 0) return false;
@@ -55,7 +65,7 @@ public class LenderDockInboundService
 
     private IQueryable<SearchRow> BaseSearchQuery() =>
         _db.Policies
-            .Where(p => p.PolicyStatus == "Active" || p.PolicyStatus == "Cancelled")
+            .Where(p => SearchableStatuses.Contains(p.PolicyStatus!))
             .Join(_db.Accounts, p => p.AccountId, a => a.Id, (p, a) => new { p, a })
             .Join(_db.CommonAddresses, pa => pa.a.Id, ca => ca.AccountId, (pa, ca) => new SearchRow { p = pa.p, a = pa.a, ca = ca })
             .Join(_db.PolicyMortgages, pac => pac.p.Id, m => m.PolicyId, (pac, m) => new SearchRow { p = pac.p, a = pac.a, ca = pac.ca, m = m });
@@ -103,11 +113,14 @@ public class LenderDockInboundService
     // Our policy_status/policy_type values are Title/UPPER-case (e.g. "Active",
     // "NEWBUSINESSINDIVIDUAL"), not the source system's "ACTIVE"/"POLICIESINDIVIDUAL" —
     // adjusted to this schema's actual conventions (confirmed against local data).
-    private static string? MapStatus(string? policyStatus, string? policyType) => policyStatus switch
+    // A Pending Cancellation policy is still in force, so it is reported like Active (LenderDock's status
+    // list has no Pending Cancellation value; see GOLIVE_OPEN_ISSUES.md CR-3).
+    internal static string? MapStatus(string? policyStatus, string? policyType) => policyStatus switch
     {
         "Cancelled" => "Canceled",
-        "Active" when policyType == "NEWBUSINESSINDIVIDUAL" => "NBS",
-        "Active" when policyType == "RENEWALINDIVIDUAL" => "Renewal",
+        "Active" or PolicyRules.StatusPendingCancellation when policyType == "NEWBUSINESSINDIVIDUAL" => "NBS",
+        "Active" or PolicyRules.StatusPendingCancellation when policyType == "RENEWALINDIVIDUAL" => "Renewal",
+        PolicyRules.StatusPendingCancellation => "Active",
         _ => policyStatus,
     };
 
