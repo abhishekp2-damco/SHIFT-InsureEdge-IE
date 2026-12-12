@@ -125,6 +125,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<RiskAddress> RiskAddresses => Set<RiskAddress>();
     public DbSet<StateDocument> StateDocuments => Set<StateDocument>();
     public DbSet<PolicyNoticeUpload> PolicyNoticeUploads => Set<PolicyNoticeUpload>();
+    public DbSet<StateCancellationDays> StateCancellationDays => Set<StateCancellationDays>();
     public DbSet<DocumentPackagePart> DocumentPackageParts => Set<DocumentPackagePart>();
     public DbSet<PolicyEmailTemplate> PolicyEmailTemplates => Set<PolicyEmailTemplate>();
     public DbSet<PolicyRiskInformation> PolicyRiskInformation => Set<PolicyRiskInformation>();
@@ -1585,6 +1586,20 @@ modelBuilder.Entity<IntermediaryProducerAddress>(e =>
                 b.Property(x => x.CreatedOn).HasColumnType("datetime2");
                 b.Property(x => x.EmailedOn).HasColumnType("datetime2");
                 b.HasIndex(x => new { x.PolicyId, x.NoticeKind });
+            });
+            // Go-Live WP-4 app table (database/mssql-app/050_pending_cancellation.sql).
+            modelBuilder.Entity<StateCancellationDays>(b =>
+            {
+                b.ToTable("StateCancellationDays");
+                b.HasKey(x => x.Id);
+                b.Property(x => x.Id).HasColumnType("bigint");
+                b.Property(x => x.ClientId).HasColumnType("bigint");
+                b.Property(x => x.StateAbbreviation).HasColumnType("nvarchar(2)");
+                b.Property(x => x.NonPaymentDays).HasColumnType("int");
+                b.Property(x => x.IsActive).HasColumnType("bit");
+                b.Property(x => x.CreatedOn).HasColumnType("datetime2");
+                b.Property(x => x.UpdatedOn).HasColumnType("datetime2");
+                b.HasIndex(x => new { x.ClientId, x.StateAbbreviation }).IsUnique();
             });
         }
     }

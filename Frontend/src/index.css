@@ -4038,6 +4038,10 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .badge-cancelled .badge-dot { background: #dc2626; }
 
+.qp-scope .badge-pendingcancellation { background: #ffedd5; color: #9a3412; }
+
+.qp-scope .badge-pendingcancellation .badge-dot { background: #ea580c; }
+
 .qp-scope .badge-expired { background: #f3f4f6; color: #4b5563; }
 
 .qp-scope .badge-expired .badge-dot { background: #9ca3af; }
