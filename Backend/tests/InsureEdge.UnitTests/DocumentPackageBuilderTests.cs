@@ -222,11 +222,49 @@ public class DocumentPackageBuilderTests
             DocumentPackageDefinition.Defaults(ClientId, packageCode), "{\"x\":1}");
 
         parts.Should().HaveCount(5);
+        // CR-6: in the built-in fallback only the first document is required; 2-5 join once set up.
         parts[0].Should().BeEquivalentTo(new PlumsailPart(first, "{\"x\":1}", firstLabel, false));
-        parts[1].Should().BeEquivalentTo(new PlumsailPart("ScheduleOfInsurersEndorsement", "{\"x\":1}", "Schedule of Insurers", false));
-        parts[2].Should().BeEquivalentTo(new PlumsailPart("SuperPerilsInsuringAgreementandEndorsements", "{\"x\":1}", "SuperPerils Insuring Agreement and Endorsements", false));
-        parts[3].Should().BeEquivalentTo(new PlumsailPart("UnderwritersSpecificChangeEndorsement", "{\"x\":1}", "Program Administrator's Specific Modification", false));
+        parts[1].Should().BeEquivalentTo(new PlumsailPart("ScheduleOfInsurersEndorsement", "{\"x\":1}", "Schedule of Insurers", true));
+        parts[2].Should().BeEquivalentTo(new PlumsailPart("SuperPerilsInsuringAgreementandEndorsements", "{\"x\":1}", "SuperPerils Insuring Agreement and Endorsements", true));
+        parts[3].Should().BeEquivalentTo(new PlumsailPart("UnderwritersSpecificChangeEndorsement", "{\"x\":1}", "Program Administrator's Specific Modification", true));
         parts[4].Should().BeEquivalentTo(new StateDocumentPart(StateDocumentKinds.MandatoryNotice, "FL", "{\"x\":1}", "FL Mandatory Notice", true));
+    }
+
+    [Fact]
+    public void Quote_package_falls_back_to_the_pre_go_live_dec_when_the_client_has_no_QuoteDecPageNew()
+    {
+        DocumentPackageDefinition.Defaults(ClientId, DocumentPackageCodes.QuoteProposalPackage, hasGoLiveQuoteDec: false)[0]
+            .ProductDocumentName.Should().Be("QuoteProposalDeclarationPage");
+        DocumentPackageDefinition.Defaults(ClientId, DocumentPackageCodes.NewBusinessPolicyPackage, hasGoLiveQuoteDec: false)[0]
+            .ProductDocumentName.Should().Be("DeclarationsPage");
+    }
+
+    [Fact]
+    public void A_template_is_usable_with_plumsail_ids_or_a_fixed_file()
+    {
+        DocumentPackageDefinition.IsUsable(null).Should().BeFalse();
+        DocumentPackageDefinition.IsUsable(new ProductDocument { PlumsailProcessId = "REPLACE_WITH_ID", PlumsailUserId = "u" }).Should().BeFalse();
+        DocumentPackageDefinition.IsUsable(new ProductDocument { PlumsailProcessId = "p1", PlumsailUserId = "u1" }).Should().BeTrue();
+        DocumentPackageDefinition.IsUsable(new ProductDocument { BlobPath = "CL-00001/dec.pdf" }).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Missing_go_live_parts_are_skipped_and_the_quote_dec_alone_still_builds()
+    {
+        // Only the pre-Go-Live Dec is configured: the package succeeds with that one document.
+        Template("QuoteProposalDeclarationPage", "p1");
+        PlumsailJob("p1", "job1", Pdf(2));
+        using var db = Db();
+        var riskState = new Mock<IRiskStateResolver>();
+        var service = new DocumentGenerationService(db, Mock.Of<IPlumsailDocumentGenerator>(), Mock.Of<ICurrentTenantService>(),
+            Mock.Of<IBlobStorageService>(), NullLogger<DocumentGenerationService>.Instance, Mock.Of<IDocumentPackageBuilder>(),
+            Mock.Of<IPolicyDocumentStore>(), Mock.Of<IDocumentPackageDefinition>(), riskState.Object);
+        var parts = await service.ToDocumentPartsAsync(new Policy { Id = 7, ClientId = ClientId },
+            DocumentPackageDefinition.Defaults(ClientId, DocumentPackageCodes.QuoteProposalPackage, hasGoLiveQuoteDec: false), "{\"x\":1}");
+
+        var result = await Builder().BuildAsync(ClientId, parts, DocumentPackageOutput.MergedPdf);
+
+        result.Success.Should().BeTrue(result.Message);
     }
 
     [Fact]

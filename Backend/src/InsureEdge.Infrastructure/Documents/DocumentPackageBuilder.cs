@@ -344,36 +344,50 @@ public class DocumentPackageDefinition : IDocumentPackageDefinition
             .Where(p => p.ClientId == clientId && p.PackageCode == packageCode && p.IsActive)
             .OrderBy(p => p.SortOrder)
             .ToListAsync(ct);
-        return rows.Count > 0 ? rows : Defaults(clientId, packageCode);
+        if (rows.Count > 0) return rows;
+
+        // Code review CR-6: without configured rows, a client that does not have the 70-page Go-Live Dec yet
+        // keeps the pre-Go-Live Quote Proposal Dec, so Download / Share Quote still work.
+        var hasGoLiveDec = packageCode != DocumentPackageCodes.QuoteProposalPackage
+            || IsUsable(await new ProductDocumentLookup(_db).GetAsync(clientId, QuoteProposalGoLiveTemplateName, ct));
+        return Defaults(clientId, packageCode, hasGoLiveDec);
     }
+
+    /// <summary>A template the builder can use: Plumsail ids set, or a fixed file (BlobPath).</summary>
+    internal static bool IsUsable(ProductDocument? template) =>
+        ProductDocumentLookup.IsConfigured(template) || !string.IsNullOrWhiteSpace(template?.BlobPath);
 
     /// <summary>
     /// The Go-Live packages (SOTP-280 and the New Business Policy Package of SOTP-228/236/244/259/267),
-    /// used until the table has rows; the same as 020's seed. Both packages share documents 2-5:
-    /// Schedule of Insurers, SuperPerils Insuring Agreement, Program Administrator's Specific
-    /// Modification and the risk state's mandatory notice (none for AK, HI, LA, PA).
+    /// used until the table has rows. Both packages share documents 2-5: Schedule of Insurers, SuperPerils
+    /// Insuring Agreement, Program Administrator's Specific Modification and the risk state's mandatory
+    /// notice (none for AK, HI, LA, PA).
+    /// Code review CR-6: in this built-in fallback only the first document is required; documents 2-5 are
+    /// added when their templates are set up and skipped (with a warning) until then. Configured rows (020's
+    /// seed) keep their own IsRequired. The Quote Proposal starts with QuoteDecPageNew when the client has it,
+    /// otherwise with the pre-Go-Live QuoteProposalDeclarationPage.
     /// </summary>
-    public static IReadOnlyList<DocumentPackagePart> Defaults(long clientId, string packageCode)
+    public static IReadOnlyList<DocumentPackagePart> Defaults(long clientId, string packageCode, bool hasGoLiveQuoteDec = true)
     {
         var first = packageCode switch
         {
-            DocumentPackageCodes.QuoteProposalPackage => QuoteProposalGoLiveTemplateName,
+            DocumentPackageCodes.QuoteProposalPackage => hasGoLiveQuoteDec ? QuoteProposalGoLiveTemplateName : QuoteProposalTemplateName,
             DocumentPackageCodes.NewBusinessPolicyPackage => DeclarationsTemplateName,
             _ => null,
         };
         if (first == null) return Array.Empty<DocumentPackagePart>();
 
-        DocumentPackagePart Doc(int order, string name) => new()
+        DocumentPackagePart Doc(int order, string name, bool required) => new()
         {
             ClientId = clientId, PackageCode = packageCode, SortOrder = order,
-            PartType = DocumentPartTypes.Plumsail, ProductDocumentName = name, IsRequired = true,
+            PartType = DocumentPartTypes.Plumsail, ProductDocumentName = name, IsRequired = required,
         };
         return new[]
         {
-            Doc(10, first),
-            Doc(20, ScheduleOfInsurersName),
-            Doc(30, SuperPerilsAgreementName),
-            Doc(40, UwChangeTemplateName),
+            Doc(10, first, true),
+            Doc(20, ScheduleOfInsurersName, false),
+            Doc(30, SuperPerilsAgreementName, false),
+            Doc(40, UwChangeTemplateName, false),
             new DocumentPackagePart { ClientId = clientId, PackageCode = packageCode, SortOrder = 50,
                 PartType = DocumentPartTypes.StateDocument, StateDocumentKind = StateDocumentKinds.MandatoryNotice, IsRequired = false },
         };
