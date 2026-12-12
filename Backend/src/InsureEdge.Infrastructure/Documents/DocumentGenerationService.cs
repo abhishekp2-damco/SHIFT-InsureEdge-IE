@@ -189,6 +189,7 @@ public class DocumentGenerationService : IDocumentGenerationService
 
         return await _db.PolicyDocuments
             .Where(d => d.PolicyId == policy.Id && d.ClientId == clientId && d.TransactionType != ClientUploadTransactionType
+                && d.TransactionType != NoticeUploadTransactionType
                 && (d.BlobPath != null || d.BinaryFileTemp != null))
             .OrderByDescending(d => d.CreatedOn)
             .Select(d => new GeneratedDocumentDto(d.Id, d.FileName, d.FileType, d.TransactionType, d.Version, d.CreatedOn))
@@ -222,7 +223,9 @@ public class DocumentGenerationService : IDocumentGenerationService
         return (doc.BinaryFileTemp, doc.FileName ?? "document", contentType);
     }
 
-    private const string ClientUploadTransactionType = "ClientUpload";
+    private const string ClientUploadTransactionType = PolicyNoticeService.ClientUploadTransactionType;
+    // Uploaded state notices (Go-Live WP-2/3) are user uploads too, so they show under Client Documents.
+    private const string NoticeUploadTransactionType = PolicyNoticeService.NoticeUploadTransactionType;
 
     // ─── Client Documents tab (user uploads, distinct from generated documents) ───
 
@@ -261,7 +264,8 @@ public class DocumentGenerationService : IDocumentGenerationService
         if (policy == null) return Array.Empty<ClientDocumentDto>();
 
         return await _db.PolicyDocuments
-            .Where(d => d.PolicyId == policy.Id && d.ClientId == clientId && d.TransactionType == ClientUploadTransactionType)
+            .Where(d => d.PolicyId == policy.Id && d.ClientId == clientId
+                && (d.TransactionType == ClientUploadTransactionType || d.TransactionType == NoticeUploadTransactionType))
             .OrderByDescending(d => d.CreatedOn)
             .Select(d => new ClientDocumentDto(d.Id, d.FileName ?? "document", d.CreatedOn))
             .ToListAsync();

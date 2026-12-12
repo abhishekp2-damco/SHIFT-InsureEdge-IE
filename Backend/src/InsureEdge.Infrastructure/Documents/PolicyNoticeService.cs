@@ -39,6 +39,12 @@ public class PolicyNoticeService : IPolicyNoticeService
 {
     /// <summary>PolicyDocument.TransactionType of Client Documents uploads (same as DocumentGenerationService).</summary>
     public const string ClientUploadTransactionType = "ClientUpload";
+    /// <summary>
+    /// Code review CR-8: PolicyDocument.TransactionType of an uploaded state notice (cancel or non-renew). It is
+    /// listed under Client Documents like any upload, but only this type satisfies the SOTP-292/322 "notice
+    /// uploaded" rule, so an unrelated Client Documents file cannot be sent as the notice.
+    /// </summary>
+    public const string NoticeUploadTransactionType = "StateNoticeUpload";
     /// <summary>Blob folder name for uploaded notices.</summary>
     public const string NoticeBlobCategory = "CancelNotice";
     public const string NoticeTitle = "Notice of Cancellation or Nonrenewal";
@@ -233,7 +239,7 @@ public class PolicyNoticeService : IPolicyNoticeService
         var policyId = await CurrentPolicyIdAsync(clientId, policyNumber, ct)
             ?? throw new KeyNotFoundException($"Policy '{policyNumber}' not found.");
         var document = await SaveDocumentAsync(_db, _blob, _log, clientId, policyId, userId, fileName,
-            ClientUploadTransactionType, content, contentType, ct);
+            NoticeUploadTransactionType, content, contentType, ct);
         return new ClientDocumentDto(document.Id, document.FileName ?? fileName, document.CreatedOn);
     }
 

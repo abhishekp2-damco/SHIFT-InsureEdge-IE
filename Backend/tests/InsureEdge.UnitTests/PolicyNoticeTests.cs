@@ -5,7 +5,9 @@ using FluentAssertions;
 using InsureEdge.Application.DTOs.QuotesPolicies;
 using InsureEdge.Application.Interfaces;
 using InsureEdge.Application.Services;
+using InsureEdge.Infrastructure.Data;
 using InsureEdge.Infrastructure.Documents;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
 
@@ -25,6 +27,36 @@ public class PolicyNoticeTests
         JsonDocument.Parse(PolicyNoticeService.BuildNoticeJson(facts, request, new DateOnly(2026, 12, 11))).RootElement;
 
     private static string S(JsonElement e, string name) => e.GetProperty(name).GetString()!;
+
+    // ── CR-8: only an uploaded state notice satisfies the notice rule ──────
+
+    [Fact]
+    public void Notice_check_accepts_only_state_notice_uploads()
+    {
+        using var db = new InsureEdgeDbContext(new DbContextOptionsBuilder<InsureEdgeDbContext>()
+            .UseSqlServer("Server=unused;Database=InsureEdge_App_DEV;Trusted_Connection=True;TrustServerCertificate=True").Options);
+
+        var sql = InsureEdge.Infrastructure.Repositories.PolicyQuoteRepository.UploadedNoticeQuery(db.PolicyDocuments, 1, 2, 3)
+            .ToQueryString();
+
+        sql.Should().Contain("N'StateNoticeUpload'").And.NotContain("ClientUpload");
+        PolicyNoticeService.NoticeUploadTransactionType.Should().NotBe(PolicyNoticeService.ClientUploadTransactionType);
+    }
+
+    [Fact]
+    public void Uploaded_notices_are_still_listed_under_client_documents()
+    {
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "Backend", "src", "InsureEdge.Infrastructure", "Documents", "DocumentGenerationService.cs"));
+        source.Should().Contain("d.TransactionType == ClientUploadTransactionType || d.TransactionType == NoticeUploadTransactionType");
+        source.Should().Contain("&& d.TransactionType != NoticeUploadTransactionType");
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "Backend", "src"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
 
     [Fact]
     public void Cancellation_notice_fills_sections_A_B_C_I_and_J()

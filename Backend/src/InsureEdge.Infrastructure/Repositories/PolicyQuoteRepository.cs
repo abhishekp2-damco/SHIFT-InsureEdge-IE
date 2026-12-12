@@ -2427,10 +2427,15 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
         return new CancelPolicyResultDto(policy.PolicyNumber, policy.PolicyStatus, policy.Id);
     }
 
-    // A Client Documents upload of this policy row (see PolicyNoticeService.UploadNoticeAsync).
+    // A state notice uploaded for this policy row through the notice upload (PolicyNoticeService.UploadNoticeAsync).
+    // Code review CR-8: other Client Documents uploads do not count.
     private async Task<bool> HasUploadedNoticeAsync(long clientId, long policyId, long? documentId) =>
-        documentId.HasValue && await _db.PolicyDocuments.AnyAsync(d => d.Id == documentId.Value && d.ClientId == clientId
-            && d.PolicyId == policyId && d.TransactionType == Documents.PolicyNoticeService.ClientUploadTransactionType
+        documentId.HasValue && await UploadedNoticeQuery(_db.PolicyDocuments, clientId, policyId, documentId.Value).AnyAsync();
+
+    internal static IQueryable<Domain.Entities.PolicyDocument> UploadedNoticeQuery(IQueryable<Domain.Entities.PolicyDocument> documents,
+        long clientId, long policyId, long documentId) =>
+        documents.Where(d => d.Id == documentId && d.ClientId == clientId
+            && d.PolicyId == policyId && d.TransactionType == Documents.PolicyNoticeService.NoticeUploadTransactionType
             && (d.BlobPath != null || d.BinaryFileTemp != null));
 
     // ── Cancel / Rewrite Policy ──────────────────────────────────────────────
