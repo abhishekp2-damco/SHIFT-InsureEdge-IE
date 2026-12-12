@@ -51,6 +51,32 @@ public class PolicyNoticeTests
         source.Should().Contain("&& d.TransactionType != NoticeUploadTransactionType");
     }
 
+    // ── CR-10: the cancel-notice download needs the effective date ─────────
+
+    [Fact]
+    public void Cancel_notice_download_requires_the_effective_date()
+    {
+        static InsureEdge.API.Controllers.PoliciesController.CancelNoticeDownloadRequest R(DateOnly? date, string by = "INSURED", string reason = "Sold") =>
+            new(date, by, reason, null);
+
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(R(new DateOnly(2027, 1, 15))).Should().BeTrue();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(R(null)).Should().BeFalse();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(R(default(DateOnly))).Should().BeFalse();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(R(new DateOnly(2027, 1, 15), by: " ")).Should().BeFalse();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(R(new DateOnly(2027, 1, 15), reason: "")).Should().BeFalse();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Missing_effective_date_binds_to_null_not_0001()
+    {
+        var request = JsonSerializer.Deserialize<InsureEdge.API.Controllers.PoliciesController.CancelNoticeDownloadRequest>(
+            "{\"requestedBy\":\"INSURED\",\"reasonOfCancellation\":\"Sold\"}", new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        request.CancellationEffectiveDate.Should().BeNull();
+        InsureEdge.API.Controllers.PoliciesController.IsCompleteCancelNoticeRequest(request).Should().BeFalse();
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

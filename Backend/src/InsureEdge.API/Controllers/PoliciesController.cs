@@ -220,7 +220,16 @@ public class PoliciesController : ControllerBase
 
     // ── Go-Live WP-2: state Notice of Cancellation or Nonrenewal (SOTP-274, 292) ──
 
-    public record CancelNoticeDownloadRequest(DateOnly CancellationEffectiveDate, string RequestedBy, string ReasonOfCancellation, string? OtherReason);
+    // Code review CR-10: nullable, so a missing date is rejected instead of binding to 01/01/0001.
+    public record CancelNoticeDownloadRequest(DateOnly? CancellationEffectiveDate, string RequestedBy, string ReasonOfCancellation, string? OtherReason);
+
+    public const string CancelNoticeFieldsRequiredMessage =
+        "Cancellation Effective Date, Requested By and Reason of Cancellation are required.";
+
+    /// <summary>True when the request has every value the notice needs.</summary>
+    public static bool IsCompleteCancelNoticeRequest(CancelNoticeDownloadRequest? request) =>
+        request is { CancellationEffectiveDate: { } date } && date != default
+        && !string.IsNullOrWhiteSpace(request.RequestedBy) && !string.IsNullOrWhiteSpace(request.ReasonOfCancellation);
 
     /// <summary>The risk state's Word notice, filled from the policy and the Cancellation screen.</summary>
     [HttpPost("{policyNumber}/cancel-notice/download")]
@@ -228,10 +237,10 @@ public class PoliciesController : ControllerBase
     public async Task<IActionResult> DownloadCancelNotice(string insuredType, string policyNumber,
         [FromBody] CancelNoticeDownloadRequest request, [FromServices] IPolicyNoticeService notices)
     {
-        if (string.IsNullOrWhiteSpace(request.RequestedBy) || string.IsNullOrWhiteSpace(request.ReasonOfCancellation))
-            return BadRequest(new { error = "Cancellation Effective Date, Requested By and Reason of Cancellation are required." });
+        if (!IsCompleteCancelNoticeRequest(request))
+            return BadRequest(new { error = CancelNoticeFieldsRequiredMessage });
         var file = await notices.GenerateStateNoticeAsync(_tenant.ClientId, policyNumber, new PolicyNoticeRequest(
-            PolicyNoticeKind.Cancellation, request.CancellationEffectiveDate, request.RequestedBy,
+            PolicyNoticeKind.Cancellation, request.CancellationEffectiveDate!.Value, request.RequestedBy,
             request.ReasonOfCancellation, request.OtherReason), HttpContext.RequestAborted);
         if (!file.Success) return UnprocessableEntity(new { error = file.Message });
         return File(file.Bytes!, file.ContentType ?? "application/octet-stream", file.FileName);
