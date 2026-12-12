@@ -601,6 +601,12 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
   const [cancelNotice, setCancelNotice] = useState<UploadedDocument | null>(null);
   const [noticeRequiredMessage, setNoticeRequiredMessage] = useState<string | null>(null);
 
+  // Code review CR-7: the uploaded notice was filled in for these values. When one changes, the notice no
+  // longer matches, so it has to be downloaded and uploaded again before Submit.
+  useEffect(() => {
+    setCancelNotice(null);
+  }, [cancellationEffectiveDate, requestedBy, reasonOfCancellation, otherReason]);
+
   useEffect(() => {
     quotesPoliciesApi.getRequestedByOptions(insuredType).then(setRequestedByOptions).catch(() => setRequestedByOptions([]));
   }, [insuredType]);
