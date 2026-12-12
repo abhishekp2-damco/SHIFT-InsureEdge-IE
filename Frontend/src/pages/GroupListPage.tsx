@@ -1,4 +1,4 @@
-﻿// US-001: Group list â€” stat cards, column filters (by value/condition), modify columns, sort, pagination.
+﻿// US-001: Group list — stat cards, column filters (by value/condition), modify columns, sort, pagination.
 // US-008/US-009: Download (export) with format split-button. US-018: Import Group upload.
 // BR-003: Status badge. BR-007: MemberCount live. Date format: MM-DD-YYYY.
 import React, { useState, useRef, useCallback, useEffect } from 'react';
@@ -28,7 +28,7 @@ const EXPORT_FORMATS = [
   { fmt: 'TXT',  label: 'Download Txt',   icon: 'TXT' },
 ];
 
-// â”€â”€â”€ Column definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Column definitions ───────────────────────────────────────────────────────
 type ColKey = 'groupName' | 'groupCode' | 'memberCount' | 'createdByName' | 'groupEmailId' | 'createdOn' | 'groupDesc' | 'status';
 
 interface ColDef { key: ColKey; label: string; locked?: boolean; width?: number; sortable?: boolean; }
@@ -54,7 +54,7 @@ function getCell(row: GroupListDto, key: ColKey): string {
   return String(raw);
 }
 
-// â”€â”€â”€ Utility: close on outside click â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Utility: close on outside click ─────────────────────────────────────────
 function useOutsideClick(ref: React.RefObject<HTMLElement | null>, cb: () => void) {
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -110,7 +110,7 @@ function FileTypeIcon({ label }: { label: string }) {
     </svg>
   );
 }
-// â”€â”€â”€ Modify Columns Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Modify Columns Panel ─────────────────────────────────────────────────────
 function ModifyColumnsPanel({
   visibleCols, onToggle, onClose, anchorRect,
 }: {
@@ -156,7 +156,7 @@ function ModifyColumnsPanel({
   );
 }
 
-// â”€â”€â”€ Import Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Import Modal ─────────────────────────────────────────────────────────────
 function ImportModal({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -167,9 +167,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     if (!file) { setError('Please select a file.'); return; }
     setUploading(true);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      await fetch('/api/groups/import', { method: 'POST', body: form, credentials: 'include' });
+      await groupsApi.importFile(file);
       onClose();
     } catch {
       setError('Upload failed. Please try again.');
@@ -187,7 +185,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <span style={{ fontWeight: 700, fontSize: 16 }}>Import Groups</span>
-          <button onClick={onClose} style={{ background: 'none', fontSize: 20, color: '#6b7280', padding: 0 }}>Ã—</button>
+          <button onClick={onClose} style={{ background: 'none', fontSize: 20, color: '#6b7280', padding: 0 }}>×</button>
         </div>
         <p style={{ fontSize: 13, color: '#6b7280', marginBottom: 16 }}>
           Upload a CSV or Excel file to bulk import groups.
@@ -201,7 +199,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
           onClick={() => fileRef.current?.click()}
         >
           {file
-            ? <span style={{ color: '#16a34a', fontWeight: 500 }}>âœ“ {file.name}</span>
+            ? <span style={{ color: '#16a34a', fontWeight: 500 }}>✓ {file.name}</span>
             : <span style={{ color: '#9ca3af' }}>Click to select a file (CSV, XLSX)</span>}
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" style={{ display: 'none' }}
             onChange={e => { setFile(e.target.files?.[0] ?? null); setError(''); }} />
@@ -218,7 +216,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-// â”€â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main Page ────────────────────────────────────────────────────────────────
 export default function GroupListPage() {
   const navigate = useNavigate();
   const perms = usePermissions('USERGROUPPAGE');
@@ -498,7 +496,7 @@ export default function GroupListPage() {
                         <FilterIcon active={hasFilter(col.key)} />
                       </span>
                     </span>
-                    {/* Filter popup â€” rendered outside table via fixed positioning */}
+                    {/* Filter popup — rendered outside table via fixed positioning */}
                     {openFilterCol === col.key && filterAnchorRects[col.key] && (
                       <ColumnFilterPopup
                         title={col.label}

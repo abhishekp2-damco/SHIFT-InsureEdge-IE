@@ -1,9 +1,8 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MOCK_ITEMS, getMockPage } from './mockData';
 import { upsertDraftStep, setCurrentDraftId, clearCurrentDraftId } from './draftUtils';
 import { distributionApi as api } from '../../api/distribution';
-import type { IntermediaryListItem, IntermediaryRecord, SortState } from '../../types/Distribution';
+import type { IntermediaryListItem, IntermediaryListResult, IntermediaryRecord, SortState } from '../../types/Distribution';
 import StatCards from '../../components/StatCards/StatCards';
 import PaginationBar from '../../components/PaginationBar';
 import AddIntermediaryPage from './AddIntermediaryPage';
@@ -356,9 +355,8 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
       const apiIds = new Set(userItems.map(i => i.id));
       return [...userItems, ...drafts.filter(d => !apiIds.has(d.id))];
     }
-    const saved = (() => { try { return JSON.parse(localStorage.getItem('shift_intermediaries') || '[]'); } catch { return []; } })();
-    const savedIds = new Set(saved.map((i: any) => i.id));
-    return [...MOCK_ITEMS.filter(i => !savedIds.has(i.id)), ...saved];
+    // API unreachable: show only this browser's unsaved drafts rather than stale or sample rows.
+    return drafts;
   }, [userItems, apiOnline]);
 
   const [visibleCols,    setVisibleCols]    = useState<Set<string>>(() => new Set(COLUMNS.map(c => String(c.key))));
@@ -379,7 +377,7 @@ function ListPage({ onAdd, onView }: { onAdd: () => void; onView: (item: Interme
   const kwFiltered  = useMemo(() => applyKeyword(ALL_ITEMS, committed), [ALL_ITEMS, committed]);
   const allFiltered = useMemo(() => applyFilters(kwFiltered, appliedFilters), [kwFiltered, appliedFilters]);
   const sorted      = useMemo(() => applySort(allFiltered, sort.column, sort.direction), [allFiltered, sort]);
-  const result      = useMemo(() => getMockPage(sorted, curPage, pageSize), [sorted, curPage, pageSize]);
+  const result      = useMemo(() => paginate(sorted, curPage, pageSize), [sorted, curPage, pageSize]);
 
   const kpi = useMemo(() => ({
     total:    ALL_ITEMS.length,
@@ -811,7 +809,17 @@ export default function DistributionManagementModule() {
   }} onView={handleViewItem} />;
 }
 
-
-
-
-
+function paginate(items: IntermediaryListItem[], page: number, pageSize: number): IntermediaryListResult {
+  const start = (page - 1) * pageSize;
+  const totalCount = items.length;
+  const totalPages = Math.ceil(totalCount / pageSize);
+  return {
+    items: items.slice(start, start + pageSize),
+    page,
+    pageSize,
+    totalCount,
+    totalPages,
+    hasPreviousPage: page > 1,
+    hasNextPage: page < totalPages,
+  };
+}

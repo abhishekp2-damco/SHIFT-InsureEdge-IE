@@ -107,7 +107,6 @@ export default function AppShell({ children }: Props) {
   useEffect(() => {
     authApi.getMyProfile()
       .then(p => {
-        console.log('Profile loaded:', p);
         setProfile(p);
       })
       .catch(err => {

@@ -195,7 +195,7 @@ const RICH_TEXT_COMMANDS: { label: string; command: string; value?: string }[] =
 function RichTextEditor({ value, onChange }: { value: string; onChange: (html: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Set the DOM content once on mount only â€” NOT on every render via dangerouslySetInnerHTML.
+  // Set the DOM content once on mount only — NOT on every render via dangerouslySetInnerHTML.
   // onInput below reports changes back to the parent's `value` state, which would otherwise
   // re-render this component with that same `value` and reassign innerHTML on every keystroke,
   // resetting the cursor to position 0 and making each new character get inserted at the start
@@ -227,7 +227,7 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
           </button>
         ))}
         <span style={{ width: 1, background: '#d1d5db', margin: '2px 4px' }} />
-        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => exec('insertUnorderedList')} title="Bullet list" style={{ width: 26, height: 26, border: '1px solid #d1d5db', borderRadius: 3, background: '#fff', fontSize: 12, cursor: 'pointer' }}>â€¢â‰¡</button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => exec('insertUnorderedList')} title="Bullet list" style={{ width: 26, height: 26, border: '1px solid #d1d5db', borderRadius: 3, background: '#fff', fontSize: 12, cursor: 'pointer' }}>•≡</button>
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => exec('insertOrderedList')} title="Numbered list" style={{ width: 26, height: 26, border: '1px solid #d1d5db', borderRadius: 3, background: '#fff', fontSize: 12, cursor: 'pointer' }}>1.â‰¡</button>
         <span style={{ width: 1, background: '#d1d5db', margin: '2px 4px' }} />
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => exec('undo')} title="Undo" style={{ width: 26, height: 26, border: '1px solid #d1d5db', borderRadius: 3, background: '#fff', fontSize: 12, cursor: 'pointer' }}>â†¶</button>
@@ -289,7 +289,7 @@ function EndorsementDetailsModal({ policyEffectiveDate, onCancel, onContinue }: 
       <div style={{ background: '#fff', borderRadius: 8, width: 560, maxWidth: '92vw', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e5e7eb' }}>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Endorsement Details</h3>
-          <button onClick={onCancel} style={{ background: 'transparent', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>Ã—</button>
+          <button onClick={onCancel} style={{ background: 'transparent', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>×</button>
         </div>
         <div style={{ padding: 20 }}>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>* Transaction Effective Date</label>
@@ -313,7 +313,7 @@ function EndorsementDetailsModal({ policyEffectiveDate, onCancel, onContinue }: 
             disabled={submitting || !effectiveDate || !summary.replace(/<[^>]*>/g, '').trim()}
             style={{ padding: '9px 18px', borderRadius: 4, border: 'none', background: '#0B5AA0', color: '#fff', fontSize: 13, fontWeight: 700, cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1 }}
           >
-            {submitting ? 'Please waitâ€¦' : 'Continue'}
+            {submitting ? 'Please wait…' : 'Continue'}
           </button>
         </div>
       </div>
@@ -663,9 +663,9 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
     <>
       {error && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#7a1620', color: '#fff', borderRadius: 4, padding: '12px 16px', marginBottom: 16 }}>
-          <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', color: '#7a1620', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>âœ•</span>
+          <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', color: '#7a1620', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>✕</span>
           <span style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{error}</span>
-          <button onClick={() => setError(null)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 16, cursor: 'pointer' }}>Ã—</button>
+          <button onClick={() => setError(null)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 16, cursor: 'pointer' }}>×</button>
         </div>
       )}
       <Section title="Cancellation Details">
@@ -771,7 +771,7 @@ function CancelPolicyContent({ insuredType, policyNumber, policyEffectiveDate, o
           disabled={!canSubmit}
           style={{ padding: '9px 18px', borderRadius: 4, border: 'none', background: canSubmit ? '#0B5AA0' : '#93c5fd', color: '#fff', fontSize: 13, fontWeight: 700, cursor: canSubmit ? 'pointer' : 'default' }}
         >
-          {submitting ? 'Please waitâ€¦' : 'Submit Cancellation'}
+          {submitting ? 'Please wait…' : 'Submit Cancellation'}
         </button>
       </div>
     </>
@@ -846,9 +846,9 @@ function CancelRewriteContent({ insuredType, policyNumber, policyEffectiveDate, 
     <>
       {error && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#7a1620', color: '#fff', borderRadius: 4, padding: '12px 16px', marginBottom: 16 }}>
-          <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', color: '#7a1620', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>âœ•</span>
+          <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', color: '#7a1620', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>✕</span>
           <span style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{error}</span>
-          <button onClick={() => setError(null)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 16, cursor: 'pointer' }}>Ã—</button>
+          <button onClick={() => setError(null)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 16, cursor: 'pointer' }}>×</button>
         </div>
       )}
       <Section title="Cancellation Details">
@@ -937,7 +937,7 @@ function CancelRewriteContent({ insuredType, policyNumber, policyEffectiveDate, 
           disabled={!canSubmit}
           style={{ padding: '9px 18px', borderRadius: 4, border: 'none', background: canSubmit ? '#0B5AA0' : '#93c5fd', color: '#fff', fontSize: 13, fontWeight: 700, cursor: canSubmit ? 'pointer' : 'default' }}
         >
-          {submitting ? 'Please waitâ€¦' : 'Proceed with Rewrite'}
+          {submitting ? 'Please wait…' : 'Proceed with Rewrite'}
         </button>
       </div>
     </>
@@ -1961,7 +1961,7 @@ function AddNoteModal({ insuredType, policyId, note, onClose, onSaved }: {
       <div style={{ background: '#fff', borderRadius: 8, width: 820, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e5e7eb' }}>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{isEditing ? 'Edit Note' : 'Add Note'}</h3>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>Ã—</button>
+          <button onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>×</button>
         </div>
         <div style={{ padding: 20, display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 24 }}>
           <div>
@@ -1992,7 +1992,7 @@ function AddNoteModal({ insuredType, policyId, note, onClose, onSaved }: {
                 onClick={() => fileInputRef.current?.click()}
                 style={{ padding: '7px 14px', borderRadius: 4, border: '1px solid #0B5AA0', background: '#fff', color: '#0B5AA0', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
               >
-                ðŸ“‚ Browse File
+                📂 Browse File
               </button>
             </div>
 
@@ -2042,7 +2042,7 @@ function AddNoteModal({ insuredType, policyId, note, onClose, onSaved }: {
             disabled={!canSubmit}
             style={{ padding: '9px 18px', borderRadius: 4, border: 'none', background: canSubmit ? '#0B5AA0' : '#93c5fd', color: '#fff', fontSize: 13, fontWeight: 700, cursor: canSubmit ? 'pointer' : 'default' }}
           >
-            {submitting ? 'Please waitâ€¦' : isEditing ? 'Save' : 'Add'}
+            {submitting ? 'Please wait…' : isEditing ? 'Save' : 'Add'}
           </button>
         </div>
       </div>
@@ -2437,8 +2437,8 @@ export default function PolicySummaryPage() {
                 summaryOfChanges,
               });
               // Hydrate the wizard's initial draft from the FULL cloned policy (risk
-              // address, risk info, limits & coverages, additional insureds, mortgages) â€”
-              // not just the handful of fields endorsePolicy's response carries â€” so
+              // address, risk info, limits & coverages, additional insureds, mortgages) —
+              // not just the handful of fields endorsePolicy's response carries — so
               // nothing the clone produced is invisible to the wizard from the start.
               const draftForm = await quotesPoliciesApi.getEndorsementDraftForm(insuredType, policyNumber);
               const submission = await quotesPoliciesApi.createSubmission({

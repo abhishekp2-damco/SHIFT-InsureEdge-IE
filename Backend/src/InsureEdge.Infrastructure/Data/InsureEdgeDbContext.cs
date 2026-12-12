@@ -26,7 +26,7 @@ public class InsureEdgeDbContext : DbContext
             (Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.AllIndexPropertiesNotToMappedToAnyTable, Microsoft.Extensions.Logging.LogLevel.Debug)));
     }
 
-    // â”€â”€ User Groups â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── User Groups ───────────────────────────────────────────────────────────
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<ClientAddress> ClientAddresses => Set<ClientAddress>();
     public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
@@ -48,7 +48,7 @@ public class InsureEdgeDbContext : DbContext
     public DbSet<ScreenPermissions> ScreenPermissions => Set<ScreenPermissions>();
     public DbSet<UserPasswordReset> UserPasswordResets => Set<UserPasswordReset>();
 
-    // â”€â”€ Claims â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Claims ────────────────────────────────────────────────────────────────
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<Insured> Insureds => Set<Insured>();
     public DbSet<RiskLocation> RiskLocations => Set<RiskLocation>();
@@ -235,7 +235,7 @@ public class InsureEdgeDbContext : DbContext
             e.ToTable("report_run_log"); e.HasKey(x => x.Id); e.Property(x => x.Status).HasMaxLength(20).IsRequired(); e.HasIndex(x => new { x.DefinitionId, x.StartedOn });
         });
 
-        // Group â€” table is "group" (singular, reserved word)
+        // Group — table is "group" (singular, reserved word)
         modelBuilder.Entity<Group>(e =>
         {
             e.ToTable("group");
@@ -298,7 +298,7 @@ public class InsureEdgeDbContext : DbContext
             e.Property(x => x.DisplayOrder).HasColumnName("sort_order"); // QA UGM-09: OutSystems module order
         });
 
-        // User â€” table is "user" (singular); EF would pluralize to "users" without this
+        // User — table is "user" (singular); EF would pluralize to "users" without this
         modelBuilder.Entity<User>(e =>
         {
             e.ToTable("user");
@@ -439,7 +439,7 @@ public class InsureEdgeDbContext : DbContext
             e.HasIndex(x => new { x.AccessId, x.StateCode }).IsUnique();
         });
 
-        // â”€â”€ Claims â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Claims ──────────────────────────────────────────────────────────
 
         modelBuilder.Entity<Policy>(e =>
         {
@@ -508,7 +508,7 @@ public class InsureEdgeDbContext : DbContext
             e.HasMany(x => x.Coverages).WithOne(c => c.Claim).HasForeignKey(c => c.ClaimId).OnDelete(DeleteBehavior.Cascade).IsRequired();
             e.HasMany(x => x.Claimants).WithOne(c => c.Claim).HasForeignKey(c => c.ClaimId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Documents).WithOne(d => d.Claim).HasForeignKey(d => d.ClaimId).OnDelete(DeleteBehavior.Cascade);
-            // AdjusterId is external â€” no FK constraint
+            // AdjusterId is external — no FK constraint
             e.Ignore(x => x.AdjusterId);
         });
 
@@ -669,7 +669,7 @@ public class InsureEdgeDbContext : DbContext
             e.HasOne(x => x.Claim).WithMany().HasForeignKey(x => x.ClaimId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        // â”€â”€ Claim Reference Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Claim Reference Data ─────────────────────────────────────────────
 
 
         modelBuilder.Entity<TempAdjuster>(e =>

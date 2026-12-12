@@ -1,3 +1,4 @@
+import api from './client';
 const base = '/api/report-management';
 
 export interface ReportCard { id:number; reportCode:string; title:string; description:string; defaultReportName:string; isImplemented:boolean; sortOrder:number }
@@ -13,13 +14,30 @@ export interface ReportRequest { [key:string]:unknown; reportName:string; dateCr
 export interface Paged<T>{items:T[];total:number;page:number;pageSize:number}
 export interface UserLookup { id:number; name:string; email:string }
 
-async function json<T>(url:string, init?:RequestInit):Promise<T>{
-  const response=await fetch(url,{credentials:'include',headers:{'Content-Type':'application/json',...(init?.headers||{})},...init});
-  if(!response.ok){let message=`Request failed (${response.status})`;try{message=(await response.json()).error||message}catch{}throw new Error(message)}
-  if(response.status===204)return undefined as T;return response.json();
+// Goes through the shared axios client (src/api/client.ts) so an expired session redirects to /login.
+// Errors keep this module's contract: an Error whose message is the API's { error } text.
+function errorMessage(err:unknown, fallback:string){
+  const e=err as {response?:{status?:number;data?:any}};
+  const data=e.response?.data;
+  return (data&&typeof data==='object'&&'error' in data&&data.error)||(e.response?.status?`${fallback} (${e.response.status})`:fallback);
+}
+async function json<T>(url:string, init?:{method?:string;body?:string}):Promise<T>{
+  try{
+    const r=await api.request<T>({url:url.replace(/^\/api/,''),method:init?.method??'GET',data:init?.body});
+    return (r.status===204?undefined:r.data) as T;
+  }catch(err){throw new Error(errorMessage(err,'Request failed'))}
 }
 const qs=(o:Record<string,string|number|undefined>)=>new URLSearchParams(Object.entries(o).filter(([,v])=>v!==undefined).map(([k,v])=>[k,String(v)])).toString();
-async function file(url:string){const r=await fetch(url,{credentials:'include'});if(!r.ok)throw new Error((await r.json()).error||'Unable to retrieve file');return r.blob()}
+async function file(url:string){
+  try{return (await api.get<Blob>(url.replace(/^\/api/,''),{responseType:'blob'})).data}
+  catch(err){
+    // With responseType 'blob' the API's JSON error body arrives as a Blob.
+    const blob=(err as {response?:{data?:unknown}}).response?.data;
+    let message='Unable to retrieve file';
+    if(blob instanceof Blob){try{message=JSON.parse(await blob.text())?.error||message}catch{/* not JSON */}}
+    throw new Error(message);
+  }
+}
 
 export const reportApi={
   catalog:()=>json<{groups:ReportGroup[]}>(`${base}/catalog`),

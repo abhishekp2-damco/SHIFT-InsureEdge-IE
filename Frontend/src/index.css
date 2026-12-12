@@ -3445,11 +3445,11 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope button { font-family: inherit; cursor: pointer; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ App Shell Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── App Shell ── */
 
 .qp-scope .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Top Header Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Top Header ── */
 
 .qp-scope .topbar {
   height: 52px;
@@ -3560,11 +3560,11 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .topbar-user .user-info .role { color: #9ca3af; font-size: 11px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ App Body Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── App Body ── */
 
 .qp-scope .app-body { display: flex; flex: 1; overflow: hidden; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Left icon nav (thin strip matching screenshots) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Left icon nav (thin strip matching screenshots) ── */
 
 .qp-scope .icon-nav {
   width: 46px;
@@ -3668,7 +3668,7 @@ span.ap-th-lbl { cursor: default; }
   min-height: calc(100% + 40px);
 }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Sidebar Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Sidebar ── */
 
 .qp-scope .sidebar {
   width: 236px;
@@ -3814,7 +3814,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .activity-item .act-arrow { font-size: 13px; color: #000; margin-left: auto; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Submission sidebar (wizard) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Submission sidebar (wizard) ── */
 
 .qp-scope .submission-sidebar { padding: 12px 0; }
 
@@ -3876,7 +3876,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .sub-steps { margin-left: 0; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Main Content Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Main Content ── */
 
 .qp-scope .main { flex: 1; overflow-y: auto; background: #f0f4f8; }
 
@@ -3886,7 +3886,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .page-title { font-size: 18px; font-weight: 700; color: #111827; margin: 0 0 16px; letter-spacing: -0.01em; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ KPI Stats Row Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── KPI Stats Row ── */
 
 .qp-scope .kpi-row { display: flex; gap: 32px; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; }
 
@@ -3913,7 +3913,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .kpi-text .kpi-value.amber { color: #d97706; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Register Card Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Register Card ── */
 
 .qp-scope .register-card {
   background: #fff;
@@ -3948,7 +3948,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .toolbar-spacer { flex: 1; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Table Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Table ── */
 
 .qp-scope .data-table { width: 100%; border-collapse: collapse; }
 
@@ -4116,7 +4116,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .page-btn.active { background: #1a3b6b; color: #fff; border-color: #1a3b6b; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Buttons Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Buttons ── */
 
 .qp-scope .btn {
   display: inline-flex;
@@ -4159,7 +4159,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .btn-icon:hover { background: #f3f4f6; color: #374151; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Download split button Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Download split button ── */
 
 .qp-scope .split-btn { display: flex; }
 
@@ -4167,7 +4167,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .split-btn .btn-right { border-radius: 0 5px 5px 0; padding: 7px 10px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Wizard layout Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Wizard layout ── */
 
 .qp-scope .wizard-page { display: flex; flex-direction: column; height: 100%; }
 
@@ -4599,7 +4599,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .dropdown-item:hover { background: #f9fafb; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Recent Activity right panel (wizard pages) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Recent Activity right panel (wizard pages) ── */
 
 .qp-scope .wizard-layout { display: flex; flex: 1; overflow: hidden; }
 
@@ -4648,7 +4648,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .rap-item-text { color: #6b7280; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Location display card Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Location display card ── */
 
 .qp-scope .loc-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 8px; margin-bottom: 12px; }
 
@@ -4658,7 +4658,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .loc-field-val { font-size: 12px; color: #111827; font-weight: 500; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Location map placeholder Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Location map placeholder ── */
 
 .qp-scope .loc-map-wrap { border: 1px solid #e5e7eb; border-radius: 6px; height: 100px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; color: #9ca3af; font-size: 11px; background: #fafafa; margin-bottom: 8px; }
 
@@ -4666,7 +4666,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .loc-map-label { font-size: 11px; color: #6b7280; margin-bottom: 4px; font-weight: 500; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Additional insured / org tables Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Additional insured / org tables ── */
 
 .qp-scope .section-table-header { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 8px; }
 
@@ -4699,15 +4699,15 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .org-type-option:hover { background: #f3f4f6; color: #1a3b6b; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ KPI improvements Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── KPI improvements ── */
 
 .qp-scope .kpi-icon-doc { width: 38px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Wizard page wrapper Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Wizard page wrapper ── */
 
 .qp-scope .wizard-page { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Flag phone input Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Flag phone input ── */
 
 .qp-scope .phone-input-wrap { display: flex; align-items: center; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; background: #fff; }
 
@@ -4729,11 +4729,11 @@ span.ap-th-lbl { cursor: default; }
 .qp-scope .form-grid-3 { grid-template-columns: 1fr 1fr; }
 }
 
-/* Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+/* ═══════════════════════════════════════════════════════
    Sprint 1 Dashboard Enhancements
-   Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â */
+   ═══════════════════════════════════════════════════════ */
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ KPI Stat Row (matches OutSystems InsureEdge theme) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── KPI Stat Row (matches OutSystems InsureEdge theme) ── */
 
 .qp-scope .kpi-stats-row {
   display: flex;
@@ -4791,7 +4791,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .kpi-stat-icon { flex-shrink: 0; line-height: 0; margin-left: 12px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Sidebar collapse Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Sidebar collapse ── */
 
 .qp-scope .sidebar-collapsed {
   width: 46px !important;
@@ -4828,10 +4828,10 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .sidebar-icon-item.active { background: #eff6ff; color: #1a3b6b; }
 
-/* (kpi-cards-row and activity-section removed Ã¢â‚¬â€ KPIs use .kpi-stats-row now,
+/* (kpi-cards-row and activity-section removed — KPIs use .kpi-stats-row now,
     Recent Activity lives only in the sidebar) */
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Column sort Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Column sort ── */
 
 .qp-scope .th-sortable {
   display: flex;
@@ -4848,7 +4848,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .sort-arrow.sort-active { color: #1a3b6b; font-size: 11px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Column filter icon (funnel SVG per column) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Column filter icon (funnel SVG per column) ── */
 
 .qp-scope .col-filter-icon {
   display: inline-flex;
@@ -4870,7 +4870,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .col-filter-icon.filter-open { color: #fff; background: #1a3b6b; border-radius: 4px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Two-Tab Filter Popup (fpopup) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Two-Tab Filter Popup (fpopup) ── */
 
 .qp-scope .fpopup {
   background: #fff;
@@ -5077,7 +5077,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .fpopup-btn-apply:hover { background: #162d53; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Applied Filters Bar (below toolbar, above table) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Applied Filters Bar (below toolbar, above table) ── */
 
 .qp-scope .applied-filters-bar {
   display: flex;
@@ -5151,17 +5151,17 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .clear-all-filters-btn:hover { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Filtered column header highlight Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Filtered column header highlight ── */
 
 .qp-scope .th-filtered { background: #eff6ff !important; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Column panel trigger open state Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Column panel trigger open state ── */
 
 .qp-scope .col-panel-trigger { color: #9ca3af; }
 
 .qp-scope .col-panel-trigger.col-panel-open { color: #1a3b6b; background: #e8f0fe; border-radius: 4px; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Active filter chips (legacy, kept for fallback) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Active filter chips (legacy, kept for fallback) ── */
 
 .qp-scope .filter-chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
@@ -5189,7 +5189,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .filter-chip button:hover { color: #1d4ed8; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Loading state Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Loading state ── */
 
 .qp-scope .table-loading {
   display: flex;
@@ -5213,7 +5213,7 @@ span.ap-th-lbl { cursor: default; }
 
 @keyframes qp-spin { to { transform: rotate(360deg); } }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Pagination enhancements Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Pagination enhancements ── */
 
 .qp-scope .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -5229,7 +5229,7 @@ span.ap-th-lbl { cursor: default; }
   color: #6b7280;
 }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Back to top button Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Back to top button ── */
 
 .qp-scope .back-to-top {
   position: fixed;
@@ -5253,13 +5253,13 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .back-to-top:hover { background: #162d53; transform: translateY(-2px); }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ data-row hover highlight Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── data-row hover highlight ── */
 
 .qp-scope .data-row { cursor: pointer; }
 
 .qp-scope .data-row:hover td { background: #f0f7ff !important; transition: background 0.1s; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Sidebar body / title (collapsed sidebar strip) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Sidebar body / title (collapsed sidebar strip) ── */
 
 .qp-scope .sidebar-body {
   flex: 1;
@@ -5294,7 +5294,7 @@ span.ap-th-lbl { cursor: default; }
   transform: rotate(180deg);
 }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Column panel (Modify Columns Display) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Column panel (Modify Columns Display) ── */
 
 .qp-scope .col-panel {
   background: #fff;
@@ -5343,7 +5343,7 @@ span.ap-th-lbl { cursor: default; }
   pointer-events: none;
 }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Column panel trigger icon in header Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Column panel trigger icon in header ── */
 
 .qp-scope .col-panel-trigger {
   cursor: pointer;
@@ -5351,7 +5351,7 @@ span.ap-th-lbl { cursor: default; }
 
 .qp-scope .col-panel-trigger:hover svg { fill: #374151; }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ Google Places Autocomplete dropdown Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ── Google Places Autocomplete dropdown ── */
 
 .qp-scope .pac-container {
   z-index: 10000 !important;

@@ -15,6 +15,12 @@ export interface ScreenListItem {
 }
 
 export const groupsApi = {
+  // NOTE: the API has no /groups/import endpoint yet, so this currently fails with 404/405.
+  importFile: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post('/groups/import', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
+  },
   list: (params: {
     search?: string; status?: string; sortBy?: string;
     sortOrder?: string; page?: number; pageSize?: number;
