@@ -123,6 +123,41 @@ public class DoNotRenewNoticeTests
     public void Only_an_active_row_can_be_set_to_do_not_renew(string? status, bool allowed) =>
         (InsureEdge.Infrastructure.Repositories.PolicyQuoteRepository.DoNotRenewBlockedReason(status) == null).Should().Be(allowed);
 
+    // ── CR-5: one bad policy does not stop the 60-day run ──────────────────
+
+    [Fact]
+    public async Task Email_run_continues_after_a_failing_policy()
+    {
+        var handled = new List<string>();
+        var (sent, failed) = await DoNotRenewNoticeService.ForEachPolicyAsync(new[] { "A", "B", "C", "D" }, p => p, p =>
+        {
+            handled.Add(p);
+            return p switch
+            {
+                "B" => throw new InvalidOperationException("corrupt notice row"),
+                "C" => Task.FromResult<bool?>(null), // email mode Off: neither sent nor failed
+                _ => Task.FromResult<bool?>(true),
+            };
+        }, NullLogger.Instance, CancellationToken.None);
+
+        handled.Should().Equal("A", "B", "C", "D");
+        sent.Should().Be(2);
+        failed.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Email_run_stops_on_cancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        var act = () => DoNotRenewNoticeService.ForEachPolicyAsync(new[] { "A", "B" }, p => p, _ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        }, NullLogger.Instance, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
     // ── Background pieces ──────────────────────────────────────────────────
 
     [Fact]

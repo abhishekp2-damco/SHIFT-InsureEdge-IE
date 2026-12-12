@@ -115,6 +115,33 @@ public class DoNotRenewNoticeService : IDoNotRenewNoticeService
     internal static bool IsDueForEmail(DateOnly? expiry, DateOnly today) =>
         expiry.HasValue && expiry.Value >= today && expiry.Value <= today.AddDays(EmailDaysBeforeExpiry);
 
+    /// <summary>
+    /// Runs <paramref name="send"/> for each policy and counts the outcome: true = sent, false = failed,
+    /// null = nothing sent and not a failure (email mode Off). An exception is logged and counted as failed,
+    /// and the loop continues; only cancellation stops it.
+    /// </summary>
+    internal static async Task<(int Sent, int Failed)> ForEachPolicyAsync<T>(IEnumerable<T> items, Func<T, string?> name,
+        Func<T, Task<bool?>> send, ILogger log, CancellationToken ct)
+    {
+        int sent = 0, failed = 0;
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var outcome = await send(item);
+                if (outcome == true) sent++;
+                else if (outcome == false) failed++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                failed++;
+                log.LogError(ex, "Do Not Renew email failed for policy {PolicyNumber}.", name(item));
+            }
+        }
+        return (sent, failed);
+    }
+
     public async Task<DailyJobResult> SendDueHbNonrenewalEmailsAsync(DateOnly today, CancellationToken ct = default)
     {
         var latest = today.AddDays(EmailDaysBeforeExpiry);
@@ -129,17 +156,17 @@ public class DoNotRenewNoticeService : IDoNotRenewNoticeService
 
         // One email per policy, with the latest uploaded notice.
         var due = pending.GroupBy(u => u.PolicyId).Select(g => g.OrderByDescending(u => u.Id).First()).ToList();
-        int sent = 0, failed = 0;
-        foreach (var item in due)
+
+        // Code review CR-5: each policy is handled on its own, so one bad notice row, template lookup or SQL
+        // error does not stop the emails of every policy after it.
+        var (sent, failed) = await ForEachPolicyAsync(due, item => item.PolicyNumber, async item =>
         {
-            ct.ThrowIfCancellationRequested();
             var attachment = await PolicyNoticeService.GetDocumentAttachmentAsync(_db, _blob, item.PolicyId, item.PolicyDocumentId, ct);
             if (attachment == null)
             {
-                failed++;
                 _log.LogWarning("Do Not Renew email: the uploaded notice {DocumentId} of policy {PolicyNumber} could not be read.",
                     item.PolicyDocumentId, item.PolicyNumber);
-                continue;
+                return false;
             }
 
             var result = await _email.SendAsync(new PolicyEmailRequest(item.PolicyId, PolicyEmailTemplateCodes.NonRenewedByHb,
@@ -151,15 +178,13 @@ public class DoNotRenewNoticeService : IDoNotRenewNoticeService
                 await _db.PolicyNoticeUploads
                     .Where(u => u.PolicyId == item.PolicyId && u.NoticeKind == PolicyNoticeUploadKinds.Nonrenewal && u.EmailedOn == null)
                     .ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailedOn, now), ct);
-                sent++;
+                return true;
             }
-            else
-            {
-                // Off mode reports success with nothing sent; the policy stays pending until emails are on.
-                if (!result.Success) failed++;
-                _log.LogInformation("Do Not Renew email for policy {PolicyNumber}: {Message}", item.PolicyNumber, result.Message);
-            }
-        }
+
+            // Off mode reports success with nothing sent; the policy stays pending until emails are on.
+            _log.LogInformation("Do Not Renew email for policy {PolicyNumber}: {Message}", item.PolicyNumber, result.Message);
+            return result.Success ? null : false;
+        }, _log, ct);
 
         return new DailyJobResult(sent,
             $"{due.Count} Do Not Renew polic{(due.Count == 1 ? "y" : "ies")} due; emailed {sent}, failed {failed}.");
