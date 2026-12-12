@@ -2227,7 +2227,7 @@ public class PolicyQuoteRepository : IPolicyQuoteRepository
             .Include(p => p.Commissions).ThenInclude(c => c.Intermediary)
             .Include(p => p.Commissions).ThenInclude(c => c.Transactions)
             .Where(p => p.ClientId == clientId && p.PolicyNumber == policyNumber
-                        && (p.PolicyStatus == "Active" || p.PolicyStatus == PolicyRules.StatusPendingCancellation))
+                        && LegacyValues.InForceStatuses.Contains(p.PolicyStatus!))
             .OrderByDescending(p => p.Id)
             .FirstOrDefaultAsync();
         if (policy == null) return null;

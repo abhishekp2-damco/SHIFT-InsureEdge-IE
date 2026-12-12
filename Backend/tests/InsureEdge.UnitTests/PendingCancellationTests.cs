@@ -96,6 +96,23 @@ public class PendingCancellationTests
     }
 
     [Fact]
+    public void Sql_status_lists_cover_every_stored_pending_cancellation_spelling()
+    {
+        // CR-9: every value NormalizePolicyStatus reads as Pending Cancellation is in the SQL filter lists.
+        foreach (var stored in new[] { "PENDINGCANCELLATION", "PENDING CANCELLATION" })
+        {
+            LegacyValues.NormalizePolicyStatus(stored).Should().Be(PolicyRules.StatusPendingCancellation);
+            LegacyValues.PendingCancellationStatuses.Should().Contain(stored);
+            LegacyValues.InForceStatuses.Should().Contain(stored);
+        }
+        LegacyValues.InForceStatuses.Should().Contain("Active").And.NotContain("Cancelled");
+
+        using var db = NewDb();
+        db.Policies.Where(p => LegacyValues.PendingCancellationStatuses.Contains(p.PolicyStatus!)).ToQueryString()
+            .Should().Contain("N'PENDING CANCELLATION'");
+    }
+
+    [Fact]
     public void Pending_cancellation_row_is_picked_over_an_older_cancelled_row()
     {
         var rows = new[] { (Id: 1L, Status: "Cancelled"), (Id: 2L, Status: PolicyRules.StatusPendingCancellation) }

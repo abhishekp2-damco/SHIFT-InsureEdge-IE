@@ -63,6 +63,15 @@ public static class LegacyValues
     /// <summary>Stored values meaning "Do not renew" (the app's and OutSystems'), for SQL filters.</summary>
     public static readonly string[] DoNotRenewStatuses = { PolicyRules.StatusDoNotRenew, "NONRENEWED" };
 
+    /// <summary>
+    /// Stored values meaning "Pending Cancellation", for SQL filters (code review CR-9). The converter normalizes
+    /// on read only, so a query must list both spellings NormalizePolicyStatus accepts.
+    /// </summary>
+    public static readonly string[] PendingCancellationStatuses = { PolicyRules.StatusPendingCancellation, "PENDING CANCELLATION" };
+
+    /// <summary>Stored values of an in-force policy that may be cancelled or paid: Active or Pending Cancellation.</summary>
+    public static readonly string[] InForceStatuses = { "Active", PolicyRules.StatusPendingCancellation, "PENDING CANCELLATION" };
+
     /// <summary>OutSystems account (entity) type → app insured type: Individual, or Business for every legal entity.</summary>
     public static string NormalizeAccountType(string value)
     {

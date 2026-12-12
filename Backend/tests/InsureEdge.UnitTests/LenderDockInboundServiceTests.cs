@@ -13,8 +13,8 @@ public class LenderDockInboundServiceTests
     [Fact]
     public void Pending_cancellation_policies_can_be_paid_and_found()
     {
-        LenderDockInboundService.PayableStatuses.Should().BeEquivalentTo("Active", PolicyRules.StatusPendingCancellation);
-        LenderDockInboundService.SearchableStatuses.Should().BeEquivalentTo("Active", PolicyRules.StatusPendingCancellation, "Cancelled");
+        LenderDockInboundService.PayableStatuses.Should().BeEquivalentTo("Active", PolicyRules.StatusPendingCancellation, "PENDING CANCELLATION");
+        LenderDockInboundService.SearchableStatuses.Should().BeEquivalentTo("Active", PolicyRules.StatusPendingCancellation, "PENDING CANCELLATION", "Cancelled");
     }
 
     [Fact]

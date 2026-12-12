@@ -241,7 +241,7 @@ public class PendingCancellationService : IPendingCancellationService
 
     public async Task<DailyJobResult> ReinstatePaidPoliciesAsync(DateOnly today, CancellationToken ct = default)
     {
-        var pending = await _db.Policies.Where(p => p.PolicyStatus == PolicyRules.StatusPendingCancellation).ToListAsync(ct);
+        var pending = await _db.Policies.Where(p => LegacyValues.PendingCancellationStatuses.Contains(p.PolicyStatus!)).ToListAsync(ct);
         if (pending.Count == 0) return new DailyJobResult(0, "No Pending Cancellation policies.");
 
         var ids = pending.Select(p => p.Id).ToList();

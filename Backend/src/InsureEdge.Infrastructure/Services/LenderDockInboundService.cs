@@ -24,10 +24,10 @@ public class LenderDockInboundService
     /// In-force statuses a lender can pay. Go-Live WP-4 (CR-3): a Pending Cancellation policy is still in force,
     /// and a lender payment is exactly what clears its late installment (the reinstate job then sets it Active).
     /// </summary>
-    internal static readonly string[] PayableStatuses = { "Active", PolicyRules.StatusPendingCancellation };
+    internal static readonly string[] PayableStatuses = LegacyValues.InForceStatuses;
 
     /// <summary>Statuses LenderDock search returns: the payable ones plus Cancelled.</summary>
-    internal static readonly string[] SearchableStatuses = { "Active", PolicyRules.StatusPendingCancellation, "Cancelled" };
+    internal static readonly string[] SearchableStatuses = LegacyValues.InForceStatuses.Append("Cancelled").ToArray();
 
     // POST /payment
     public async Task<bool> RecordPaymentAsync(LenderDockPaymentRequest req)
