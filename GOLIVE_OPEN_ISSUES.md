@@ -134,3 +134,40 @@ VALUES (1, N'CancelNonrenewNotice', N'AL', N'AlabamaNoticeOfCancellationOrNonren
 - **Canada is not in the SQL Server data.** The PostgreSQL script `048_canada_reference` added Canada and its provinces (UM-12). On SQL Server, `Country`/`State` are legacy OutSystems tables copied from the server. Check whether the server has Canada before adding rows.
 - **`PolicyTransactionType` (incl. `Bound`) and the other app lookup tables are only seeded by the local dev data (`009`).** A QA/production app database needs them loaded, or Bind fails.
 - **Group import has no API endpoint.** The Import button on User Groups posts to `/api/groups/import`, which does not exist. It used to close as if it worked; it now shows the error.
+
+## 7. Code review of the Go-Live work (12-Dec-2026, `/code-review high` on `f3b15eb^..8a3eab4`)
+
+**All 10 fixed** on `feature/golive-code-review` (12-Dec, one commit each, `99f82f1`..`6525406`, not pushed or merged), with tests: 504 backend and 80 frontend tests pass. Line numbers below are at `1528150`. See "What the fixes decided" below for the points that still need your confirmation.
+
+### Must fix
+| # | WP | Where | Problem | Suggested fix |
+|---|---|---|---|---|
+| CR-1 | 4 | `PendingCancellationService.cs:224` (reinstate) | A Pending Cancellation policy goes back to Active while still unpaid. "Still late" means status PENDING or FAILED only (`UnpaidStatuses`, line 43); Tranzpay also uses PROCESSING, DECLINED, ERROR, FAILURE, CREATE_FAILED with `IsPaid = false`. Once reinstated, the start job never picks it again. | Treat an installment as late when `IsPaid != true && CancelledOn == null` (exclude only CANCELLED). |
+| CR-2 | 4 | `PendingCancellationService.cs:107` (start) | The start job matches `DueDate == yesterday` and only PENDING/FAILED. A missed run (API down at 03:00, job off) skips those installments for good; DECLINED/ERROR/FAILURE are never picked. | Match `DueDate <= yesterday` and `IsPaid != true`; drop the status list. Ties to decision D5/D6. |
+| CR-3 | 4 | `LenderDockInboundService.cs:32` and `:58` | LenderDock payments and search only accept `Active` policies, so a lender cannot pay a Pending Cancellation policy, which is exactly when they need to. | Also accept `PENDINGCANCELLATION`; check the other Active-only filters too (endorse, cancel/rewrite: decision D9). |
+| CR-4 | 3 | `PolicyQuoteRepository.cs:2647` (`SubmitDoNotRenewAsync`) | The notice is uploaded to the row chosen by `CurrentPolicyIdAsync` (`PickCurrent`), but submit takes the newest `Active` row and requires the notice on that row. With a newer Bound endorsement row, submit always says "Please use the Upload Non-Renew Notice button". | Pick the row with `CurrentPolicyIdAsync` (then check it is Active), or accept a notice on any row of the policy number. |
+| CR-5 | 3 | `DoNotRenewNoticeService.cs:133` | No try/catch per policy in the 60-day email loop: one bad policy stops the rest of the run, every day. | Wrap each policy, log, count as failed, continue (as `PendingCancellationService` does). |
+| CR-6 | 1 | `DocumentPackageBuilder.cs:360` | Download Quote / Share Quote now fail for a client without all Go-Live templates. The default package requires `QuoteDecPageNew` + 3 new parts; `020` seeds rows only for clients that already have `QuoteDecPageNew`. Before, only `QuoteProposalDeclarationPage` was needed. | Fall back to `QuoteProposalDeclarationPage` when `QuoteDecPageNew` is missing, or make parts 2–4 optional until configured. |
+
+### Polish
+| # | WP | Where | Problem | Suggested fix |
+|---|---|---|---|---|
+| CR-7 | 2 | `PolicySummaryPage.tsx:647` | After uploading the cancel notice, the user can change the effective date, Requested By or reason; the old notice is still emailed. | Clear the uploaded notice when any of those fields changes. |
+| CR-8 | 2/3 | `PolicyQuoteRepository.cs:2431` (`HasUploadedNoticeAsync`) | Any Client Documents upload (`TransactionType = 'ClientUpload'`) counts as the notice, so an unrelated file could be sent as the Notice of Cancellation. | Save notices with their own TransactionType, or record them in `PolicyNoticeUpload`, and check that. |
+| CR-9 | 4 | `PendingCancellationService.cs:220`, `PolicyQuoteRepository.cs:2230` | `LegacyValues` maps `PENDING CANCELLATION` (with a space) on read only; SQL filters compare to `PENDINGCANCELLATION` and miss such rows. | Add a `PendingCancellationStatuses` list (like `DoNotRenewStatuses`) and use `Contains`, or drop the space variant if it never occurs. Ties to D7. |
+| CR-10 | 2 | `PoliciesController.cs:234` | Cancel-notice download doesn't check the effective date: a missing value binds to 01/01/0001 and goes into the notice. | Make `CancellationEffectiveDate` `DateOnly?` and return 400 when it is missing. |
+
+Also planned from the handoff: the WP-4 "unpaid installment" filter is written twice in `PendingCancellationService.cs` (lines 107–108 and 224–228). Fixing CR-1/CR-2 through one tested helper covers this. **Done:** both jobs use `IsUnpaidInstallment`.
+
+### What the fixes decided (confirm or change)
+| # | Commit | Decision taken | Open point |
+|---|---|---|---|
+| CR-1/2 | `99f82f1` | Unpaid = `IsPaid != true`, no `CancelledOn`, any status but SUCCESS (a cancelled *payment attempt* still counts as unpaid). The start job looks back **7 days** (`CatchUpDays`), not just yesterday, and the notice shows the oldest unpaid due date. | **D5/D6 assumed** (FAILED counts; catch up 7 days). Older arrears are not picked, so go-live doesn't flag every old unpaid row at once. |
+| CR-3 | `6deddef` | LenderDock payment and search accept Pending Cancellation. LenderDock has no Pending Cancellation status value, so search reports it like Active (NBS / Renewal). | Confirm the LenderDock status mapping. Endorse and Cancel/Rewrite are still Active-only: **decision D9** still open. |
+| CR-4 | `3d40180` | Submit Do Not Renew uses the current row (same rule as upload and cancel) and allows only an Active row. A Bound/Draft current row gets the "associated bound/draft quote" message; an unknown policy returns 404. | Do Not Renew on a Pending Cancellation policy stays blocked (D9 default). |
+| CR-5 | `5b06f8c` | Per-policy try/catch in the 60-day Do Not Renew run. | — |
+| CR-6 | `dfab30c` | Built-in package (no `DocumentPackagePart` rows): Quote Proposal starts with `QuoteDecPageNew` if set up, else `QuoteProposalDeclarationPage`; documents 2–4 are optional there. Configured rows (020) stay strict. | Once every client has the Go-Live templates, consider making the fallback strict again. |
+| CR-7 | `1337571` | Changing date, Requested By, reason or Other Reason clears the uploaded cancel notice. | — |
+| CR-8 | `c2ad878` | Notice uploads are saved as `TransactionType = 'StateNoticeUpload'` and listed under Client Documents; only that type passes the notice check. | **Deploy note:** a notice uploaded before this change (as `ClientUpload`) must be uploaded again before Submit. |
+| CR-9 | `19b9897` | `LegacyValues.PendingCancellationStatuses` / `InForceStatuses` list both spellings for SQL filters. | D7 still open: if OutSystems uses another value, add it there. |
+| CR-10 | `6525406` | The cancel-notice download returns 400 without an effective date. | — |
