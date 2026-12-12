@@ -54,9 +54,95 @@ function padTime(n: number) { return String(Math.max(0, n)).padStart(2, '0'); }
 
 function CalendarIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <rect x="3" y="4.5" width="18" height="16" rx="1.5"/><path d="M3 9h18M8 4.5V3M16 4.5V3M7 12h2M11 12h2M15 12h2M7 15.5h2M11 15.5h2M15 15.5h2"/>
     </svg>
+  );
+}
+
+
+// ── Legacy-style date picker (OutSystems look: year + blue month, circled today, future days disabled) ──
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const isoOf = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const shownOf = (iso: string) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${m}-${d}-${y}`; };
+function parseShown(t: string): string | null {
+  const m = t.trim().match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (!m) return null;
+  const mo = Number(m[1]), da = Number(m[2]), y = Number(m[3]);
+  const dt = new Date(y, mo - 1, da);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== da) return null;
+  return isoOf(y, mo - 1, da);
+}
+
+function LegacyDatePicker({ value, onChange, invalid }: { value: string; onChange: (iso: string) => void; invalid?: boolean }) {
+  const today = new Date();
+  const todayIso = isoOf(today.getFullYear(), today.getMonth(), today.getDate());
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [text, setText] = useState(shownOf(value));
+  const base = value ? new Date(value + 'T00:00:00') : today;
+  const [view, setView] = useState({ y: base.getFullYear(), m: base.getMonth() });
+  useEffect(() => { setText(shownOf(value)); }, [value]);
+  useEffect(() => {
+    if (!open || !wrapRef.current) return;
+    const r = wrapRef.current.getBoundingClientRect();
+    const H = 392, W = 382;
+    const top = r.bottom + 4 + H > window.innerHeight ? Math.max(8, r.top - 4 - H) : r.bottom + 4;
+    setPos({ top, left: Math.max(8, Math.min(r.left, window.innerWidth - W - 8)) });
+  }, [open]);
+
+  const first = new Date(view.y, view.m, 1);
+  const start = new Date(view.y, view.m, 1 - first.getDay());
+  const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+  const canNext = view.y * 12 + view.m < today.getFullYear() * 12 + today.getMonth();
+  const step = (n: number) => setView(v => { const t = new Date(v.y, v.m + n, 1); return { y: t.getFullYear(), m: t.getMonth() }; });
+  const commit = (t: string) => {
+    const iso = parseShown(t);
+    if (iso && iso <= todayIso) onChange(iso); else { setText(shownOf(value)); }
+  };
+
+  return (
+    <div className="mp-date" ref={wrapRef}>
+      <input type="text" value={text} autoComplete="off" className={invalid ? 'mp-err' : ''}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+        onChange={e => setText(e.target.value)}
+        onBlur={e => commit(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') { commit(text); setOpen(false); } if (e.key === 'Escape') setOpen(false); }} />
+      <button type="button" tabIndex={-1} aria-label="Pick date" onMouseDown={e => { e.preventDefault(); setOpen(o => !o); }}>
+        <CalendarIcon />
+      </button>
+      {open && (
+        <>
+          <div className="mp-cal-backdrop" onMouseDown={() => setOpen(false)} />
+          <div className="mp-cal" style={{ top: pos.top, left: pos.left }} onMouseDown={e => e.preventDefault()}>
+            <div className="mp-cal-head">
+              <span className="mp-cal-year">{view.y}</span>
+              <span className="mp-cal-month">{MONTHS[view.m]}</span>
+              <span className="mp-cal-nav">
+                <button type="button" aria-label="Previous month" onClick={() => step(-1)}>&#8249;</button>
+                {canNext && <button type="button" aria-label="Next month" onClick={() => step(1)}>&#8250;</button>}
+              </span>
+            </div>
+            <div className="mp-cal-grid mp-cal-dow">
+              {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => <span key={d}>{d}</span>)}
+            </div>
+            <div className="mp-cal-grid">
+              {cells.map(d => {
+                const iso = isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+                const other = d.getMonth() !== view.m;
+                const future = iso > todayIso;
+                const cls = ['mp-cal-day', other || future ? 'mp-cal-off' : '', iso === todayIso ? 'mp-cal-today' : '', iso === value ? 'mp-cal-sel' : ''].join(' ');
+                return (
+                  <button key={iso} type="button" className={cls} disabled={future}
+                    onClick={() => { onChange(iso); setOpen(false); }}>{d.getDate()}</button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -85,7 +171,6 @@ export default function MakePaymentPage() {
   const [apiError,     setApiError]     = useState<string | null>(null);
   const [countdown,    setCountdown]    = useState(8);
 
-  const dateInputRef = useRef<HTMLInputElement>(null);
   const timerRef     = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -210,35 +295,39 @@ export default function MakePaymentPage() {
     <div style={{ padding: '40px 28px', color: '#dc2626', fontSize: 13 }}>Transaction not found.</div>
   );
 
+  const dash = (v: string | null | undefined) => (v && String(v).trim() ? v : '-');
+  const sum: [string, string][] = [
+    ['Mortgagee', header.mortgagee || ''],
+    ['Policy Number', header.policy_number],
+    ['Insured Name', header.insured_name],
+    ['Total Premium', fmtUSD(header.total_premium).replace('USD ', 'USD ').replace(/(\d)(?=(\d{3})+\.)/g, '$1,')],
+    ['Total Installment Due', fmtUSD(header.total_installment_due).replace(/(\d)(?=(\d{3})+\.)/g, '$1,')],
+  ];
+  const money = (v: number | null | undefined) => (v == null ? '-' : Number(v).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,'));
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
-
-      <div style={{ flex: 1, padding: '22px 28px 0' }}>
-
-        <h1 className="page-title" style={{ marginBottom: 4 }}>Make Payment</h1>
-        <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 20 }}>
-          <button onClick={() => navigate('/billing')}
-            style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', cursor: 'pointer', fontSize: 13 }}>
-            Policy Payments
-          </button>
+    <div className="mp-page">
+      <div className="mp-body">
+        <div className="page-title">Make Payment</div>
+        <div className="mp-crumb">
+          <button type="button" onClick={() => navigate('/billing')}>Policy Payments</button>
           <span> / Make Payment</span>
         </div>
 
-        {/* Policy Summary Bar */}
-        <div className="grid-wrapper" style={{ marginBottom: 16, borderRadius: 10 }}>
-          <div style={{ display: 'flex' }}>
-            <SummaryField label="Mortgagee"             value={header.mortgagee || ''}               borderRight />
-            <SummaryField label="Policy Number"         value={header.policy_number}                 borderRight />
-            <SummaryField label="Insured Name"          value={header.insured_name}         blue      borderRight />
-            <SummaryField label="Total Premium"         value={fmtUSD(header.total_premium)}          borderRight />
-            <SummaryField label="Total Installment Due" value={fmtUSD(header.total_installment_due)} />
-          </div>
+        {/* Policy summary */}
+        <div className="mp-card mp-summary">
+          {sum.map(([l, v]) => (
+            <div className="mp-sum" key={l}>
+              <div className="mp-sum-l">{l}</div>
+              <div className="mp-sum-v">{v || '\u00a0'}</div>
+            </div>
+          ))}
         </div>
 
-        {/* Billing Detail Table */}
-        <div className="grid-wrapper" style={{ marginBottom: 16 }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="dm-grid">
+        {/* Billing detail table */}
+        <div className="mp-card mp-table-card">
+          <div className="mp-table-wrap">
+            <table className="mp-table">
               <thead>
                 <tr>
                   {['Transaction Type','Product','Effective Date','Expiration Date','Due Date',
@@ -249,18 +338,18 @@ export default function MakePaymentPage() {
               </thead>
               <tbody>
                 {transactions.length === 0
-                  ? <tr className="grid-row"><td colSpan={9} style={{ textAlign: 'center', color: '#9ca3af', padding: 20 }}>No Data Available</td></tr>
+                  ? <tr><td colSpan={9}>No Data Available</td></tr>
                   : transactions.map(t => (
-                    <tr key={t.id} className="grid-row">
-                      <td>{t.transaction_type}</td>
-                      <td>{t.product}</td>
-                      <td>{fmtDate(t.effective_date)}</td>
-                      <td>{fmtDate(t.expiration_date)}</td>
-                      <td>{fmtDate(t.due_date)}</td>
-                      <td style={{ textAlign: 'right' }}>{fmtNum(t.total_premium_usd)}</td>
-                      <td style={{ textAlign: 'right' }}>{fmtNum(t.due_usd)}</td>
-                      <td style={{ textAlign: 'right' }}>{fmtNum(t.total_due_usd)}</td>
-                      <td style={{ textAlign: 'right' }}>{fmtNum(t.amount_usd)}</td>
+                    <tr key={t.id}>
+                      <td>{dash(t.transaction_type)}</td>
+                      <td>{dash(t.product)}</td>
+                      <td>{t.effective_date ? fmtDate(t.effective_date) : '-'}</td>
+                      <td>{t.expiration_date ? fmtDate(t.expiration_date) : '-'}</td>
+                      <td>{t.due_date ? fmtDate(t.due_date) : '-'}</td>
+                      <td>{money(t.total_premium_usd)}</td>
+                      <td>{money(t.due_usd)}</td>
+                      <td>{money(t.total_due_usd)}</td>
+                      <td>{money(t.amount_usd)}</td>
                     </tr>
                   ))
                 }
@@ -269,90 +358,76 @@ export default function MakePaymentPage() {
           </div>
         </div>
 
-        {/* Payment Entry Form */}
-        <div className="grid-wrapper" style={{ marginBottom: 16, padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
+        {/* Payment entry form */}
+        <div className="mp-card mp-pay">
+          <div className="mp-pay-amount">
+            <div className="mp-pay-amount-v">USD {money(header.total_installment_due)}</div>
+            <div className="mp-pay-amount-l">Payment Amount</div>
+          </div>
+
+          <div className="mp-pay-form">
+            <div className="mp-f">
+              <label><span className="mp-req">*</span> Payment Mode</label>
+              <div className="mp-select">
+                <select value={paymentMode} className={fieldErrors.mode ? 'mp-err' : ''}
+                  onChange={e => { setPaymentMode(e.target.value); setFieldErrors(p => ({ ...p, mode: undefined })); }}>
+                  <option value="">Select...</option>
+                  <option value="Check">Check</option>
+                  <option value="ACH Transfer">ACH Transfer</option>
+                </select>
+                <svg className="mp-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+              {fieldErrors.mode && <p style={ERR_TEXT}><span style={{ color: '#dc2626' }}>&#9679; </span>{fieldErrors.mode}</p>}
+            </div>
+
+            <div className="mp-f">
+              <label><span className="mp-req">*</span> Payment Date</label>
+              <LegacyDatePicker value={paymentDate} invalid={!!fieldErrors.date}
+                onChange={iso => { setPaymentDate(iso); setFieldErrors(p => ({ ...p, date: undefined })); }} />
+              {fieldErrors.date && <p style={ERR_TEXT}><span style={{ color: '#dc2626' }}>&#9679; </span>{fieldErrors.date}</p>}
+            </div>
+
+            <div className="mp-f">
+              <label>Payment Ref Number</label>
+              <input type="text" value={refNumber} onChange={e => setRefNumber(e.target.value)} />
+            </div>
+
+            <div className="mp-f">
+              <label>Payment Ref Amount</label>
+              <input type="text" value={refAmount} onChange={e => setRefAmount(e.target.value)} />
+            </div>
+          </div>
+        </div>
+
+        {/* Hosted checkout (InsureEdge-only feature, kept below the legacy blocks) */}
+        <div className="mp-card mp-gateway">
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1a2e', marginBottom: 4 }}>Secure online payment</div>
-            <div style={{ fontSize: 12, color: '#6b7280' }}>
+            <div className="mp-gateway-t">Secure online payment</div>
+            <div className="mp-gateway-d">
               Continue to Tranzpay's hosted checkout. InsureEdge does not collect or store card or bank-account details.
             </div>
             {gatewayStatus && (
-              <div style={{ marginTop: 8, fontSize: 12, color: gatewayPaid ? '#15803d' : '#475569' }}>
+              <div className="mp-gateway-s" style={{ color: gatewayPaid ? '#15803d' : '#475569' }}>
                 Tranzpay status: <strong>{gatewayStatus}</strong>
               </div>
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-            {gatewayPaid && <button className="btn btn--outline" onClick={downloadReceipt}>Download Receipt</button>}
-            <button className="btn btn--primary" onClick={handleTranzpay} disabled={gatewaySubmitting || gatewayPaid}
+            {gatewayPaid && <button className="mp-btn" onClick={downloadReceipt}>Download Receipt</button>}
+            <button className="mp-btn mp-btn-primary" onClick={handleTranzpay} disabled={gatewaySubmitting || gatewayPaid}
               style={{ opacity: gatewaySubmitting || gatewayPaid ? 0.65 : 1 }}>
               {gatewayPaid ? 'Payment Complete' : gatewaySubmitting ? 'Connecting...' : 'Pay Now with Tranzpay'}
             </button>
           </div>
         </div>
 
-        {/* Payment Entry Form */}
-        <div className="grid-wrapper" style={{ marginBottom: 16, padding: '24px 28px', display: 'flex', alignItems: 'flex-start', gap: 40 }}>
-          <div style={{ minWidth: 160, textAlign: 'center', paddingTop: 8, flexShrink: 0 }}>
-            <div style={{ fontSize: 24, fontWeight: 700, color: '#1a1a2e', marginBottom: 4 }}>
-              USD {Number(header.total_installment_due).toFixed(2)}
-            </div>
-            <div style={{ fontSize: 12, color: '#6b7280' }}>Payment Amount</div>
-          </div>
-
-          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 24px' }}>
-            <div>
-              <label style={FIELD_LABEL}><span style={{ color: '#dc2626' }}>* </span>Payment Mode</label>
-              <select value={paymentMode}
-                onChange={e => { setPaymentMode(e.target.value); setFieldErrors(p => ({ ...p, mode: undefined })); }}
-                style={{ ...FIELD_INPUT, borderColor: fieldErrors.mode ? '#dc2626' : '#d1d5db' }}>
-                <option value="">Select...</option>
-                <option value="Check">Check</option>
-                <option value="ACH Transfer">ACH Transfer</option>
-              </select>
-              {fieldErrors.mode && <p style={ERR_TEXT}><span style={{ color: '#dc2626' }}>&#9679; </span>{fieldErrors.mode}</p>}
-            </div>
-
-            <div>
-              <label style={FIELD_LABEL}><span style={{ color: '#dc2626' }}>* </span>Payment Date</label>
-              <div style={{ position: 'relative' }}>
-                <input ref={dateInputRef} type="date" value={paymentDate}
-                  onChange={e => { setPaymentDate(e.target.value); setFieldErrors(p => ({ ...p, date: undefined })); }}
-                  style={{ ...FIELD_INPUT, borderColor: fieldErrors.date ? '#dc2626' : '#d1d5db', paddingRight: 36 }} />
-                <button type="button" tabIndex={-1}
-                  onClick={() => { try { (dateInputRef.current as any)?.showPicker?.(); } catch { /* unsupported */ } }}
-                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
-                  <CalendarIcon />
-                </button>
-              </div>
-              {fieldErrors.date && <p style={ERR_TEXT}><span style={{ color: '#dc2626' }}>&#9679; </span>{fieldErrors.date}</p>}
-            </div>
-
-            <div>
-              <label style={FIELD_LABEL}>Payment Ref Number</label>
-              <input type="text" value={refNumber} onChange={e => setRefNumber(e.target.value)} style={FIELD_INPUT} />
-            </div>
-
-            <div>
-              <label style={FIELD_LABEL}>Payment Ref Amount</label>
-              <input type="text" value={refAmount} onChange={e => setRefAmount(e.target.value)} style={FIELD_INPUT} />
-            </div>
-          </div>
-        </div>
-
-        {apiError && (
-          <div style={{ marginBottom: 12, padding: '10px 14px', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 6, fontSize: 13, color: '#991b1b' }}>
-            {apiError}
-          </div>
-        )}
-
-        <div style={{ height: 72 }} />
+        {apiError && <div className="mp-api-err">{apiError}</div>}
       </div>
 
-      {/* Sticky Footer */}
-      <div style={{ position: 'sticky', bottom: 0, zIndex: 10, background: '#fff', borderTop: '1px solid #e2e8f0', padding: '12px 28px', display: 'flex', justifyContent: 'flex-end', gap: 10, boxShadow: '0 -2px 8px rgba(0,0,0,.06)' }}>
-        <button className="btn btn--outline" onClick={() => navigate('/billing')}>Cancel</button>
-        <button className="btn btn--primary" onClick={handleSubmit} disabled={submitting}
+      {/* Sticky footer */}
+      <div className="mp-footer">
+        <button type="button" className="mp-btn" onClick={() => navigate('/billing')}>Cancel</button>
+        <button type="button" className="mp-btn mp-btn-primary" onClick={handleSubmit} disabled={submitting}
           style={{ opacity: submitting ? 0.65 : 1 }}>
           {submitting ? 'Processing…' : 'Clear Due Amount'}
         </button>

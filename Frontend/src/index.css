@@ -9339,3 +9339,31 @@ input.gl-chk:disabled:checked::after { border-color: #9ca3af; }
 .gd-edit:hover { color: #0B5AA0; border-color: #0B5AA0; background: #eaf4fc; }
 .gd-edit::after { content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); background: #1f2933; color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 4px; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 30; }
 .gd-edit:hover::after { opacity: 1; visibility: visible; }
+
+/* ── App shell (header search, user menu, rail, module drawer) – legacy look ── */
+.hdr-search input { width: 100%; box-sizing: border-box; border: 1px solid #aeb7c2; outline: none; }
+.hdr-search input:focus { border-color: #0b5aa0; }
+.hdr-search-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 0; background: transparent; border: 0; color: #0b5aa0; font-size: 14px; cursor: pointer; }
+.hdr-search-clear span { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #0b5aa0; color: #fff; font-size: 13px; line-height: 1; }
+.hdr-search-panel { position: absolute; top: 40px; left: 0; width: 100%; z-index: 999; background: #fff; border-radius: 4px; box-shadow: 0 4px 18px rgba(0, 0, 0, .18); }
+.hdr-search-tabs { display: flex; gap: 24px; padding: 0 16px; border-bottom: 2px solid #e1e4ea; }
+.hdr-search-tabs button { padding: 8px 0 6px; margin-bottom: -2px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #4d5156; font-size: 16px; cursor: pointer; }
+.hdr-search-tabs button.active { color: #0b5aa0; font-weight: 600; border-bottom-color: #0b5aa0; }
+.hdr-search-body { min-height: 230px; }
+.user-menu-card { position: absolute; right: 0; top: 36px; z-index: 1000; width: 220px; padding: 8px 0 0; background: #fff; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .18); }
+.user-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 16px; background: none; border: 0; color: #202124; font-size: 14px; text-align: left; cursor: pointer; }
+.user-menu-item:hover { background: #f3f5f8; }
+.user-menu-last { margin-top: 6px; padding: 8px 12px; border-top: 1px solid #e8eaee; color: #5b6472; font-size: 12px; text-align: center; }
+.rail-btn::before { display: none; }
+.rail-btn::after { padding: 8px 12px; border-radius: 4px; font-size: 14px; left: calc(100% + 6px); }
+.rail-btn:hover { background: #d9f0fb !important; }
+.rail-btn.rail-active:hover { background: #0B5AA0 !important; }
+.drawer-link:hover { background: #e6f2fb !important; }
+.drawer-link.active:hover { background: #0B5AA0 !important; }
+
+.user-menu-card { right: -10px; top: 44px; width: 220px; }
+.user-menu-item { height: 38px; gap: 16px; }
+.user-menu-item svg { width: 22px; height: 22px; }
+.hdr-search-tabs { border-bottom-width: 2px; }
+.hdr-search-tabs button { padding: 4px 0 8px; font-size: 16px; }
+.hdr-search-body { min-height: 232px; }
