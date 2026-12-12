@@ -22,6 +22,14 @@ IF NOT EXISTS (SELECT 1 FROM [InsureEdge_System_DEV].[dbo].[Module] WHERE Id = 1
 IF NOT EXISTS (SELECT 1 FROM [InsureEdge_System_DEV].[dbo].[Module] WHERE Id = 1012) INSERT INTO [InsureEdge_System_DEV].[dbo].[Module] (Id, ModuleName, IsActive, IsSubmodule, DisplayOrder, IsShowInMenu) VALUES (1012, N'Report Management', 1, 0, 12, 1);
 SET IDENTITY_INSERT [InsureEdge_System_DEV].[dbo].[Module] OFF;
 GO
+-- Group Rights cards follow the OutSystems navigation order (QA UGM-09; PostgreSQL 049_outsystems_group_rights_order).
+-- An UPDATE, not only the inserts above, so databases built before this change are corrected too.
+UPDATE m SET DisplayOrder = v.DisplayOrder
+FROM [InsureEdge_System_DEV].[dbo].[Module] m
+JOIN (VALUES (1001, 1), (1004, 2), (1005, 3), (1007, 4), (1006, 5), (1009, 6), (1011, 7), (1012, 8),
+             (1002, 9), (1003, 10), (1008, 11), (1010, 12)) AS v(Id, DisplayOrder) ON v.Id = m.Id
+WHERE m.DisplayOrder <> v.DisplayOrder;
+GO
 SET IDENTITY_INSERT [InsureEdge_System_DEV].[dbo].[AppScreen] ON;
 IF NOT EXISTS (SELECT 1 FROM [InsureEdge_System_DEV].[dbo].[AppScreen] WHERE Id = 1001) INSERT INTO [InsureEdge_System_DEV].[dbo].[AppScreen] (Id, ScreenName, ModuleId, ScreenCode, IsActive, IsShowInMenu) VALUES (1001, N'Dashboard', 1001, N'DASHBOARD', 1, 1);
 IF NOT EXISTS (SELECT 1 FROM [InsureEdge_System_DEV].[dbo].[AppScreen] WHERE Id = 1002) INSERT INTO [InsureEdge_System_DEV].[dbo].[AppScreen] (Id, ScreenName, ModuleId, ScreenCode, IsActive, IsShowInMenu) VALUES (1002, N'Client Management', 1002, N'CLIENTMGMT_LANDING', 1, 1);

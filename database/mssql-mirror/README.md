@@ -142,7 +142,20 @@ All code builds and the 274 unit tests pass; **nothing has been run against a SQ
 | Report Management catalogue (startup seed) | Converted (`Backend/src/InsureEdge.API/Database/005_report_catalog_seed.sql`) |
 | Everything else | Uses EF LINQ only, so it follows the generated mapping |
 | PostGIS rater lookup (`RaterFunctions`, `RpsRaster`) | Stays on PostgreSQL by design |
-| Opt-in integration tests (`DashboardPostgresIntegrationTests`, `ProducerReservationApiTests`, `ClaimRegistrationIntegrationTests`) | Still PostgreSQL; point at SQL Server once a server exists |
+| Opt-in PostgreSQL integration tests (`DashboardPostgresIntegrationTests`, `ProducerReservationApiTests`, `ClaimRegistrationIntegrationTests`) | No longer in the repository; only the unit tests remain |
+
+### PostgreSQL deploy scripts 045–049 on SQL Server
+The older open-issues files say these PostgreSQL scripts must run at deploy (now in `docs/archive/postgresql/db`).
+On SQL Server:
+
+| Script | What it did | SQL Server |
+|---|---|---|
+| `045_client_secondary_contacts` | `ClientContact.SortOrder`, `ClientOfficeContact` table, `ClientAddress.IsSameAsLegal` | Covered: `002_app_schema.sql` is generated from the EF model |
+| `046_distribution_detail_tables` | Intermediary/producer address and non-resident state tables, wider `IntermediaryContact` columns | Covered: app tables in `002`; `IntermediaryNrState` uses legacy `IntermediaryNonResidentState`; lengths guarded by `LegacyLengthGuardInterceptor` |
+| `047_rights_screen_cleanup` | Landing Page rows, hidden Add/View and Business screens, Policy Summary screen | Covered by `006` (`AppScreen_App.IsVisible`, screen 1063 `POLICYSUMMARY`) |
+| `048_canada_reference` | Canada and its 13 provinces | **Not covered.** `Country`/`State` are legacy tables copied from the server; check whether the server has Canada before adding rows |
+| `049_bound_transaction_type` | `PolicyTransactionType` row `Bound` (every Bind fails without it) | Seeded by `009` for local databases only. A QA/production app database needs this lookup row (and the other app lookup tables) loaded |
+| `049_outsystems_group_rights_order` | Group Rights module order | Covered by `006` (UPDATE of `Module.DisplayOrder` for the new-app modules) |
 
 ### Known decisions to revisit
 - Four entities stay as app tables instead of sharing a legacy table already used by another entity:
