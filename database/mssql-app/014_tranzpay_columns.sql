@@ -16,4 +16,11 @@ IF COL_LENGTH(N'dbo.PolicyPaymentTransaction_App', N'TranzpayCallbackReceivedOn'
 IF COL_LENGTH(N'dbo.PolicyPaymentTransaction_App', N'TranzpayVerificationAttempts') IS NULL
     ALTER TABLE [dbo].[PolicyPaymentTransaction_App] ADD [TranzpayVerificationAttempts] int NOT NULL
         CONSTRAINT [DF_PolicyPaymentTransaction_App_TranzpayVerificationAttempts] DEFAULT 0;
+-- 002_app_schema.sql (generated from the EF model) already creates the column NOT NULL with no default, so the
+-- ADD above is skipped there; companion rows inserted without the column (003, 009) then fail. Add the default.
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints
+               WHERE parent_object_id = OBJECT_ID(N'dbo.PolicyPaymentTransaction_App')
+                 AND COL_NAME(parent_object_id, parent_column_id) = N'TranzpayVerificationAttempts')
+    ALTER TABLE [dbo].[PolicyPaymentTransaction_App]
+        ADD CONSTRAINT [DF_PolicyPaymentTransaction_App_TranzpayVerificationAttempts] DEFAULT 0 FOR [TranzpayVerificationAttempts];
 GO

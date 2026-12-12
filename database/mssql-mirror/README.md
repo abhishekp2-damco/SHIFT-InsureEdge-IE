@@ -1,6 +1,6 @@
 # Local SQL Server: legacy mirrors + app database
 
-Branch `feature/sqlserver-mirror`. The app runs on local SQL Server instead of PostgreSQL, using three databases:
+Branch `feature/sqlserver-migration`. The app runs on local SQL Server instead of PostgreSQL, using three databases:
 
 | Database | What it is | Who changes it |
 |---|---|---|
@@ -130,7 +130,10 @@ databases, so apply each other's new scripts before testing.
 
 ## Conversion status (module by module)
 
-All code builds and the 274 unit tests pass; **nothing has been run against a SQL Server database yet**.
+All code builds and the unit tests pass. On 12-Dec-2026 the setup (`setup-local-sqlserver.ps1`, without the steps that read
+the legacy server) was run on SQL Server 2022 in Docker, the API started against it, and 60+ GET endpoints, login,
+the billing search and the admin endpoint were checked: no SQL errors. Not yet run: `copy-server-data.ps1` with the real
+server data, `align-mirror.ps1`/`verify-mirror.ps1`, and the write flows (bind, endorse, cancel, renew, payments).
 
 | Area | Status |
 |---|---|
