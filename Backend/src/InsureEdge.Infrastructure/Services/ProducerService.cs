@@ -232,19 +232,24 @@ public class ProducerService(
         }
         catch (Exception ex)
         {
-            // Email failed, but the user row (with its default password) already stands —
-            // log and report, don't roll back.
+            // Email failed, but the user row already stands — log and report, don't roll back.
             logger.LogWarning(ex,
                 "Producer {ProducerId} user login created, but onboarding email failed to send.",
                 producer.Id);
-            return (true, $"User created with the default password, but the invitation email could not be sent: {ex.Message}");
+            return (true, "User created, but the invitation email could not be sent. Send a password reset to give the producer access.");
         }
 
         return (true, null);
     }
 
+    // With no PRODUCER_DEFAULT_PASSWORD the login gets a random password nobody knows, so the
+    // producer signs in through the onboarding "set your password" email (or an admin reset).
+    // A fixed fallback password in code would be the same, public, password everywhere.
     internal static string ResolveDefaultPassword(string? configuredPassword) =>
-        string.IsNullOrWhiteSpace(configuredPassword) ? "Producer@123" : configuredPassword;
+        string.IsNullOrWhiteSpace(configuredPassword) ? RandomPassword() : configuredPassword;
+
+    private static string RandomPassword() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
 
     private async Task<string> NextCodeAsync()
     {

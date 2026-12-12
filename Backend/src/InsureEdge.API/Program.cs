@@ -234,7 +234,12 @@ app.UseExceptionHandler(errApp => errApp.Run(async ctx =>
     log.LogError(ex, "Unhandled exception on {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
     ctx.Response.StatusCode  = 500;
     ctx.Response.ContentType = "application/json";
-    await ctx.Response.WriteAsync($"{{\"error\":\"{ex?.Message?.Replace("\"","\\\"") ?? "Unknown error"}\"}}");
+    // Exception text can hold SQL, table names or customer data, so it is only shown in
+    // Development. Elsewhere the client gets a trace id to find the logged error.
+    var message = app.Environment.IsDevelopment() && ex != null
+        ? ex.Message
+        : $"An unexpected error occurred. Reference: {ctx.TraceIdentifier}";
+    await ctx.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new { error = message }));
 }));
 
 app.UseCors();

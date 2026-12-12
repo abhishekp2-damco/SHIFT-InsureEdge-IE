@@ -1,4 +1,6 @@
+using InsureEdge.API.Filters;
 using InsureEdge.Application.Interfaces;
+using InsureEdge.Domain.Enums;
 using InsureEdge.Infrastructure.Data;
 using InsureEdge.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -7,17 +9,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InsureEdge.API.Controllers;
 
+// Admin-only test endpoints. Same rule as JobsController: signed-in staff with Edit
+// rights on User Groups; producers are refused.
 [ApiController]
 [Route("api/admin")]
-[AllowAnonymous]  // Temporary for testing - remove in production
+[Authorize]
+[ProducerForbidden]
 public class AdminController : ControllerBase
 {
+    private const string AdminScreen = "USERGROUPPAGE";
+
     private readonly InsureEdgeDbContext _db;
     private readonly RenewalQuoteService _renewalService;
     private readonly ICurrentTenantService _tenant;
+    private readonly ILogger<AdminController> _logger;
 
-    public AdminController(InsureEdgeDbContext db, RenewalQuoteService renewalService, ICurrentTenantService tenant)
+    public AdminController(InsureEdgeDbContext db, RenewalQuoteService renewalService, ICurrentTenantService tenant, ILogger<AdminController> logger)
     {
+        _logger = logger;
         _db = db;
         _renewalService = renewalService;
         _tenant = tenant;
@@ -28,19 +37,18 @@ public class AdminController : ControllerBase
     /// Remove this endpoint before production deployment
     /// </summary>
     [HttpPost("trigger-renewal/{policyNumber}")]
+    [Permission(AdminScreen, PermissionType.Edit)]
     public async Task<IActionResult> TriggerRenewal(string policyNumber)
     {
         try
         {
             // Find the policy
             var policy = await _db.Policies
-                .FirstOrDefaultAsync(p => p.PolicyNumber == policyNumber);
+                .FirstOrDefaultAsync(p => p.PolicyNumber == policyNumber && p.ClientId == _tenant.ClientId);
 
             if (policy == null)
                 return NotFound(new { error = $"Policy {policyNumber} not found" });
 
-            // Directly call renewal service without tenant context requirement
-            // (temporary for testing - remove before production)
             var result = await _renewalService.CreateRenewalQuoteAsync(
                 priorPolicyNumber: policyNumber,
                 renewalOfferDate: DateOnly.FromDateTime(DateTime.UtcNow),
@@ -61,7 +69,8 @@ public class AdminController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { error = ex.Message, stack = ex.StackTrace });
+            _logger.LogError(ex, "Manual renewal trigger failed for {PolicyNumber}", policyNumber);
+            return StatusCode(500, new { error = "Could not create the renewal quote. See the server log." });
         }
     }
 }

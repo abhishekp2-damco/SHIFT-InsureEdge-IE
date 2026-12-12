@@ -1,6 +1,6 @@
 -- InsureEdge_App_DEV, local development only: a producer test login on top of data copied from the server
 -- (copy-server-data.ps1). OutSystems users have no password the new app can check, so this adds one local user,
--- paula.producer@insureedge.local (password Producer@123, a test-only password), linked to the producer with the
+-- paula.producer@insureedge.local (test-only password; get it from the team, not from git), linked to the producer with the
 -- most policies on the admin's client, and puts it in the Producers group (006). Run after 006. Safe to re-run.
 SET NOCOUNT ON;
 GO
@@ -25,7 +25,7 @@ BEGIN
     SET @userId = SCOPE_IDENTITY();
 END
 
--- BCrypt hash of Producer@123 (same as the shared test data in 009).
+-- BCrypt hash of the shared test password (same as the shared test data in 009).
 MERGE [dbo].[User_App] AS t
 USING (SELECT @userId AS Id) AS s ON t.Id = s.Id
 WHEN MATCHED THEN UPDATE SET PasswordHash = N'$2a$11$g5j2gZoYnzOJvOf633GHkOaYdbd8K7RHJ8Jb2w5KI6oRagkowm0Du', IsActive = 1, ProducerId = @producerId

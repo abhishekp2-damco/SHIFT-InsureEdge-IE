@@ -10,9 +10,15 @@ public class ProducerServiceTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void ResolveDefaultPassword_uses_fallback_when_configuration_is_missing_or_blank(string? configuredPassword)
+    public void ResolveDefaultPassword_uses_a_random_password_when_configuration_is_missing_or_blank(string? configuredPassword)
     {
-        ProducerService.ResolveDefaultPassword(configuredPassword).Should().Be("Producer@123");
+        var first = ProducerService.ResolveDefaultPassword(configuredPassword);
+        var second = ProducerService.ResolveDefaultPassword(configuredPassword);
+
+        first.Should().NotBeNullOrWhiteSpace();
+        first.Length.Should().BeGreaterThanOrEqualTo(24);
+        first.Should().NotBe(second);
+        first.Should().NotBe("Producer@123");
     }
 
     [Fact]
